@@ -93,8 +93,8 @@ export default function WaitlistForm({ variant = 'default' }: WaitlistFormProps)
         type="email"
         required
         autoComplete="email"
-        placeholder={isPilot ? 'arjun@nitw.ac.in' : 'Your email'}
-        aria-label="Email"
+        placeholder={isPilot ? 'Institute ID email (e.g. arjun@nitw.ac.in)' : 'Your email'}
+        aria-label={isPilot ? 'Institute ID email' : 'Email'}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
