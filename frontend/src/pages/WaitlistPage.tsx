@@ -15,6 +15,7 @@ export default function WaitlistPage(): JSX.Element {
           </h1>
           <p className="waitlist-page-lead">
             Be first in when live labs open. Seats are limited for this window.
+            Register with your institute ID email for pilot access.
           </p>
           <p className="waitlist-page-window" aria-label="Pilot window">
             <span className="waitlist-page-window-dot" aria-hidden />
@@ -30,7 +31,7 @@ export default function WaitlistPage(): JSX.Element {
           <div className="waitlist-page-panel-inner">
             <h2 className="waitlist-page-panel-title">Request a seat</h2>
             <p className="waitlist-page-panel-lead">
-              We&rsquo;ll confirm by email before the pilot starts.
+              Use your institute ID email. We&rsquo;ll confirm before the pilot starts.
             </p>
             <WaitlistForm variant="pilot" />
           </div>

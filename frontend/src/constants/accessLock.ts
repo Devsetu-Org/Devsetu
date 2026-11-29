@@ -11,12 +11,12 @@ export const WAITLIST_PATH = '/waitlist';
 export const LEGACY_WAITLIST_PATH = '/nitw';
 
 export const ACCESS_LOCKED_OPEN_MSG =
-  'Labs open with the closed pilot (28 Nov – 28 Dec). Join the waitlist at /waitlist.';
+  'Labs open with the closed pilot (15 Dec – 31 Dec). Join the waitlist at /waitlist.';
 
 /** Closed pilot window shown on the waitlist page. */
 export const PILOT = {
-  startsLabel: '28 Nov 2026',
-  endsLabel: '28 Dec 2026',
-  startsIso: '2026-11-28',
-  endsIso: '2026-12-28',
+  startsLabel: '15 Dec 2026',
+  endsLabel: '31 Dec 2026',
+  startsIso: '2026-12-15',
+  endsIso: '2026-12-31',
 } as const;
