@@ -1,8 +1,9 @@
-# Phase-0 spike for Projects shells: unprivileged code-lab box on labs-projects.
-# RuntimeDefault seccomp (no custom profile DaemonSet yet). NetworkPolicy: DNS +
-# same-namespace only — no public internet (package mirrors land later).
+# Phase-0 spike for Projects shells: unprivileged code-lab box on the Linux pool
+# (same as Linux / Git labs — labs-linux-elastic, pool=linux). RuntimeDefault
+# seccomp. NetworkPolicy: DNS + same-namespace only — no public internet.
 #
-# Driven by ./deploy/eks/eks-projects.sh spike.
+# Driven by ./deploy/eks/eks-projects.sh spike (applies this YAML only; capacity
+# comes from eks-linux.sh up / recreate lean NodePools).
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -51,12 +52,12 @@ spec:
   enableServiceLinks: false
   terminationGracePeriodSeconds: 5
   nodeSelector:
-    devlabs.io/pool: projects
+    devlabs.io/pool: linux
   tolerations:
     - key: devlabs.io/pool
-      value: projects
+      value: linux
       effect: NoSchedule
-  # Prefer the always-on base over elastic overflow (same idea as linuxBox.ts).
+  # Prefer managed linux base over elastic when present (same idea as linuxBox.ts).
   affinity:
     nodeAffinity:
       preferredDuringSchedulingIgnoredDuringExecution:

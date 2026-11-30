@@ -68,6 +68,38 @@ body.drawer-open .page {
   border-bottom: 1px solid var(--border);
 }
 
+.view-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.view-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-dim);
+  text-decoration: none;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.view-link:hover {
+  color: var(--text);
+}
+
+.view-link.is-active {
+  color: var(--bg);
+  background: var(--brand);
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -198,10 +230,6 @@ body.drawer-open .page {
 
 .widget[data-section="kafka"] .widget-kicker {
   color: #67e8f9;
-}
-
-.widget[data-section="projects"] .widget-kicker {
-  color: #86efac;
 }
 
 .widget-title {

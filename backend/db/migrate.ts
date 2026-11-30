@@ -33,11 +33,13 @@ const STATEMENTS: string[] = [
   // Multi-tenant user / auth schema
   // -------------------------------------------------------------------------
 
-  // Users — identity for Play
+  // Users — identity for Play (CREATE shape is the lean baseline; ALTER IF NOT EXISTS
+  // below upgrades older DBs, including RDS restored from a pre-username dump).
   `CREATE TABLE IF NOT EXISTS users (
      id            TEXT PRIMARY KEY,
      email         TEXT NOT NULL UNIQUE,
      name          TEXT,
+     username      TEXT,
      created_at    BIGINT NOT NULL,
      last_login_at BIGINT
    )`,
@@ -51,6 +53,7 @@ const STATEMENTS: string[] = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS review_tracks JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT`,
+  // Required for UsernameGate / profile handle. Must run before backfillExistingUsernames.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username) WHERE username IS NOT NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub) WHERE google_sub IS NOT NULL`,

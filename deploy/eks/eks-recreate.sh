@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Recreate the DevSetu EKS cluster + node groups if missing, then wire app access + kubeconfig
-# (local, and on the App EC2 via SSM — skip with EKS_SKIP_EC2_KUBECONFIG=1).
-# Wakes system-k8s and installs add-on placement, Kyverno, admission, and the
-# Karpenter controller (IAM + Helm). Labs NodePools stay opt-in via
-# ./deploy/eks/eks-karpenter.sh (or per-pool scripts like eks-linux.sh up).
-# Skip platform with EKS_SKIP_PLATFORM=1 (lean Desired=0 recreate only).
-# Does NOT delete an existing healthy cluster — safe to re-run.
+# Recreate the DevSetu EKS cluster + lean managed node groups if missing, then wire
+# app access + kubeconfig (local, and on the App EC2 via SSM — skip with
+# EKS_SKIP_EC2_KUBECONFIG=1).
+#
+# Managed NGs (EKS_NODEGROUPS default): system-k8s + labs-spark-de (both created at
+# Desired=0; platform half wakes system only). labs-k8s / labs-linux are not created.
+#
+# Platform half: wake system-k8s, pin add-ons, Kyverno, admission, Karpenter
+# controller + system-elastic, lean learner NodePools (linux + spark-de), then
+# Spark Platform install (Operator + API + History). PE Spark stays opt-in.
+# Skip platform with EKS_SKIP_PLATFORM=1; skip only Spark Platform with
+# EKS_SKIP_SPARK_PLATFORM=1. Does NOT delete an existing healthy cluster.
 #
 # Usage (from repo root, credentials that can manage EKS/IAM):
 #   aws sso login --profile devlabs-admin && export AWS_PROFILE=devlabs-admin
@@ -21,15 +26,61 @@ source "$ROOT/env.sh"
 source "$ROOT/nodegroups.sh"
 eks_need_aws
 
-# Wake system-k8s, pin add-ons, then Kyverno / admission / Karpenter controller
-# (Helm --wait needs a Ready system node).
+# Lean learner elastic NodePools applied after the Karpenter controller so a lab
+# open (pool-autoscale) can provision capacity. Skip with EKS_SKIP_LEAN_NODEPOOLS=1.
+apply_lean_nodepools() {
+  if [[ "${EKS_SKIP_LEAN_NODEPOOLS:-0}" == 1 ]]; then
+    echo "==> skipped lean learner NodePools (EKS_SKIP_LEAN_NODEPOOLS=1)"
+    return
+  fi
+  # Launch set only: Linux + Spark DE. PE Spark / Projects stay opt-in (eks-spark.sh up /
+  # eks-projects.sh up) until those tracks go live.
+  echo "==> lean learner NodePools (linux / spark-de)"
+  for f in \
+    "$ROOT/karpenter/nodepool-linux.yaml" \
+    "$ROOT/karpenter/nodepool-spark-de.yaml"
+  do
+    echo "    apply $(basename "$f")"
+    kubectl apply -f "$f"
+  done
+  kubectl get nodepool,ec2nodeclass 2>/dev/null || true
+}
+
+# Spark Platform needs static S3 keys for the spark-s3 secret. Ops often runs with
+# SSO only — pull from backend/.env when the process env has no keys yet.
+maybe_source_spark_s3_env() {
+  if [[ -n "${SPARK_S3_ACCESS_KEY:-${AWS_ACCESS_KEY_ID:-}}" && -n "${SPARK_S3_SECRET_KEY:-${AWS_SECRET_ACCESS_KEY:-}}" ]]; then
+    return
+  fi
+  local env_file="$ROOT/../../backend/.env"
+  if [[ -f "$env_file" ]]; then
+    echo "==> sourcing S3 keys from backend/.env for Spark Platform"
+    set -a
+    # shellcheck disable=SC1090
+    source "$env_file"
+    set +a
+  fi
+}
+
+install_spark_platform() {
+  if [[ "${EKS_SKIP_SPARK_PLATFORM:-0}" == 1 ]]; then
+    echo "==> skipped Spark Platform (EKS_SKIP_SPARK_PLATFORM=1)"
+    return
+  fi
+  maybe_source_spark_s3_env
+  echo "==> Spark Platform install (Operator + API + History)"
+  "$ROOT/eks-spark-platform.sh" install
+}
+
+# Wake system-k8s, pin add-ons, then Kyverno / admission / Karpenter + lean
+# NodePools + Spark Platform (Helm --wait needs a Ready system node).
 ensure_platform() {
   if [[ "${EKS_SKIP_PLATFORM:-0}" == 1 ]]; then
     echo "==> skipped platform bring-up (EKS_SKIP_PLATFORM=1)"
     return
   fi
   if ! command -v helm >/dev/null 2>&1; then
-    echo "helm not found (needed for Kyverno / Karpenter). Install helm or set EKS_SKIP_PLATFORM=1" >&2
+    echo "helm not found (needed for Kyverno / Karpenter / Spark Operator). Install helm or set EKS_SKIP_PLATFORM=1" >&2
     exit 1
   fi
   if ! command -v kubectl >/dev/null 2>&1; then
@@ -48,10 +99,12 @@ ensure_platform() {
   "$ROOT/eks-addon-placement.sh"
   "$ROOT/eks-kyverno.sh"
   "$ROOT/eks-admission.sh"
-  # Controller only — NodePools (labs-elastic, linux-elastic, …) are applied by
-  # eks-karpenter.sh / eks-linux.sh up / etc. when that pool is wanted.
-  echo "==> Karpenter controller (skip labs-elastic NodePool)"
+  # Controller + system-elastic; skip labs-elastic (k8s overflow is opt-in).
+  # Then lean NodePools so lab start / pool-autoscale can buy nodes.
+  echo "==> Karpenter controller + system-elastic (skip labs-elastic)"
   EKS_KARPENTER_LABS_POOL=0 "$ROOT/eks-karpenter.sh"
+  apply_lean_nodepools
+  install_spark_platform
 }
 
 create_cluster_if_needed() {
@@ -175,17 +228,19 @@ fi
 echo ""
 echo "==> recreate complete"
 if [[ "${EKS_SKIP_PLATFORM:-0}" == 1 ]]; then
-  echo "    Platform skipped (EKS_SKIP_PLATFORM=1). Nodes still Desired=0 except any you wake yourself."
+  echo "    Platform skipped (EKS_SKIP_PLATFORM=1). Managed NGs still Desired=0."
   echo "    Then: wake system-k8s → eks-addon-placement.sh → eks-kyverno.sh → eks-admission.sh"
   echo "         → EKS_KARPENTER_LABS_POOL=0 ./deploy/eks/eks-karpenter.sh"
+  echo "         → lean NodePools (linux / spark-de) → eks-spark-platform.sh install"
 else
-  echo "    system-k8s is up; add-ons pinned; Kyverno, admission, and Karpenter controller installed."
-  echo "    labs-k8s / labs-linux are still Desired=0 unless you wake them."
+  echo "    system-k8s is up; add-ons pinned; Kyverno, admission, Karpenter controller + system-elastic,"
+  echo "    lean NodePools (linux / spark-de), and Spark Platform (Operator + API + History) installed."
+  echo "    labs-spark-de managed NG is Desired=0 (wake on lab start / spark-de wake)."
+  echo "    Labs can start: pool-autoscale + Karpenter buy nodes from those NodePools."
+  echo "    Set SPARK_PLATFORM_API_URL / SPARK_HISTORY_UI_URL on App EC2 from spark-platform status."
 fi
-echo "    Next (as needed):"
-echo "      ./deploy/eks/eks-karpenter.sh         # also apply labs-elastic NodePool (controller already in)"
-echo "      ./deploy/eks/eks-wake.sh              # labs-k8s + labs-linux (system already up)"
-echo "      ./deploy/eks/eks-linux.sh base        # labs-linux + NRI + seccomp"
-echo "      ./deploy/eks/eks-linux.sh up          # optional labs-linux-elastic overflow"
-echo "      ./deploy/eks/eks-spark.sh base && ./deploy/eks/eks-spark.sh up   # optional Spark pool"
+echo "    Optional:"
+echo "      ./deploy/eks/eks-spark-de.sh wake     # warm the Run base now (else wakes on lab open)"
+echo "      ./deploy/eks/eks-spark.sh up          # PE Spark NodePool when ready (Projects use linux)"
+echo "      ./deploy/eks/eks-karpenter.sh         # also apply labs-elastic (k8s overflow)"
 echo "    App EC2 kubeconfig was refreshed via SSM (backend restarted only if the endpoint changed)."

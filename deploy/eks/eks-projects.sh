@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# Projects-module infrastructure on the devlabs cluster. Idempotent. Same shape as
-# eks-linux.sh / eks-docker.sh: an always-on managed node group (labs-projects) plus a
-# Karpenter NodePool for overflow (labs-projects-elastic). Instance type: t4g.small.
+# Projects-module helpers. Runtime capacity is the Linux pool (labs-linux-elastic,
+# pool=linux) — same as Linux / Git labs. Recreate applies that NodePool; use
+# eks-linux.sh up/wake if you need it without a full recreate.
 #
-#   base     create labs-projects + launch template if missing, scale to 1
-#            (AWS admin for the NG; kubectl for the spike later)
-#   up       apply labs-projects-elastic only (needs Karpenter from eks-karpenter.sh)
-#   sleep    park Projects capacity: elastic limit → 0 and its nodes removed, labs-projects → 0
-#   wake     labs-projects → 1, then `up` (restores elastic)
-#   spike    base + start the phase-0 spike box (deploy/eks/projects/spike.yaml), then check
+# Legacy labs-projects / labs-projects-elastic commands (base/up/sleep/wake/down)
+# remain for tearing down old experiments only — do not use them for launch.
+#
+#   spike    ensure linux capacity, apply projects/spike.yaml, then check
 #   check    re-run the capability checks against the running spike box
-#   down     delete the spike box and labs-projects-elastic; labs-projects → 0
+#   base/up/sleep/wake/down — legacy dedicated projects NG/NodePool (avoid)
 #
 # Needs kubeconfig from eks-kubeconfig.sh. Spike needs the image
 #   ./images/build-all.sh projects-lab
-#   (or a local docker build + kind/minikube load — see images/projects-lab/README.md)
 #
-# Usage (repo root) — YOU run these once the cluster is up; do not auto-run from agents:
-#   ./deploy/eks/eks-projects.sh base
-#   ./deploy/eks/eks-projects.sh up
+# Usage (repo root):
+#   ./deploy/eks/eks-linux.sh up          # capacity (or recreate lean NodePools)
 #   ./deploy/eks/eks-projects.sh spike
 set -euo pipefail
 
@@ -125,8 +121,15 @@ check() {
 }
 
 spike() {
-  base
-  echo "==> spike box ($NS)"
+  # Capacity is linux elastic (recreate lean NodePools / eks-linux.sh up), not labs-projects.
+  if ! kubectl get nodepool labs-linux-elastic >/dev/null 2>&1; then
+    echo "==> labs-linux-elastic missing — applying via eks-linux.sh up"
+    "$ROOT/eks-linux.sh" up
+  fi
+  if ! kubectl get nodes -l devlabs.io/pool=linux -o name 2>/dev/null | grep -q .; then
+    echo "==> no Ready linux node yet; Karpenter will buy one when the spike pod is Pending"
+  fi
+  echo "==> spike box ($NS) on pool=linux"
   kubectl apply -f "$ROOT/projects/spike.yaml"
   echo "==> waiting for the box (image pull on first run — push projects-lab first)"
   local pod

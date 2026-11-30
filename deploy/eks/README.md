@@ -12,7 +12,7 @@ Defaults match the live `devlabs` cluster in **ap-south-2** (see `env.sh`).
 | `eks-status.sh` | Print cluster / NG / access / addons | — |
 | `eks-access.sh` | Access Entry + `DevLabsEksDescribe` for app user | — |
 | `eks-addon-placement.sh` | Pin add-on Deployments to `system-k8s` nodes | — |
-| `eks-karpenter.sh` | Karpenter IAM + controller + `labs-elastic` NodePool (`EKS_KARPENTER_LABS_POOL=0`: controller only). Balloon warm-pool is temporarily disabled. | — |
+| `eks-karpenter.sh` | Karpenter IAM + controller + `system-elastic` (`t4g.small` system overflow) + optional `labs-elastic` (`EKS_KARPENTER_LABS_POOL=0`: skip labs). Balloon warm-pool is temporarily disabled. | — |
 | `eks-kyverno.sh` | Kyverno + learner `do-not-disrupt` policy | — |
 | `eks-admission.sh` | Policies that keep learner workloads inside lab quota / limits | — |
 | `eks-labs-sleep.sh` | Park k8s-lab capacity: balloons → 0, `labs-elastic` nodes removed, `labs-k8s` → **0** | Still pays |
@@ -20,9 +20,9 @@ Defaults match the live `devlabs` cluster in **ap-south-2** (see `env.sh`).
 | `eks-nodegroup-update.sh` | Roll learner node groups onto the current launch template and latest AMI (evicts their pods) | — |
 | `eks-docker.sh` | Docker-module capacity (**elastic-only**): `up` / `wake` apply Karpenter `labs-docker-elastic` + NRI/seccomp + registry mirror (managed `labs-docker` stays Desired=0; `EKS_DOCKER_WAKE_BASE=1` for rollback) | — |
 | `eks-spark.sh` | Platforms Spark Labs capacity: `base` (managed node group `labs-spark`, t4g.medium), `up` (Karpenter `labs-spark-elastic`), `sleep` / `wake` / `down` | — |
-| `eks-spark-de.sh` | Data Engineer Spark Labs capacity: `base` (`labs-spark-de`, t4g.medium), `up` (`labs-spark-de-elastic`), `sleep` / `wake` / `down`. Pool `spark-de` (separate from Platforms `spark`) | — |
+| `eks-spark-de.sh` | Data Engineer Spark: `base` (`labs-spark-de`, **t4g.small** for Run), `up` (`labs-spark-de-elastic`, **t4g.medium** for Submit), `sleep` / `wake` / `down`. Pool `spark-de` | — |
 | `eks-kafka.sh` | Kafka-lab capacity: `base` (managed node group `labs-kafka`, t4g.medium), `up` (Karpenter `labs-kafka-elastic`), `trial` (three-broker spike + memory sample), `sleep` / `wake` / `down`. Footprint: `kafka/README.md` | — |
-| `eks-projects.sh` | Projects (minors/majors) code shells: `base` (managed NG `labs-projects`, **t4g.small**), `up` (Karpenter `labs-projects-elastic`), `spike` / `check` / `sleep` / `wake` / `down`. Image: `devsetu/projects-lab`. Notes: `projects/README.md` | — |
+| `eks-projects.sh` | Projects spike/check on **pool=linux** (shares `labs-linux-elastic` with Linux/Git). Legacy `base`/`up` for old `labs-projects` only. Image: `devsetu/projects-lab`. Notes: `projects/README.md` | — |
 | `eks-kubeconfig.sh` | Refresh `kube/k8s-lab.kubeconfig` | — |
 | `eks-recreate.sh` | Create cluster+NGs if missing, access, kubeconfig; wakes `system-k8s` and installs add-on placement + Kyverno + admission + **Karpenter controller** (`EKS_KARPENTER_LABS_POOL=0`). NodePools stay opt-in (`eks-karpenter.sh` / `eks-linux.sh up`, …). `EKS_SKIP_PLATFORM=1` skips platform. | Starts paying (system node once platform runs) |
 | `eks-destroy.sh` | Delete NGs + cluster | Stops paying |
@@ -58,7 +58,7 @@ EKS_WAKE_NODEGROUPS=labs-k8s ./deploy/eks/eks-wake.sh
 
 | Group | Instance | Arch / AMI | Base | Runs |
 |-------|----------|------------|------|------|
-| `system-k8s` | `t4g.medium` | arm64 / `AL2023_ARM_64_STANDARD` | 1 | Add-ons, platform |
+| `system-k8s` | `t4g.medium` | arm64 / `AL2023_ARM_64_STANDARD` | 1 (max 1) | Add-ons, platform; launch template `maxPods: 21`; overflow via Karpenter `system-elastic` (`t4g.small`) |
 | `labs-k8s` | `t4g.medium` | arm64 / `AL2023_ARM_64_STANDARD` | 1 | Learner workloads |
 
 `system-k8s` carries the taint `CriticalAddonsOnly=true:NoSchedule`, so learner
@@ -114,15 +114,13 @@ the CNI won't reuse for 30 s: replacing 28 pods at once starts in ~8 s instead o
   Overflow `labs-spark-elastic` (`karpenter/nodepool-spark.yaml`, cpu limit 4 = two extra
   nodes) must match (`EKS_SPARK_*` in `env.sh`). Not in `EKS_NODEGROUPS`: park it with
   `eks-spark.sh sleep`. Spark pods must select and tolerate `devlabs.io/pool=spark`.
-- `labs-spark-de` — same t4g.medium / maxPods / disk shape as `labs-spark`, but
-  label/taint `devlabs.io/pool=spark-de`. Overflow `labs-spark-de-elastic`
-  (`karpenter/nodepool-spark-de.yaml`, `EKS_SPARK_DE_*`). Park with `eks-spark-de.sh sleep`.
-  DE Spark pods must select and tolerate `devlabs.io/pool=spark-de`.
-  Data Engineer Run/Submit uses Spark Platform on this pool:
-  `./deploy/eks/eks-spark-platform.sh deploy` (Operator + API + History on
-  system-k8s; jobs pinned via `SPARK_NODE_POOL=spark-de`; event logs on
-  `s3a://devlabs-data/spark-events/`). Ops dashboard: Spark Platform install /
-  status / down. Set `SPARK_PLATFORM_API_URL` on App EC2 to the Internal NLB
+- `labs-spark-de` — **t4g.small** warm base (`tier=base`) for functional **Run**;
+  label/taint `devlabs.io/pool=spark-de`. Submit overflow `labs-spark-de-elastic`
+  (**t4g.medium**, `tier=elastic`, `karpenter/nodepool-spark-de.yaml`). Park with
+  `eks-spark-de.sh sleep`. App passes `node_tier` so Run never shares the small
+  node with Submit. Spark Platform: `./deploy/eks/eks-spark-platform.sh deploy`
+  (Operator + API + History on system-k8s; `SPARK_NODE_POOL=spark-de`; event logs
+  on `s3a://devlabs-data/spark-events/`). Set `SPARK_PLATFORM_API_URL` on App EC2
   from `eks-spark-platform.sh status`.
 - `labs-kafka` — launch template `devlabs-labs-kafka` (`nodegroups.sh`): t4g.medium,
   `maxPods: 12`, `podPidsLimit: 1024`, `kubeReserved` 70m / 387Mi / 1Gi, 30 GiB gp3,

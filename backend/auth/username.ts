@@ -57,11 +57,33 @@ function withSuffix(base: string, n: number): string {
 }
 
 async function backfillExistingUsernames(): Promise<void> {
+  // Column may be missing on DBs that booted an older backend image against RDS.
+  const { rows: col } = await pool.query(
+    `SELECT 1 AS ok
+       FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'users'
+        AND column_name = 'username'`,
+  );
+  if (!(col[0] as { ok?: number } | undefined)?.ok) {
+    console.warn('[migrate] users.username column missing — skip username backfill');
+    return;
+  }
+
+  const { rows: pending } = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM users WHERE username IS NULL`,
+  );
+  const pendingCount = Number((pending[0] as { n?: number } | undefined)?.n || 0);
+
   const { rows: meta } = await pool.query(
     `SELECT value FROM app_meta WHERE key = $1`,
     [BACKFILL_KEY],
   );
-  if (String((meta[0] as { value?: string } | undefined)?.value || '') === 'done') return;
+  const alreadyDone =
+    String((meta[0] as { value?: string } | undefined)?.value || '') === 'done';
+  // Re-run when the flag is set but rows still lack a username (e.g. column added
+  // manually after an older migrate marked the key done, or a partial restore).
+  if (alreadyDone && pendingCount === 0) return;
 
   const { rows: takenRows } = await pool.query(
     `SELECT username FROM users WHERE username IS NOT NULL`,

@@ -66,8 +66,22 @@ services:
       - ./kube/snapshots:/app/kube/snapshots
       # Minted namespace-scoped learner kubeconfigs (mounted read-only into lab shells).
       - ./kube/learner:/app/kube/learner
+      # Amazon RDS CA bundle dir. Place global-bundle.pem here when using RDS SSL:
+      #   mkdir -p certs && curl -o certs/rds-global-bundle.pem \
+      #     https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+      - ./certs:/app/certs:ro
     environment:
-      PGHOST: postgres
+      # Override .env for in-compose Postgres; set PGHOST to the RDS endpoint to cut over.
+      PGHOST: ${PGHOST:-postgres}
+      PGPORT: ${PGPORT:-5432}
+      PGUSER: ${PGUSER:-postgres}
+      PGPASSWORD: ${PGPASSWORD:?set PGPASSWORD in .env}
+      PGDATABASE: ${PGDATABASE:-devlabs}
+      # Docker Postgres: disable. RDS: verify-full + CA under ./certs.
+      PGSSLMODE: ${PGSSLMODE:-disable}
+      PGSSLROOTCERT: ${PGSSLROOTCERT:-/app/certs/rds-global-bundle.pem}
+      # Also trust the RDS CA for any other TLS Node makes (belt and suspenders).
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/app/certs/rds-global-bundle.pem}
       REDIS_HOST: redis
       K8S_LAB_KUBECONFIG: /app/kube/k8s-lab.kubeconfig
       # The only backend allowed to scale dl-system/dl-balloon-reserved.

@@ -4,7 +4,8 @@
  * Lab capacity registry: which node pool runs each track, and how it wakes/sleeps.
  *
  * linux / labs (Kubernetes) / docker — elastic_only (Karpenter NodePools; managed NGs stay at 0).
- * Other tracks — base_plus_elastic until converted the same way.
+ * Projects module Runs share the linux pool (pool=linux / labs-linux-elastic) — no separate
+ * labs-projects capacity. Other tracks — base_plus_elastic until converted the same way.
  */
 
 export type PoolMode = 'elastic_only' | 'base_plus_elastic' | 'always_on';
@@ -35,14 +36,15 @@ function trackMode(envKey: string, defaultMode: PoolMode = 'elastic_only'): Pool
 
 const LAB_POOLS: LabPoolDef[] = [
   {
+    // Managed base: 1× t4g.medium. Overflow: Karpenter system-elastic (1× t4g.small).
     pool: 'system',
     mode: 'always_on',
     nodegroup: 'system-k8s',
-    elasticNodePool: null,
+    elasticNodePool: 'system-elastic',
     instanceType: 't4g.medium',
-    elasticCpuLimit: null,
+    elasticCpuLimit: '2',
     maxNodes: 2,
-    nodepoolManifest: null,
+    nodepoolManifest: 'karpenter/nodepool-system.yaml',
     plugins: [],
   },
   {
@@ -90,11 +92,14 @@ const LAB_POOLS: LabPoolDef[] = [
     plugins: [],
   },
   {
+    // DE Spark: warm t4g.small base (tier=base) for Run; Karpenter t4g.medium
+    // (tier=elastic) for Submit. sparkJobs pins mode→tier so Submit never lands
+    // on the small node. Set POOL_SPARK_DE_MODE=elastic_only to park the base.
     pool: 'spark-de',
-    mode: 'base_plus_elastic',
+    mode: trackMode('POOL_SPARK_DE_MODE', 'base_plus_elastic'),
     nodegroup: 'labs-spark-de',
     elasticNodePool: 'labs-spark-de-elastic',
-    instanceType: 't4g.medium',
+    instanceType: 't4g.small',
     elasticCpuLimit: '2',
     maxNodes: 2,
     nodepoolManifest: 'karpenter/nodepool-spark-de.yaml',
@@ -109,17 +114,6 @@ const LAB_POOLS: LabPoolDef[] = [
     elasticCpuLimit: '2',
     maxNodes: 2,
     nodepoolManifest: 'karpenter/nodepool-kafka.yaml',
-    plugins: [],
-  },
-  {
-    pool: 'projects',
-    mode: 'base_plus_elastic',
-    nodegroup: 'labs-projects',
-    elasticNodePool: 'labs-projects-elastic',
-    instanceType: 't4g.small',
-    elasticCpuLimit: '4',
-    maxNodes: 3,
-    nodepoolManifest: 'karpenter/nodepool-projects.yaml',
     plugins: [],
   },
 ];
