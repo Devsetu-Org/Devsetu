@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * Ephemeral project-module Runs on labs-projects.
+ * Ephemeral project-module Runs on the Linux pool (same as Linux / Git labs):
+ * labs-linux-elastic (devlabs.io/pool=linux). No separate labs-projects NG.
  *
  * No standing shell: create a short-lived pod, sync the browser workspace,
  * run verify commands (make test / race / …), collect logs, delete the pod.
@@ -182,10 +183,10 @@ spec:
   activeDeadlineSeconds: ${deadline}
   terminationGracePeriodSeconds: 5
   nodeSelector:
-    devlabs.io/pool: projects
+    devlabs.io/pool: linux
   tolerations:
     - key: devlabs.io/pool
-      value: projects
+      value: linux
       effect: NoSchedule
   affinity:
     nodeAffinity:
@@ -461,15 +462,15 @@ async function executeRun(
 
     try {
       const poolAutoscale = require('./poolAutoscale');
-      appendLog(run, 'Ensuring projects capacity…\n');
-      await poolAutoscale.ensurePoolAwake('projects', {
+      appendLog(run, 'Ensuring Linux pool capacity (shared with Linux/Git labs)…\n');
+      await poolAutoscale.ensurePoolAwake('linux', {
         onPhase: (msg: string) => appendLog(run, `${msg}\n`),
       });
     } catch (err) {
       throw runError(
         (err as { status?: number }).status || 503,
         (err as { code?: string }).code || 'LAB_ENV_UNAVAILABLE',
-        (err as Error).message || 'Projects lab machines are offline.',
+        (err as Error).message || 'Lab machines are offline.',
       );
     }
     if (signal.aborted) throw runError(499, 'CANCELLED', 'Run cancelled.');

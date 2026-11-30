@@ -4,7 +4,7 @@ Shell image for **Projects** (minors / majors): Go 1.22, Python 3, g++/make/gdb.
 
 - No systemd, no docker — `sleep infinity` as PID 1, user `learner` (uid 1000).
 - Toolchains are **baked in**. Chapters are stdlib-first; do not `apt install` compilers at runtime.
-- Runs on `devlabs.io/pool=projects` (`./deploy/eks/eks-projects.sh`).
+- Runs on `devlabs.io/pool=linux` (same as Linux / Git — `labs-linux-elastic`).
 
 Default tag: `devsetu/projects-lab:v0.1`
 

@@ -1,9 +1,9 @@
 /**
  * Fire-and-forget project module runs.
  *
- * Uploads the browser workspace, starts an ephemeral projects-lab pod on
- * labs-projects, runs chapter verify commands, streams logs via poll, then
- * the pod is deleted.
+ * Uploads the browser workspace, starts an ephemeral projects-lab pod on the
+ * Linux pool (same as Linux/Git labs), runs chapter verify commands, streams
+ * logs via poll, then the pod is deleted.
  */
 
 import axios from 'axios';

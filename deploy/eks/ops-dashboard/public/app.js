@@ -6,11 +6,20 @@ const SECTIONS = [
   { id: 'kafka', title: 'Kafka pool' },
   { id: 'spark', title: 'Spark pool (Platforms)' },
   { id: 'spark-de', title: 'Spark DE pool' },
-  { id: 'projects', title: 'Projects pool' },
+  { id: 'spark-platform', title: 'Spark Platform (DE Run / Submit)' },
 ];
 
-/** @type {Array<{id:string,label:string,section:string,summary:string,description:string,command:string,scriptPath:string|null,confirm:string|null}>} */
+const LEAD = {
+  home:
+    'Day-to-day ops: destroy/recreate when you step away, plus system wake/sleep and launch pools (Linux/Git/Projects, Spark PE/DE). Select a panel, then run from the sidebar.',
+  archive:
+    'Infrequent actions (Docker, Kafka, Karpenter install, Spark Platform deploy/install/status/down, spikes, downs, one-time pins). Prefer Home for daily destroy/recreate and pool wake/sleep.',
+};
+
+/** @type {Array<{id:string,label:string,section:string,summary:string,description:string,command:string,scriptPath:string|null,confirm:string|null,home?:boolean}>} */
 let actions = [];
+/** @type {'home'|'archive'} */
+let currentView = 'home';
 let runningAction = null;
 let selectedActionId = null;
 let pendingAction = null;
@@ -21,6 +30,8 @@ let logsPollTimer = null;
 
 const elActions = document.getElementById('actions');
 const elMeta = document.getElementById('meta');
+const elLead = document.getElementById('lead');
+const viewLinks = document.querySelectorAll('.view-link');
 const drawer = document.getElementById('drawer');
 const drawerBackdrop = document.getElementById('drawer-backdrop');
 const drawerKicker = document.getElementById('drawer-kicker');
@@ -56,7 +67,7 @@ function sectionKicker(sectionId) {
   if (sectionId === 'kafka') return 'Kafka';
   if (sectionId === 'spark') return 'Spark';
   if (sectionId === 'spark-de') return 'Spark DE';
-  if (sectionId === 'projects') return 'Projects';
+  if (sectionId === 'spark-platform') return 'Spark Platform';
   return 'System';
 }
 
@@ -72,10 +83,53 @@ function selectedAction() {
   return actions.find((a) => a.id === selectedActionId) || null;
 }
 
+function parseViewFromHash() {
+  const raw = (location.hash || '#/').replace(/^#\/?/, '').split('/')[0];
+  return raw === 'archive' ? 'archive' : 'home';
+}
+
+function setView(view, { pushHash = true } = {}) {
+  currentView = view === 'archive' ? 'archive' : 'home';
+  if (pushHash) {
+    const next = currentView === 'archive' ? '#/archive' : '#/';
+    if (location.hash !== next) location.hash = next;
+  }
+  viewLinks.forEach((link) => {
+    link.classList.toggle('is-active', link.dataset.view === currentView);
+  });
+  if (elLead) elLead.textContent = LEAD[currentView];
+  // Close drawer when switching views if the selected action is not on this view.
+  const sel = selectedAction();
+  if (sel) {
+    const onHome = Boolean(sel.home);
+    if ((currentView === 'home' && !onHome) || (currentView === 'archive' && onHome)) {
+      closeDrawer({ skipRender: true });
+    }
+  }
+  render();
+}
+
+function visibleActions() {
+  if (currentView === 'archive') return actions.filter((a) => !a.home);
+  return actions.filter((a) => a.home);
+}
+
 function render() {
   elActions.innerHTML = '';
+  const visible = visibleActions();
+  if (!visible.length) {
+    const empty = document.createElement('p');
+    empty.className = 'lead';
+    empty.textContent =
+      currentView === 'archive'
+        ? 'No archived actions.'
+        : 'No home actions configured.';
+    elActions.appendChild(empty);
+    syncDrawerChrome();
+    return;
+  }
   for (const section of SECTIONS) {
-    const items = actions.filter((a) => a.section === section.id);
+    const items = visible.filter((a) => a.section === section.id);
     if (!items.length) continue;
     const wrap = document.createElement('section');
     wrap.className = 'section';
@@ -125,13 +179,13 @@ function openDrawer(actionId) {
   render();
 }
 
-function closeDrawer() {
+function closeDrawer({ skipRender = false } = {}) {
   selectedActionId = null;
   drawer.classList.remove('open', 'is-danger');
   drawer.setAttribute('aria-hidden', 'true');
   drawerBackdrop.hidden = true;
   document.body.classList.remove('drawer-open');
-  render();
+  if (!skipRender) render();
 }
 
 function syncDrawerChrome() {
@@ -403,7 +457,11 @@ async function init() {
   const jobRes = await fetch('/api/job');
   const jobData = await jobRes.json();
   runningAction = jobData.runningAction || null;
-  render();
+
+  window.addEventListener('hashchange', () => {
+    setView(parseViewFromHash(), { pushHash: false });
+  });
+  setView(parseViewFromHash(), { pushHash: false });
   if (runningAction) startGlobalPoll();
 }
 

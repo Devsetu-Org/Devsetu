@@ -21,15 +21,13 @@ export EKS_EBS_CSI_SA="${EKS_EBS_CSI_SA:-ebs-csi-controller-sa}"
 export EKS_APP_USER_ARN="${EKS_APP_USER_ARN:-arn:aws:iam::204098850303:user/devlabs-app-s3}"
 export EKS_APP_USER_NAME="${EKS_APP_USER_NAME:-devlabs-app-s3}"
 
-# Comma-separated managed node groups (both Graviton / arm64)
-#   system-k8s — add-ons / platform; tainted so learner pods stay off
-#   labs-k8s   — learner workloads, always-on base (lab images are multi-arch)
-#   labs-linux — Linux-module NG (Desired=0 in elastic-only pilot; tainted so only boxes land)
-# labs-linux stays in EKS_NODEGROUPS for sleep/destroy, but is not woken by default:
-# Linux capacity is elastic-only (labs-linux-elastic / pool-autoscale).
-export EKS_NODEGROUPS="${EKS_NODEGROUPS:-system-k8s,labs-k8s,labs-linux}"
-# Default wake: system only. linux / k8s / docker are Karpenter elastic-only
-# (managed NGs stay Desired=0; pool-autoscale + NodePools own capacity).
+# Comma-separated managed node groups created by eks-recreate.sh (Graviton / arm64).
+#   system-k8s     — add-ons / platform; tainted so learner pods stay off
+#   labs-spark-de  — DE Spark Run base (tier=base, t4g.small); recreate leaves Desired=0
+# labs-k8s / labs-linux are not in the lean recreate set — use Karpenter elastic
+# (labs-elastic / labs-linux-elastic) or the per-track scripts if needed.
+export EKS_NODEGROUPS="${EKS_NODEGROUPS:-system-k8s,labs-spark-de}"
+# Default wake: system only. Learner capacity is Karpenter elastic (or spark-de wake).
 export EKS_WAKE_NODEGROUPS="${EKS_WAKE_NODEGROUPS:-system-k8s}"
 # Overrides every group's desired/min/max when set (otherwise per-group values below)
 export EKS_WAKE_DESIRED="${EKS_WAKE_DESIRED:-}"
@@ -39,7 +37,14 @@ export EKS_WAKE_MAX="${EKS_WAKE_MAX:-}"
 export EKS_SYSTEM_INSTANCE_TYPE="${EKS_SYSTEM_INSTANCE_TYPE:-t4g.medium}"
 export EKS_SYSTEM_AMI_TYPE="${EKS_SYSTEM_AMI_TYPE:-AL2023_ARM_64_STANDARD}"
 export EKS_SYSTEM_DESIRED="${EKS_SYSTEM_DESIRED:-1}"
-export EKS_SYSTEM_MAX="${EKS_SYSTEM_MAX:-2}"
+# Cap managed system at one medium. A 2nd system node is Karpenter system-elastic (t4g.small).
+export EKS_SYSTEM_MAX="${EKS_SYSTEM_MAX:-1}"
+# Prefix delegation is on; raise above the default ENI cap (17) so platform pods fit on one node.
+# kube-reserved memory = 11 × maxPods + 255 Mi (same formula as learner pools).
+export EKS_SYSTEM_MAX_PODS="${EKS_SYSTEM_MAX_PODS:-21}"
+export EKS_SYSTEM_KUBE_RESERVED_MEMORY="${EKS_SYSTEM_KUBE_RESERVED_MEMORY:-$(( 11 * EKS_SYSTEM_MAX_PODS + 255 ))Mi}"
+export EKS_SYSTEM_DISK_GB="${EKS_SYSTEM_DISK_GB:-25}"
+export EKS_SYSTEM_LAUNCH_TEMPLATE="${EKS_SYSTEM_LAUNCH_TEMPLATE:-${EKS_CLUSTER_NAME:-devlabs}-system-k8s}"
 
 # One always-on base node; Karpenter adds the rest (same type, karpenter/nodepool.yaml).
 # Must stay an arm64 / Graviton type.
@@ -102,17 +107,20 @@ export EKS_SPARK_POD_PIDS_LIMIT="${EKS_SPARK_POD_PIDS_LIMIT:-1024}"
 export EKS_SPARK_DISK_GB="${EKS_SPARK_DISK_GB:-50}"
 export EKS_SPARK_LAUNCH_TEMPLATE="${EKS_SPARK_LAUNCH_TEMPLATE:-${EKS_CLUSTER_NAME:-devlabs}-labs-spark}"
 
-# Data Engineer Spark labs (job authoring / perf): separate pool from Platforms Spark.
-# Same t4g.medium shape; label/taint spark-de. Managed by eks-spark-de.sh only.
-# Overflow: labs-spark-de-elastic (karpenter/nodepool-spark-de.yaml).
-export EKS_SPARK_DE_INSTANCE_TYPE="${EKS_SPARK_DE_INSTANCE_TYPE:-t4g.medium}"
+# Data Engineer Spark labs: managed base for Run, Karpenter medium for Submit.
+#   labs-spark-de         — t4g.small (tier=base); in EKS_NODEGROUPS; recreate at Desired=0
+#   labs-spark-de-elastic — t4g.medium (tier=elastic) — Submit / overflow
+# EKS_SPARK_DE_DESIRED is what wake/base scale *to* (not recreate — that stays 0).
+# Label/taint spark-de. Pool-autoscale / eks-spark-de.sh wake the base when needed.
+export EKS_SPARK_DE_INSTANCE_TYPE="${EKS_SPARK_DE_INSTANCE_TYPE:-t4g.small}"
 export EKS_SPARK_DE_AMI_TYPE="${EKS_SPARK_DE_AMI_TYPE:-AL2023_ARM_64_STANDARD}"
 export EKS_SPARK_DE_DESIRED="${EKS_SPARK_DE_DESIRED:-1}"
 export EKS_SPARK_DE_MAX="${EKS_SPARK_DE_MAX:-1}"
-export EKS_SPARK_DE_MAX_PODS="${EKS_SPARK_DE_MAX_PODS:-8}"
+# Small node: 4 DaemonSets + room for 2 Runs (driver+executor each) → maxPods 10.
+export EKS_SPARK_DE_MAX_PODS="${EKS_SPARK_DE_MAX_PODS:-10}"
 export EKS_SPARK_DE_KUBE_RESERVED_MEMORY="${EKS_SPARK_DE_KUBE_RESERVED_MEMORY:-$(( 11 * EKS_SPARK_DE_MAX_PODS + 255 ))Mi}"
 export EKS_SPARK_DE_POD_PIDS_LIMIT="${EKS_SPARK_DE_POD_PIDS_LIMIT:-1024}"
-export EKS_SPARK_DE_DISK_GB="${EKS_SPARK_DE_DISK_GB:-50}"
+export EKS_SPARK_DE_DISK_GB="${EKS_SPARK_DE_DISK_GB:-40}"
 export EKS_SPARK_DE_LAUNCH_TEMPLATE="${EKS_SPARK_DE_LAUNCH_TEMPLATE:-${EKS_CLUSTER_NAME:-devlabs}-labs-spark-de}"
 
 # Kafka labs: one pod per learner (three brokers, or one). One always-on base node;
