@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Ch1 agentic-default subplot: fix/agentic-default already has the three flag-fix
-# commits, then a mistaken .env.local for local agentic debug. Untrack + ignore + push.
+# Ch1 max-tasks subplot: fix/max-tasks already has the three fix commits,
+# then a mistaken .env.local for local reminder testing. Untrack + ignore + push.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-BR=fix/agentic-default
+BR=fix/max-tasks
 
 ensure_git
 fresh_home
@@ -17,9 +17,9 @@ ensure_forge_git_host
 base_repo
 
 # Same broken main as labs 2 and 4.
-sed -i 's/^agentic_sprints_default = beta$/agentic_sprints_default = full/' config/app.conf
+sed -i 's/^max_tasks = 100$/max_tasks = 0/' config/app.conf
 git add config/app.conf
-pcommit "Enable full agentic sprints by default"
+pcommit "Temporarily set max_tasks to 0 for maintenance experiment"
 
 cat >> README.md <<'MD'
 
@@ -34,12 +34,12 @@ seed main-sha "$(git rev-parse main)"
 seed branch-base "$(git rev-parse main)"
 attach_remote
 
-# Lab-2 style flag fix already on the branch.
+# Lab-2 style fix already on the branch.
 git switch -c "$BR"
 
-sed -i 's/^agentic_sprints_default = full$/agentic_sprints_default = beta/' config/app.conf
+sed -i 's/^max_tasks = 0$/max_tasks = 100/' config/app.conf
 git add config/app.conf
-acommit "Keep agentic sprints default on beta for tenant rollouts"
+acommit "Restore max tasks to 100 so friends can add items"
 
 cat >> README.md <<'MD'
 
@@ -49,19 +49,19 @@ cat >> README.md <<'MD'
 python3 src/main.py
 ```
 
-The service prints a one-line banner when sprint-service is ready.
+The app prints a one-line banner when TaskBuddy is ready.
 MD
 git add README.md
-acommit "Document how to run sprint-service locally"
+acommit "Document how to run TaskBuddy locally"
 
 cat > src/main.py <<'PY'
-"""sprint-service entrypoint (stub for git labs)."""
+"""TaskBuddy entrypoint (stub for git labs)."""
 
 VERSION = "0.2.0"
 
 
 def main() -> None:
-    print(f"sprint-service {VERSION} ready")
+    print(f"TaskBuddy {VERSION} ready")
 
 
 if __name__ == "__main__":
@@ -70,17 +70,17 @@ PY
 git add src/main.py
 acommit "Add version constant and print it in the banner"
 
-# Mistaken local override while testing helix-robotics agentic beta on the laptop.
+# Mistaken local override while testing email reminders on the laptop.
 cat > .env.local <<'ENV'
-# DO NOT COMMIT — local overrides while testing agentic tenant rollouts
-FORGEBOARD_API_KEY=fb_test_9f3c2a1b8e7d6c5a
-AGENTIC_DEBUG_TENANT=helix-robotics
+# DO NOT COMMIT — local overrides while testing email reminders
+TASKBUDDY_EMAIL_PASSWORD=tb_test_9f3c2a1b8e7d6c5a
+REMINDER_DEBUG=1
 ENV
 git add .env.local
-acommit "Add local env overrides for agentic debug"
+acommit "Add local env overrides for reminder debug"
 
 mkdir -p .cache
-echo "tmp" > .cache/board.json
+echo "tmp" > .cache/tasks.json
 
 seed tip-before "$(git rev-parse HEAD)"
 seed leaked-blob "$(git rev-parse HEAD:.env.local)"
@@ -95,4 +95,4 @@ seed_finish
 EOF
 } | box_script
 
-ok "fix/agentic-default planted with flag-fix commits + leaked .env.local; untrack + ignore + push"
+ok "fix/max-tasks planted with max-tasks fix commits + leaked .env.local; untrack + ignore + push"

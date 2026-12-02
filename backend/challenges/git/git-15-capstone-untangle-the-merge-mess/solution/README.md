@@ -1,9 +1,13 @@
-# Solution — Capstone: Untangle the Invite Merge Mess
+# Solution — Capstone: Untangle the Share-List Merge Mess
+
+Same share-list subplot. A half-finished merge left the repo detached with a
+conflict. Finish it with Ananya/Ops TTL **168** (one week), clean leftovers, put
+the tip on `main`.
 
 ## 1. Diagnose
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 git status
 git log --oneline --graph --all
 ```
@@ -16,7 +20,7 @@ You will see: HEAD detached, `MERGE_HEAD` present, `config/app.conf` unmerged, t
 cat config/app.conf
 ```
 
-Keep a single `invite_link_ttl_hours = 168` under `[invites]`, keep `workers = 4` and `redeem_code_length = 8`, and delete all marker lines.
+Keep a single `share_link_ttl_hours = 168` under `[share]`, keep `workers = 4` and `redeem_code_length = 8`, and delete all marker lines.
 
 ```bash
 nano config/app.conf
@@ -37,7 +41,7 @@ git commit --no-edit
 git log --oneline --graph --all
 ```
 
-The merge commit's first parent is the orphaned "Document workspace invites in README" commit, so it is now in this line of history.
+The merge commit's first parent is the orphaned "Document share-list in README" commit, so it is now in this line of history.
 
 ## 5. Re-attach `main`
 

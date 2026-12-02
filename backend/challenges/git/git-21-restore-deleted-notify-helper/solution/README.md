@@ -1,16 +1,16 @@
-# Solution — Restore the Deleted Notify Format Helper
+# Solution — Restore the Deleted Reminder Format Helper
 
-`format_notify_payload` was removed in a cleanup that also changed other files. Inspect that commit; restore **only** `src/notify_format.py` onto `fix/restore-notify-format` and push — leave `main` alone.
+`format_reminder` was removed in a cleanup that also changed other files. Inspect that commit; restore **only** `src/reminder_format.py` onto `fix/restore-reminder-format` and push — leave `main` alone.
 
 ```bash
-cd ~/sprint-service
-git log -S'format_notify_payload' --oneline
+cd ~/taskbuddy
+git log -S'format_reminder' --oneline
 git show <delete-sha>    # notice other paths changed too
-git switch -c fix/restore-notify-format
-git restore --source=<delete-sha>^ -- src/notify_format.py
-git add src/notify_format.py
-git commit -m "Restore format_notify_payload for board-notify webhooks"
-git push -u origin fix/restore-notify-format
+git switch -c fix/restore-reminder-format
+git restore --source=<delete-sha>^ -- src/reminder_format.py
+git add src/reminder_format.py
+git commit -m "Restore format_reminder for due-task emails"
+git push -u origin fix/restore-reminder-format
 ```
 
-Reverting the whole cleanup would bring the helper back and undo the other edits Core wants to keep — that fails the grader.
+Reverting the whole cleanup would bring the helper back and undo the other edits Ananya wants to keep — that fails the grader.

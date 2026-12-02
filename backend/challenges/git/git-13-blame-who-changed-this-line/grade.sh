@@ -12,7 +12,7 @@ if [[ -n "$got" ]]; then
   if [[ "$got" == "$want" ]]; then
     ok "found the author of the last change"
   else
-    fail "that is not the person who last changed the NOTIFY_BATCH_MULTIPLIER line — look at blame for that line, not the whole file"
+    fail "that is not the person who last changed the REMINDER_MINUTES_BEFORE line — look at blame for that line, not the whole file"
   fi
 fi
 

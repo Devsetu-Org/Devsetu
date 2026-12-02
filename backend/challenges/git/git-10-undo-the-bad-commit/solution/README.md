@@ -1,17 +1,17 @@
-# Solution — Revert the Silenced Board Notify
+# Solution — Revert the Silenced Reminders
 
-`main` is the shared integration branch (staging tracks it). Production still runs `release/2.1`. A load-test change that silenced board notify already landed on `main` under Priya's card SLA breach-check helper (`src/card_sla.py`). Core forbids direct pushes to `main` — open a fix branch, revert only the bad commit, push for review.
+`origin/main` is the squad's official shared version of TaskBuddy. A local-testing change that turned reminders off already landed there under Meera's due-date SLA helper (`src/due_date_sla.py`). Ananya forbids direct pushes to `main` — open a fix branch, revert only the bad commit, push for review.
 
 ## 1. Branch from main
 
 ```bash
-cd ~/sprint-service
-git switch -c fix/reenable-board-notify
+cd ~/taskbuddy
+git switch -c fix/reenable-reminders
 git log --oneline
-git show <sha>           # "Silence board notify during load test"
+git show <sha>           # "Silence reminders during local testing"
 ```
 
-The bad commit is below `Add card SLA breach check helper`, so `git revert HEAD` would undo Priya's feature instead.
+The bad commit is below `Add due-date SLA breach check helper`, so `git revert HEAD` would undo Meera's feature instead.
 
 ## 2. Revert on the fix branch
 
@@ -19,19 +19,19 @@ The bad commit is below `Add card SLA breach check helper`, so `git revert HEAD`
 git revert --no-edit <bad-sha>
 ```
 
-Git creates `Revert "Silence board notify during load test"` with the inverse patch. Priya's `src/card_sla.py` commit above is unaffected because it touched a different file.
+Git creates `Revert "Silence reminders during local testing"` with the inverse patch. Meera's `src/due_date_sla.py` commit above is unaffected because it touched a different file.
 
 ## 3. Push for review (not main)
 
 ```bash
-git push -u origin fix/reenable-board-notify
-cat src/board_notify.py        # NOTIFY_ENABLED = True again
-cat src/card_sla.py            # SLA helper still intact
+git push -u origin fix/reenable-reminders
+cat src/reminders.py           # REMINDERS_ENABLED = True again
+cat src/due_date_sla.py        # SLA helper still intact
 git status
 git log --oneline --graph --all --decorate
 ```
 
-Leave `main` where you found it. In a real team a PR would merge this branch onto `main` next; this lab ends at the push.
+Leave `main` where you found it. Ananya reviews the branch and brings it into `main` next; this lab ends at the push.
 
 ## revert vs reset
 

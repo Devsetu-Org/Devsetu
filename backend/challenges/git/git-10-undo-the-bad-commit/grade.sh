@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Revert on fix/reenable-board-notify, push that branch; leave local + remote main at seed tip.
+# Revert on fix/reenable-reminders, push that branch; leave local + remote main at seed tip.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-BR=fix/reenable-board-notify
+BR=fix/reenable-reminders
 bad="$(seed_value bad-sha)"
 tip="$(seed_value main-sha)"
 good_hash="$(seed_value good-notify-hash)"
@@ -38,9 +38,9 @@ done
 ok "revert commit present"
 
 # content
-[[ "$(blob_hash HEAD src/board_notify.py)" == "$good_hash" ]] || fail "src/board_notify.py is not back to the correct NOTIFY_ENABLED = True version"
-[[ "$(blob_hash HEAD src/card_sla.py)" == "$sla_hash" ]] || fail "Priya's later card SLA helper commit (src/card_sla.py) was lost or altered"
-ok "bad change undone, card SLA helper kept"
+[[ "$(blob_hash HEAD src/reminders.py)" == "$good_hash" ]] || fail "src/reminders.py is not back to the correct REMINDERS_ENABLED = True version"
+[[ "$(blob_hash HEAD src/due_date_sla.py)" == "$sla_hash" ]] || fail "Meera's later due-date SLA helper commit (src/due_date_sla.py) was lost or altered"
+ok "bad change undone, due-date SLA helper kept"
 
 repo_clean || fail "working tree is not clean (git status)"
 ok "working tree clean"
@@ -58,4 +58,4 @@ remote_br="$(in_remote rev-parse "refs/heads/$BR" 2>/dev/null || true)"
   || fail "push your fix branch: remote $BR is ${remote_br:0:7}, local is ${head:0:7}"
 ok "pushed $BR to origin for review"
 
-pass "notify-off reverted on $BR and pushed for merge onto main; card SLA helper kept, main untouched"
+pass "reminders-off reverted on $BR and pushed for merge onto main; due-date SLA helper kept, main untouched"

@@ -1,17 +1,17 @@
-# Solution — Rebase Board Filters Onto Main
+# Solution — Rebase Categories Onto Main
 
-`feature/board-filters` lives on origin and forked before `main` moved. Start on `main`, fetch and check out the feature, replay its two commits on today's `main` (linear history), resolve README by keeping **both** docs, then force-with-lease push.
+`feature/categories` lives on origin and forked before `main` moved. Start on `main`, fetch and check out the feature, replay its two commits on today's `main` (linear history), resolve README by keeping **both** docs, then force-with-lease push.
 
 ## 1. Fetch the feature
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 git fetch origin
-git switch feature/board-filters
+git switch feature/categories
 git log --oneline --graph --all
 ```
 
-Your two filter commits sit on an older tip; local `main` has moved ahead.
+Your two category commits sit on an older tip; local `main` has moved ahead.
 
 ## 2. Rebase (do not merge)
 
@@ -19,11 +19,11 @@ Your two filter commits sit on an older tip; local `main` has moved ahead.
 git rebase main
 ```
 
-The first commit (`filters.py`) applies cleanly. The second stops on `README.md` — both you and `main` rewrote the board docs.
+The first commit (`categories.py`) applies cleanly. The second stops on `README.md` — both you and `main` rewrote the categories docs.
 
 ## 3. Resolve README — keep both sides
 
-Keep your board-filters usage notes **and** main's note about the `board_label` helper. Combine them; delete every conflict marker.
+Keep your categories usage notes **and** main's note about the `task_title` helper. Combine them; delete every conflict marker.
 
 ```bash
 nano README.md
@@ -46,7 +46,7 @@ Exactly two commits, same subjects, now based on main's tip. New SHAs are expect
 Origin still points at the old tip. A plain push is rejected after rebase. Update **only** the feature branch:
 
 ```bash
-git push --force-with-lease origin feature/board-filters
+git push --force-with-lease origin feature/categories
 ```
 
 Do **not** push or rewrite `main`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grades the merged branch + atomic-commits lab (former git-02 + git-03).
+# Grades the branch + atomic-commits lab.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
 main_seed="$(seed_value main-sha)"
@@ -12,9 +12,8 @@ h_main="$(seed_value hash-main)"
 need_remote
 need_repo
 
-BR=fix/agentic-default
+BR=fix/max-tasks
 
-# --- from Branch for the Flag Fix ---
 main_now="$(in_repo rev-parse refs/heads/main 2>/dev/null || true)"
 [[ "$main_now" == "$main_seed" ]] || fail "main moved — it must stay at the seed commit (found ${main_now:0:7}, expected ${main_seed:0:7}). Undo anything you committed on main."
 ok "main is untouched"
@@ -26,19 +25,18 @@ ok "branch $BR exists"
 in_repo merge-base --is-ancestor "$main_seed" "$BR" 2>/dev/null || fail "$BR must be built on top of main"
 ok "$BR is built on main"
 
-got="$(in_repo show "$BR:config/app.conf" 2>/dev/null | awk -F' *= *' '/^agentic_sprints_default/ {print $2; exit}' || true)"
-[[ "$got" == "beta" ]] || fail "$BR:config/app.conf should have agentic_sprints_default = beta (found: '${got:-missing}')"
+got="$(in_repo show "$BR:config/app.conf" 2>/dev/null | awk -F' *= *' '/^max_tasks/ {print $2; exit}' || true)"
+[[ "$got" == "100" ]] || fail "$BR:config/app.conf should have max_tasks = 100 (found: '${got:-missing}')"
 ok "fix committed on the branch"
 
-bug="$(in_repo show main:config/app.conf 2>/dev/null | awk -F' *= *' '/^agentic_sprints_default/ {print $2; exit}' || true)"
-[[ "$bug" == "full" ]] || fail "main:config/app.conf should still have agentic_sprints_default = full"
+bug="$(in_repo show main:config/app.conf 2>/dev/null | awk -F' *= *' '/^max_tasks/ {print $2; exit}' || true)"
+[[ "$bug" == "0" ]] || fail "main:config/app.conf should still have max_tasks = 0"
 ok "main still shows the bug"
 
 an="$(in_repo log -1 --format=%ae "$BR" 2>/dev/null || true)"
-[[ "$an" == "ada@forgeboard.internal" ]] || fail "tip of $BR should be authored by ada@forgeboard.internal (got: $an)"
+[[ "$an" == "ada@taskbuddy.local" ]] || fail "tip of $BR should be authored by ada@taskbuddy.local (got: $an)"
 ok "commit author"
 
-# --- from Commit History That Tells a Story (on the fix branch) ---
 in_repo merge-base --is-ancestor "$base" "$BR" 2>/dev/null || { fail "the seed commit is no longer in your history"; exit 1; }
 
 count="$(in_repo rev-list --count "$base..$BR" 2>/dev/null || echo 0)"

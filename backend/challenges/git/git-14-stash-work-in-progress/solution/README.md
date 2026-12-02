@@ -1,13 +1,15 @@
-# Solution — Stash Invite WIP for the TTL Hotfix
+# Solution — Stash Share-List WIP for the TTL Hotfix
 
-Dirty invite-banner WIP blocks switching off `feature/workspace-invites`. Stash it, land `fix/invite-ttl-72` from `main`, push for review, then restore the WIP.
+Your unfinished "Share pending…" message edit blocks switching off
+`feature/share-list`. Stash it, land `fix/share-ttl-72` from `main`, push for
+Ananya, then restore the WIP.
 
 ## 1. Stash the WIP
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 git status
-git stash push -m "invite banner wip"
+git stash push -m "share message wip"
 git status
 ```
 
@@ -15,17 +17,17 @@ git status
 
 ```bash
 git switch main
-git switch -c fix/invite-ttl-72
-nano config/app.conf   # invite_link_ttl_hours = 72
+git switch -c fix/share-ttl-72
+nano config/app.conf   # share_link_ttl_hours = 72
 git add config/app.conf
-git commit -m "Set invite link TTL to 72 hours"
-git push -u origin fix/invite-ttl-72
+git commit -m "Set share link TTL to 72 hours"
+git push -u origin fix/share-ttl-72
 ```
 
 ## 3. Restore the feature WIP
 
 ```bash
-git switch feature/workspace-invites
+git switch feature/share-list
 git stash pop
 git stash list          # empty
 git status              # M src/main.py

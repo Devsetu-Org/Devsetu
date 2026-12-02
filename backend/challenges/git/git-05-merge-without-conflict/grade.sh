@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Grade: fetch/checkout feature/board-summary, merge advanced main into it,
+# Grade: fetch/checkout feature/due-dates, merge advanced main into it,
 # resolve, push the feature. Remote main must stay at its seed tip.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-BR=feature/board-summary
+BR=feature/due-dates
 feature="$(seed_value feature-sha)"
 main_seed="$(seed_value main-sha)"
 outdated="$(seed_value outdated-main-sha)"
-s_py_hash="$(seed_value summary-hash)"
-sprints_hash="$(seed_value sprints-hash)"
-want="$(seed_value main-summary-channel)"
-[[ -n "$feature" && -n "$main_seed" && -n "$outdated" && -n "$s_py_hash" && -n "$sprints_hash" && -n "$want" ]] \
+due_py_hash="$(seed_value due-dates-hash)"
+tasks_hash="$(seed_value tasks-hash)"
+want="$(seed_value main-reminder-channel)"
+[[ -n "$feature" && -n "$main_seed" && -n "$outdated" && -n "$due_py_hash" && -n "$tasks_hash" && -n "$want" ]] \
   || { fail "lab seed missing; reset the lab"; exit 1; }
 need_remote
 need_repo
@@ -59,21 +59,21 @@ merge_count="$(in_repo rev-list --count --merges "${feature}..HEAD" 2>/dev/null 
   || fail "expected exactly one merge commit on $BR (got ${merge_count}) — sync with a single merge of main"
 ok "exactly one merge commit"
 
-[[ "$(blob_hash HEAD src/board_summary.py)" == "$s_py_hash" ]] \
-  || fail "src/board_summary.py is missing or changed on $BR"
-[[ "$(blob_hash HEAD src/sprints.py)" == "$sprints_hash" ]] \
-  || fail "src/sprints.py on $BR is not main's board_label version — merge advanced main into your feature"
-in_repo show HEAD:config/app.conf 2>/dev/null | grep -q '^\[board_summary\]' \
-  || fail "config/app.conf on $BR lacks the [board_summary] section"
-ok "auto-merged summary/board content is correct"
+[[ "$(blob_hash HEAD src/due_dates.py)" == "$due_py_hash" ]] \
+  || fail "src/due_dates.py is missing or changed on $BR"
+[[ "$(blob_hash HEAD src/tasks.py)" == "$tasks_hash" ]] \
+  || fail "src/tasks.py on $BR is not main's task_title version — merge advanced main into your feature"
+in_repo show HEAD:config/app.conf 2>/dev/null | grep -q '^\[due_dates\]' \
+  || fail "config/app.conf on $BR lacks the [due_dates] section"
+ok "auto-merged due-dates / task content is correct"
 
 conf="$(in_repo show HEAD:config/app.conf 2>/dev/null || true)"
-got="$(echo "$conf" | awk -F' *= *' '/^channel/ {print $2; exit}')"
-[[ "$got" == "$want" ]] || fail "channel should be $want (production's value); found '${got:-missing}'"
+got="$(echo "$conf" | awk -F' *= *' '/^reminder_channel/ {print $2; exit}')"
+[[ "$got" == "$want" ]] || fail "reminder_channel should be $want (main's value); found '${got:-missing}'"
 echo "$conf" | grep -qE '^enabled *= *true$' || fail "enabled = true (from the feature) is missing"
 echo "$conf" | grep -qE '^workers *= *4$' || fail "workers = 4 (from main) is missing"
-[[ "$(echo "$conf" | grep -c '^channel')" == "1" ]] || fail "channel must appear exactly once"
-ok "resolved channel config has the right values"
+[[ "$(echo "$conf" | grep -c '^reminder_channel')" == "1" ]] || fail "reminder_channel must appear exactly once"
+ok "resolved reminder config has the right values"
 
 if repo_ok "git grep -qE '^(<<<<<<<|=======|>>>>>>>)' HEAD -- ."; then
   fail "conflict markers are still committed on $BR"

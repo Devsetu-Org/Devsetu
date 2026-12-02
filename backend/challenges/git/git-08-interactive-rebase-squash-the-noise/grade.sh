@@ -10,7 +10,7 @@ orig_tree="$(seed_value orig-tree)"
 need_remote
 need_repo
 
-F=feature/csv-export
+F=feature/export-csv
 if ! repo_ok "git show-ref --verify --quiet refs/heads/$F"; then
   fail "no local $F yet — git fetch, then check out the remote feature (e.g. git switch $F)"
 fi

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Team git host git.forgeboard.internal (loopback via /etc/hosts + local sshd)
-# serves the bare repo over SSH. Learner clones, flips two early-access flags,
-# commits, and pushes to main. Nothing is planted under ~/sprint-service.
-# Ticket copy lives in the UI Description tab (fixed early-access orgs below).
+# Squad git host git.taskbuddy.local (loopback via /etc/hosts + local sshd)
+# serves the bare repo over SSH. Learner clones, flips two feature switches,
+# commits, and pushes to main. Nothing is planted under ~/taskbuddy.
+# Ticket copy lives in the UI Description tab.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-# Fixed early-access tenants (must match pack description + base_repo pool).
-org_a=helix-robotics
-org_b=lumen-retail
+# Fixed feature keys the learner must turn on (must match pack description).
+flag_a=edit_tasks
+flag_b=delete_tasks
 
 ensure_git
 fresh_home
@@ -26,7 +26,7 @@ ALLOW_PUSH_MAIN=1 seed_finish
 EOF
 } | box_script
 
-write_seed rollout-org-a "$org_a"
-write_seed rollout-org-b "$org_b"
+write_seed rollout-flag-a "$flag_a"
+write_seed rollout-flag-b "$flag_b"
 
-ok "forge host $GIT_HOST ready; sprint-service remote published (full rollout: ${org_a}, ${org_b})"
+ok "squad host $GIT_HOST ready; taskbuddy remote published (turn on: ${flag_a}, ${flag_b})"

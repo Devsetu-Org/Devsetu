@@ -14,7 +14,15 @@ import ConfirmDialog from './ConfirmDialog';
 import BriefBackButton from './BriefBackButton';
 import WorkspaceMobileSwitcher, { type WorkspaceMobilePane } from './WorkspaceMobileSwitcher';
 import DesktopOnlyNotice from './DesktopOnlyNotice';
-import { IconClock, IconPen, IconReset, IconSave, IconSubmit } from './ChromeIcons';
+import {
+  IconClock,
+  IconInvestigation,
+  IconPen,
+  IconReset,
+  IconSave,
+  IconSubmit,
+  IconTerminal,
+} from './ChromeIcons';
 import { SubmitReaction, type GradeModalPhase } from './SubmitReaction';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
 import { fetchChallenge, fetchChallengeSolution } from '../services/challengeApi';
@@ -275,8 +283,8 @@ function k8sTerminalWsUrl(sessionId: string): string {
 
 /**
  * Cluster labs (sandboxType kubernetes, linux, docker, kafka, spark, or k8s-platform)
- * share this workspace and the kubernetes session runtime. Linux/Git boxes also
- * get a lightweight browser editor over ~/ ; Docker/Kafka/Spark stay shell-only.
+ * share this workspace and the kube session runtime. Linux boxes (including Git)
+ * are terminal-only; kubectl labs keep the scratch Editor tab.
  */
 export function isKubernetesChallenge(
   challenge: ChallengePublic | ChallengeFull | null | undefined,
@@ -932,8 +940,8 @@ export default function K8sLabWorkspace({
   const terminalLocked = Boolean(lockedMessage) || idleLocked || labComingSoon;
   const challengeId = challenge?.id || '';
   const box = isBoxChallenge(challenge);
-  /** Browser file editor for Linux/Git boxes (files live in the pod at ~/). */
-  const linuxBoxEditor = challenge?.sandboxType === 'linux';
+  /** Browser file editor is off for all linux boxes (Git included) — terminal only. */
+  const linuxBoxEditor = false;
   const machineLabel = boxMachineLabel(challenge);
   const sparkLab = challenge?.sandboxType === 'spark';
   const k8sLab = challenge?.sandboxType === 'kubernetes';
@@ -979,8 +987,7 @@ export default function K8sLabWorkspace({
   const [sparkNode, setSparkNode] = useState<string | null>(null);
   const [sparkUiAsk, setSparkUiAsk] = useState(false);
   const [termEpoch, setTermEpoch] = useState(0);
-  // Editor first for kubectl labs; Linux/Git keep Terminal first (shell is the main loop)
-  // but expose a lightweight Editor tab for conflict files under ~/.
+  // Editor first for kubectl labs; Linux/Git boxes are terminal-only.
   const [mainTab, setMainTab] = useState<MainTab>(box ? 'terminal' : 'editor');
   const investigationSpec = sparkInvestigation(challengeId);
   const investigationLab = investigationSpec != null;
@@ -1168,7 +1175,10 @@ export default function K8sLabWorkspace({
     void sendLabHeartbeat(session.id).then((result) => {
       if (result === 'taken') window.dispatchEvent(new Event(LAB_LEASE_TAKEN_EVENT));
       if (result === 'idle') window.dispatchEvent(new Event(LAB_SESSION_IDLE_EVENT));
-      else if (result === 'ended') window.dispatchEvent(new Event(LAB_SESSION_ENDED_EVENT));
+      // abandoned + ended both mean the lab is gone; same leave flow.
+      else if (result === 'ended' || result === 'abandoned') {
+        window.dispatchEvent(new Event(LAB_SESSION_ENDED_EVENT));
+      }
     });
   };
 
@@ -1422,7 +1432,7 @@ export default function K8sLabWorkspace({
   };
 
   useEffect(() => {
-    // Docker/Kafka/Spark boxes stay terminal-only; Linux/Git and kubectl labs toggle.
+    // Box labs (Linux/Git/Docker/Kafka/Spark) stay terminal-only; kubectl labs toggle.
     if (box && !linuxBoxEditor) return undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '`' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -1691,8 +1701,9 @@ export default function K8sLabWorkspace({
                   type="button"
                   role="tab"
                   aria-selected={mainTab === 'terminal'}
-                  className={`k8s-lab-main-tab${mainTab === 'terminal' ? ' active' : ''}`}
+                  className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'terminal' ? ' active' : ''}`}
                   onClick={() => setMainTab('terminal')}
+                  aria-label="Terminal"
                   title={
                     labComingSoon
                       ? 'Coming soon'
@@ -1705,7 +1716,7 @@ export default function K8sLabWorkspace({
                         : 'Terminal is connecting in the background'
                   }
                 >
-                  Terminal
+                  <IconTerminal />
                   <span
                     className={`k8s-lab-term-status${labReady && !terminalLocked && !showNotStarted ? ' is-ready' : ''}${terminalLocked || labComingSoon ? ' is-locked' : ''}${showNotStarted ? ' is-idle' : ''}`}
                     aria-label={labComingSoon ? 'coming soon' : showNotStarted ? 'not started' : terminalLocked ? 'unavailable' : labReady ? 'ready' : 'connecting'}
@@ -1716,11 +1727,12 @@ export default function K8sLabWorkspace({
                   type="button"
                   role="tab"
                   aria-selected={mainTab === 'investigation'}
-                  className={`k8s-lab-main-tab${mainTab === 'investigation' ? ' active' : ''}`}
+                  className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'investigation' ? ' active' : ''}`}
                   onClick={() => setMainTab('investigation')}
-                  title="Record what you find before submitting"
+                  aria-label="Investigation"
+                  title="Investigation — record what you find before submitting"
                 >
-                  Investigation
+                  <IconInvestigation />
                 </button>
                 )}
               </div>
@@ -1777,13 +1789,13 @@ export default function K8sLabWorkspace({
               ) : (
                 <button
                   type="button"
-                  className="spark-ide-btn spark-ide-btn--submit"
+                  className="spark-ide-btn spark-ide-btn--submit spark-ide-btn--icon"
                   disabled={busy || !labReady}
+                  aria-label={busy ? 'Submitting' : 'Submit'}
                   onClick={() => void onGrade()}
-                  title={!labReady ? notReadyTitle : 'Submit for grading'}
+                  title={!labReady ? notReadyTitle : busy ? 'Submitting…' : 'Submit for grading'}
                 >
                   <IconSubmit color="#04120c" />
-                  <span>{busy ? 'Submitting…' : 'Submit'}</span>
                 </button>
               )}
             </div>

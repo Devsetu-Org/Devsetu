@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Core wants a local commit-msg hook: subjects must start with FB-<digits>.
+# Squad wants a local commit-msg hook: subjects must start with TB-<digits>.
 # Learner installs the hook, lands a valid commit on a fix branch, pushes.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
@@ -21,7 +21,7 @@ cat > /home/learner/hook-smoke-bad.txt <<'TXT'
 subject without ticket
 TXT
 cat > /home/learner/hook-smoke-good.txt <<'TXT'
-FB-1842 Document invite hook policy in README
+TB-42 Add due date
 TXT
 chown learner:learner /home/learner/hook-smoke-bad.txt /home/learner/hook-smoke-good.txt
 
@@ -39,4 +39,4 @@ EOF
 
 write_seed fix-branch "$BR"
 
-ok "sprint-service on $BR; install commit-msg hook requiring FB-<id> prefix, commit, push"
+ok "taskbuddy on $BR; install commit-msg hook requiring TB-<id> prefix, commit, push"

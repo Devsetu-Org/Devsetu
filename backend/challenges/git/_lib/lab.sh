@@ -1,19 +1,19 @@
 # Shared helpers for Git-lab setup.sh / grade.sh. Sourced, not run.
 #
-# World: Forgeboard (multi-tenant project tracker). The Core team's codebase is
-# sprint-service — classic + agentic sprints.
+# World: TaskBuddy — a simple to-do list app built by a squad of four college
+# friends (Ada Learner, Ananya, Rohan, Meera). Repo is taskbuddy.
 #
-# Remotes live as bare repos under /srv/git on the box (no Gitea UI). Learners
-# reach them over SSH via git.forgeboard.internal, which /etc/hosts maps to
-# 127.0.0.1 — so clone/push feel like a team git host without hairpin-to-self.
+# Remotes live as bare repos under /srv/git on the box (no forge UI). Learners
+# reach them over SSH via git.taskbuddy.local, which /etc/hosts maps to
+# 127.0.0.1 — so clone/push feel like a shared team host without hairpin-to-self.
 #
 # Env from the backend: LEARNER_NS, BOX_POD, BOX_CONTAINER, CHALLENGE_ID.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../linux/_lib/lab.sh"
 
-REPO=/home/learner/sprint-service
-REMOTE=/srv/git/sprint-service.git
-GIT_HOST=git.forgeboard.internal
+REPO=/home/learner/taskbuddy
+REMOTE=/srv/git/taskbuddy.git
+GIT_HOST=git.taskbuddy.local
 # scp-style SSH URL learners clone/push (same host, same path on the box).
 REMOTE_URL="learner@${GIT_HOST}:${REMOTE}"
 SEED=/root/.lab
@@ -52,7 +52,7 @@ seed_value() {
   in_box "cat $SEED/$1 2>/dev/null" || true
 }
 
-# in_repo '<git args...>' — run git -C ~/sprint-service as learner
+# in_repo '<git args...>' — run git -C ~/taskbuddy as learner
 in_repo() {
   in_box "runuser -u learner -- env HOME=/home/learner git -C $REPO $(printf '%q ' "$@")"
 }
@@ -76,6 +76,7 @@ fresh_home() {
   box_script <<EOF
 rm -rf $REPO /home/learner/ticket /home/learner/answers $REMOTE
 rm -rf /home/learner/.ssh
+rm -rf /home/learner/taskbuddy-* /home/learner/sprint-* /home/learner/sprint-service /home/learner/sprint-webhook-fix
 rm -rf $SEED
 install -d -m 700 $SEED
 install -d -m 755 /srv/git
@@ -88,7 +89,7 @@ ensure_answers() {
   in_box "install -d -o learner -g learner -m 755 /home/learner/answers"
 }
 
-# ensure_forge_git_host — map git.forgeboard.internal → 127.0.0.1, start the
+# ensure_forge_git_host — map git.taskbuddy.local → 127.0.0.1, start the
 # image's systemd sshd (same path as linux-22), and plant a passwordless
 # learner→learner key so clone/push work without prompts. git labs that push
 # must NOT set box.unprivileged — sshd needs systemd as PID 1.
@@ -136,8 +137,8 @@ install -o learner -g learner -m 600 /home/learner/.ssh/id_ed25519.pub /home/lea
 
 # Point the stock sshd at pubkey-only. UseDNS/GSSAPI off — both hang for minutes
 # in clusters without reverse DNS / Kerberos (the prod timeout class).
-rm -f /etc/ssh/sshd_config.d/50-legacy.conf /etc/ssh/sshd_forgeboard.conf
-cat > /etc/ssh/sshd_config.d/50-forgeboard.conf <<'CONF'
+rm -f /etc/ssh/sshd_config.d/50-legacy.conf /etc/ssh/sshd_forgeboard.conf /etc/ssh/sshd_config.d/50-forgeboard.conf /etc/ssh/sshd_config.d/50-taskbuddy.conf
+cat > /etc/ssh/sshd_config.d/50-taskbuddy.conf <<'CONF'
 PubkeyAuthentication yes
 PasswordAuthentication no
 KbdInteractiveAuthentication no
@@ -150,7 +151,7 @@ CONF
 # Forge SSH needs a privileged box (systemd as PID 1). Unprivileged boxes use
 # \`sleep infinity\` and systemctl fails with "Host is down" / "not been booted…".
 if ! command -v systemctl >/dev/null 2>&1 || [[ "\$(ps -p 1 -o comm= 2>/dev/null || true)" != "systemd" ]]; then
-  echo "forge git host needs a privileged box (systemd as PID 1); this machine has no systemd" >&2
+  echo "squad git host needs a privileged box (systemd as PID 1); this machine has no systemd" >&2
   ps -p 1 -o pid,comm,args 2>&1 || true
   exit 1
 fi
@@ -182,7 +183,7 @@ if [[ "\$ready" -ne 1 ]]; then
   exit 1
 fi
 
-# Clone URL stays learner@git.forgeboard.internal:... (HostName → loopback).
+# Clone URL stays learner@git.taskbuddy.local:... (HostName → loopback).
 cat > /home/learner/.ssh/config <<CFG
 Host \$GIT_HOST
   HostName 127.0.0.1
@@ -212,7 +213,7 @@ grep -q . /home/learner/.ssh/known_hosts || {
   exit 1
 }
 
-# Smoke: learner can reach the forge host over SSH with no prompt (hard-bounded).
+# Smoke: learner can reach the squad host over SSH with no prompt (hard-bounded).
 SSH_SMOKE=(
   -o BatchMode=yes
   -o ConnectTimeout=5
@@ -224,7 +225,7 @@ SSH_SMOKE=(
 )
 if ! runuser -u learner -- env HOME=/home/learner \
   ssh "\${SSH_SMOKE[@]}" "learner@\$GIT_HOST" true; then
-  echo "forge SSH smoke test failed (learner@\$GIT_HOST)" >&2
+  echo "squad SSH smoke test failed (learner@\$GIT_HOST)" >&2
   ss -ltn 2>/dev/null | head -n 30 || true
   ls -la /home/learner /home/learner/.ssh 2>&1 || true
   # Bounded debug only — never ssh -vvv without the same hang guards.
@@ -251,21 +252,21 @@ clear_learner_git_identity() {
 # Usage inside box_script: bot_git_config
 bot_git_config_snippet() {
   cat <<'SNIP'
-git config user.name "Priya Sharma"
-git config user.email "priya@forgeboard.internal"
+git config user.name "Meera Kapoor"
+git config user.email "meera@taskbuddy.local"
 SNIP
 }
 
 # set_learner_git_identity — Ada Learner, for labs after git-01 (which teaches config).
 set_learner_git_identity() {
   in_box "runuser -u learner -- env HOME=/home/learner git config --global user.name 'Ada Learner'"
-  in_box "runuser -u learner -- env HOME=/home/learner git config --global user.email 'ada@forgeboard.internal'"
+  in_box "runuser -u learner -- env HOME=/home/learner git config --global user.email 'ada@taskbuddy.local'"
   in_box "runuser -u learner -- env HOME=/home/learner git config --global init.defaultBranch main"
 }
 
-# need_repo — grader guard: ~/sprint-service must still be a git repo (aborts grading).
+# need_repo — grader guard: ~/taskbuddy must still be a git repo (aborts grading).
 need_repo() {
-  box_ok "test -d $REPO/.git" || { fail "~/sprint-service is not a git repository — clone it from $REMOTE_URL"; exit 1; }
+  box_ok "test -d $REPO/.git" || { fail "~/taskbuddy is not a git repository — clone it from $REMOTE_URL"; exit 1; }
 }
 
 # origin_is_forge_remote <url> — true when origin is the SSH forge URL (scp or ssh://).
@@ -320,72 +321,68 @@ tick() {
 }
 # gcommit <name> <email> <message> — commit whatever is staged, as that person
 gcommit() { tick; git -c user.name="$1" -c user.email="$2" commit -q -m "$3"; }
-pcommit() { gcommit "Priya Sharma" "priya@forgeboard.internal" "$1"; }
-acommit() { gcommit "Ada Learner" "ada@forgeboard.internal" "$1"; }
-# g <git args> — any other git command as Priya (merge, cherry-pick, annotated tag, ...)
+pcommit() { gcommit "Meera Kapoor" "meera@taskbuddy.local" "$1"; }
+acommit() { gcommit "Ada Learner" "ada@taskbuddy.local" "$1"; }
+rcommit() { gcommit "Rohan Desai" "rohan@taskbuddy.local" "$1"; }
+# g <git args> — any other git command as Meera (merge, cherry-pick, annotated tag, ...)
 # Use this for `tag -a` — bare `git tag -a` fails with "identity unknown" because
 # pcommit/acommit pass -c user.* only on commit, not into the repo config.
-g() { tick; git -c user.name="Priya Sharma" -c user.email="priya@forgeboard.internal" "$@"; }
+g() { tick; git -c user.name="Meera Kapoor" -c user.email="meera@taskbuddy.local" "$@"; }
 # seed <name> <value> — grader-only secret
 seed() { printf '%s\n' "$2" > "$SEED/$1"; }
-# base_repo — scaffold + first commit on main, as Priya (worktree at $REPO).
-# Agentic sprints ship in beta (limited options) for every enterprise tenant.
+# base_repo — scaffold + first commit on main, as Meera (worktree at $REPO).
+# TaskBuddy starts with completed tasks hidden and auto-save off.
 base_repo() {
   rm -rf "$REPO"
   mkdir -p "$REPO/config" "$REPO/src"
   cd "$REPO"
   git init -q -b main
   cat > README.md <<'MD'
-# sprint-service
+# TaskBuddy
 
-Owns classic and agentic sprints for Forgeboard workspaces.
+A simple to-do list app. Add a task, tick it off, delete it.
+Built by Ada, Ananya, Rohan, and Meera.
 MD
   cat > config/app.conf <<'CONF'
-# sprint-service configuration
-[server]
-host = 0.0.0.0
-port = 8080
+# TaskBuddy configuration
+[app]
+name = TaskBuddy
 
 [features]
-# Agentic sprints: beta = limited option set for all tenants.
-# Per-tenant flags below unlock the full toolkit for early-access enterprises.
-agentic_sprints_default = beta
-
-[agentic_sprints.tenants]
-northstar-labs = beta
-helix-robotics = beta
-cinder-pay = beta
-orbit-health = beta
-lumen-retail = beta
-atlas-cloud = beta
+# edit_tasks = on lets you fix a typo after adding a task.
+# delete_tasks = on lets you remove a task you no longer need.
+edit_tasks = off
+delete_tasks = off
+max_tasks = 100
+reminders = on
 
 [logging]
 level = info
 CONF
   cat > src/main.py <<'PY'
-"""sprint-service entrypoint (stub for git labs)."""
+"""TaskBuddy entrypoint (stub for git labs)."""
 
 
 def main() -> None:
-    print("sprint-service ready")
+    print("TaskBuddy ready")
 
 
 if __name__ == "__main__":
     main()
 PY
-  cat > src/sprints.py <<'PY'
-"""Sprint and agentic-sprint helpers (stub for git labs)."""
+  cat > src/tasks.py <<'PY'
+"""Task helpers (stub for git labs)."""
 
-AGENTIC_MODES = ("beta", "full")
+STATUSES = ("todo", "done")
 
 
-def resolve_mode(tenant: str, override=None, default: str = "beta") -> str:
-    if override in AGENTIC_MODES:
-        return override
-    return default
+def normalize_status(value: str) -> str:
+    if value in STATUSES:
+        return value
+    return "todo"
 PY
   git add -A
-  pcommit "Initial sprint-service scaffold"
+  pcommit "Initial TaskBuddy scaffold"
 }
 # publish_remote — install bare remote from the current worktree, then remove the
 # worktree so the learner must `git clone`. Remote is learner-writable for push.
@@ -399,7 +396,7 @@ publish_remote() {
   chown -R learner:learner "$REMOTE"
 }
 # attach_remote — bare team remote from the current worktree, keep the worktree,
-# and point origin at the forge SSH URL (learner must push over git.forgeboard.internal).
+# and point origin at the forge SSH URL (learner must push over git.taskbuddy.local).
 # Call ensure_forge_git_host first so clone/push work. Uncommitted edits stay local.
 # Local main tracks origin/main (same tip) so plain `git push` on main is defined;
 # a new fix branch still needs `git push -u origin <branch>` the first time.
@@ -415,7 +412,7 @@ attach_remote() {
   # "Host key verification failed". Mirror origin/main to local main (not HEAD —
   # setup often attaches while on a feature tip, which would make origin/main
   # look ahead of main in git log).
-  git -C "$REPO" remote add origin "learner@git.forgeboard.internal:$REMOTE"
+  git -C "$REPO" remote add origin "learner@git.taskbuddy.local:$REMOTE"
   if git -C "$REPO" rev-parse --verify refs/heads/main >/dev/null 2>&1; then
     tip="$(git -C "$REPO" rev-parse refs/heads/main)"
   else
@@ -424,7 +421,7 @@ attach_remote() {
   git -C "$REPO" update-ref "refs/remotes/origin/main" "$tip"
   git -C "$REPO" config branch.main.remote origin
   git -C "$REPO" config branch.main.merge refs/heads/main
-  seed remote-url "learner@git.forgeboard.internal:$REMOTE"
+  seed remote-url "learner@git.taskbuddy.local:$REMOTE"
 }
 # protect_remote_main — server-side update hook: reject pushes to refs/heads/main.
 # Call only after setup has finished seeding main on the bare remote. Escape hatch:
@@ -434,11 +431,11 @@ protect_remote_main() {
   install -d -m 755 "$REMOTE/hooks"
   cat > "$REMOTE/hooks/update" <<'HOOK'
 #!/bin/bash
-# Forgeboard: main is protected. Push a feature/fix branch for review.
+# TaskBuddy squad: main is protected. Push a feature/fix branch for review.
 refname="$1"
 if [ "$refname" = "refs/heads/main" ]; then
-  echo "rejected: Forgeboard policy forbids direct pushes to main." >&2
-  echo "Push a feature/fix branch for review instead." >&2
+  echo "rejected: the squad forbids direct pushes to main." >&2
+  echo "Push a feature/fix branch so Ananya can review it instead." >&2
   exit 1
 fi
 exit 0

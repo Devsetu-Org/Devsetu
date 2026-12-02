@@ -1,13 +1,13 @@
 # Solution — Sync Your Fork with Upstream
 
-Your **origin** is your fork (behind). The Forgeboard org repo is **upstream** (ahead). Sync main from upstream onto your fork, and prune a branch that was deleted on origin.
+Your **origin** is your personal fork (behind). The shared TaskBuddy project — the copy everyone treats as source of truth — is **upstream** (ahead). Sync main from upstream onto your fork, and prune a branch that was deleted on origin.
 
 ## 1. Add upstream and fetch
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 git remote -v
-git remote add upstream learner@git.forgeboard.internal:/srv/git/forgeboard-sprint-service.git
+git remote add upstream learner@git.taskbuddy.local:/srv/git/taskbuddy-upstream.git
 git fetch upstream
 git log --oneline --graph --all --decorate
 ```
@@ -26,13 +26,13 @@ git merge --ff-only upstream/main
 git push origin main
 ```
 
-Do not push to `upstream` — that is the org remote and rejects pushes to main.
+Do not push to `upstream` — that is the shared remote and rejects pushes to main.
 
 ## 4. Prune deleted remote branches
 
-`origin/feature/card-colors` still shows locally even though the fork deleted it:
+`origin/feature/pastel-theme` still shows locally even though the fork deleted it:
 
 ```bash
 git fetch --prune origin
-git branch -r | grep card-colors || echo "pruned"
+git branch -r | grep pastel-theme || echo "pruned"
 ```

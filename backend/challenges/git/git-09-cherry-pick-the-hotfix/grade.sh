@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Grade: cherry-pick HOTFIX onto release/2.1 (resolve sprints.py conflict keeping
-# the safe empty-board clamp), leave main untouched, plain-push the release tip.
+# Grade: cherry-pick HOTFIX onto release/1.0 (resolve tasks.py conflict keeping
+# the safe empty-list clamp), leave main untouched, plain-push the release tip.
 # Remote main stays. Fail if conflict markers or CHERRY_PICK_HEAD remain.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
 rel_seed="$(seed_value release-sha)"
 main_seed="$(seed_value main-sha)"
 hotfix="$(seed_value hotfix-sha)"
-s_hash="$(seed_value sprints-hash)"
+t_hash="$(seed_value tasks-hash)"
 r_hash="$(seed_value release-readme-hash)"
 batch="$(seed_value batch)"
-[[ -n "$rel_seed" && -n "$main_seed" && -n "$hotfix" && -n "$s_hash" ]] \
+[[ -n "$rel_seed" && -n "$main_seed" && -n "$hotfix" && -n "$t_hash" ]] \
   || { fail "lab seed missing; reset the lab"; exit 1; }
 need_remote
 need_repo
 
-R=release/2.1
+R=release/1.0
 box_ok "test ! -f $REPO/.git/CHERRY_PICK_HEAD" \
-  || fail "a cherry-pick is still in progress — resolve src/sprints.py, git add it, then git cherry-pick --continue"
+  || fail "a cherry-pick is still in progress — resolve src/tasks.py, git add it, then git cherry-pick --continue"
 
 [[ "$(in_repo rev-parse refs/heads/main 2>/dev/null || true)" == "$main_seed" ]] \
   || fail "main must stay exactly as it was — apply the fix onto $R, do not rewrite main"
@@ -31,17 +31,17 @@ merges="$(in_repo rev-list --merges --count "$rel_seed..refs/heads/$R" 2>/dev/nu
 [[ "$merges" == "0" ]] || fail "$R should get a single applied fix commit, not a merge"
 [[ "$count" == "1" && "$merges" == "0" ]] && ok "one new commit on $R"
 
-[[ "$(blob_hash "$R" src/sprints.py)" == "$s_hash" ]] \
-  || fail "src/sprints.py on $R must keep the HOTFIX empty-board clamp (digest_batch_size, batch=$batch) — not the release's temporary helper"
+[[ "$(blob_hash "$R" src/tasks.py)" == "$t_hash" ]] \
+  || fail "src/tasks.py on $R must keep the HOTFIX empty-list clamp (list_page_size, batch=$batch) — not the release's temporary helper"
 ok "hotfix clamp on $R"
 
-if repo_ok "git cat-file -e refs/heads/$R:src/capacity.py"; then
-  fail "src/capacity.py is on $R — unreleased work leaked into the release (you brought more than the hotfix)"
+if repo_ok "git cat-file -e refs/heads/$R:src/streaks.py"; then
+  fail "src/streaks.py is on $R — unreleased work leaked into the release (you brought more than the hotfix)"
 else
-  ok "no unreleased capacity module on $R"
+  ok "no unreleased streaks module on $R"
 fi
 [[ "$(blob_hash "$R" README.md)" == "$r_hash" ]] \
-  || fail "README.md on $R changed — capacity docs must not appear on the release"
+  || fail "README.md on $R changed — streaks docs must not appear on the release"
 
 if repo_ok "git grep -qE '^(<<<<<<<|=======|>>>>>>>)' refs/heads/$R -- ."; then
   fail "conflict markers are still committed on $R — keep the HOTFIX clamp and remove every marker"

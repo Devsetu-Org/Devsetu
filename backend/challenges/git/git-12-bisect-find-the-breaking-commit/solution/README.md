@@ -1,11 +1,14 @@
-# Solution — Bisect the Broken Board Status Check
+# Solution — Bisect the Broken Add-and-Save Check
 
-`./check.sh` is the Sprint Service health check. It fails on today's `main` but still passed at tag `v1.0`. Jordan is sure exactly one commit spilled the break; find that first bad SHA with bisect instead of reading ~18 commits by hand.
+Before deploying a build from `main` to the server, the squad runs `./check.sh`
+("is all the basic functionality working?"). It fails on today's `main` but
+still passed at tag `v1.0`. Ananya is sure exactly one commit broke it; find
+that first bad SHA with bisect instead of reading ~18 commits by hand.
 
 ## 1. Reproduce
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 ./check.sh                 # FAIL on today's main
 git tag                    # v1.0 = last known good
 ```

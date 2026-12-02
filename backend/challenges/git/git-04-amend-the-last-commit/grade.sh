@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Continuation of lab 2: amend the forgotten writeup into the tip of
-# fix/agentic-default, then force-with-lease that branch. main stays put.
+# fix/max-tasks, then force-with-lease that branch. main stays put.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
 main_seed="$(seed_value main-sha)"
@@ -14,7 +14,7 @@ doc_hash="$(seed_value doc-hash)"
 need_remote
 need_repo
 
-BR=fix/agentic-default
+BR=fix/max-tasks
 
 [[ "$(repo_branch)" == "$BR" ]] || fail "you should be on $BR (got: '$(repo_branch)')"
 ok "on $BR"
@@ -25,7 +25,7 @@ main_now="$(in_repo rev-parse refs/heads/main 2>/dev/null || true)"
 ok "main is untouched"
 
 head="$(in_repo rev-parse HEAD 2>/dev/null || true)"
-[[ "$head" != "$orig" ]] || fail "HEAD is still the original tip — amend after staging docs/agentic-default.md"
+[[ "$head" != "$orig" ]] || fail "HEAD is still the original tip — amend after staging docs/max-tasks.md"
 ok "tip was rewritten"
 
 count="$(in_repo rev-list --count "$branch_base..HEAD" 2>/dev/null || echo 0)"
@@ -33,8 +33,8 @@ count="$(in_repo rev-list --count "$branch_base..HEAD" 2>/dev/null || echo 0)"
   || fail "$BR has $count commits beyond main; it should still have $seed_count (amend, don't add a fourth commit)"
 ok "still $seed_count commits on the fix branch"
 
-[[ "$(blob_hash HEAD docs/agentic-default.md)" == "$doc_hash" ]] \
-  || fail "HEAD does not contain docs/agentic-default.md (unchanged) — amend it into the tip"
+[[ "$(blob_hash HEAD docs/max-tasks.md)" == "$doc_hash" ]] \
+  || fail "HEAD does not contain docs/max-tasks.md (unchanged) — amend it into the tip"
 [[ "$(blob_hash HEAD src/main.py)" == "$tip_py" ]] \
   || fail "src/main.py in HEAD changed — amend should only add the writeup"
 ok "writeup folded into the tip"
