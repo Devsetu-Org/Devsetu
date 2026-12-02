@@ -52,6 +52,10 @@ export interface PlayPanel {
   subtitle?: string;
   /** Grey brief on a shelf tile. The page header still uses blurb. */
   tileBlurb?: string;
+  /** Path step on the domain hub (e.g. "Step 1"). */
+  stepLabel?: string;
+  /** Dimmed "Soon" tile on the domain hub; not browsable. */
+  comingSoon?: boolean;
   /** Challenge ids shown under this panel (order preserved). */
   challengeIds: string[];
   /**
@@ -1726,6 +1730,8 @@ export function getPlayPanel(
   panelId: PlayPanelId | null | undefined,
 ): PlayPanel | null {
   if (!domain || !panelId) return null;
-  return domain.panels.find((p) => p.id === panelId) || null;
+  const panel = domain.panels.find((p) => p.id === panelId) || null;
+  if (panel?.comingSoon) return null;
+  return panel;
 }
 // Force HMR reload - Tue Sep  1 19:19:50 IST 2026

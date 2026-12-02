@@ -216,6 +216,8 @@ interface SparkProjectEditorProps {
   /** Open a read-only tab (e.g. a previous submission snapshot). */
   previewOpenRequest?: { key: string; fileName: string; content: string } | null;
   onActivePathChange?: (path: string) => void;
+  /** Fired once when Monaco mounts (e.g. wire language server). */
+  onEditorMount?: (editor: MonacoEditorNS.IStandaloneCodeEditor, monaco: typeof Monaco) => void;
   /** Restore published starter code (parent handles persist + confirm). */
   onResetToStarter?: () => void;
   resetting?: boolean;
@@ -236,6 +238,7 @@ function SparkProjectEditor({
   onFileRenamed,
   previewOpenRequest = null,
   onActivePathChange,
+  onEditorMount,
   onResetToStarter,
   resetting = false,
   onRun,
@@ -408,6 +411,7 @@ function SparkProjectEditor({
     defineTheme(monaco);
     monaco.editor.setTheme(THEME_NAME);
     editor.layout();
+    onEditorMount?.(editor, monaco);
   }
 
   useEffect(() => {

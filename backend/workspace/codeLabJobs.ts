@@ -223,7 +223,7 @@ function startJob(opts: {
   });
 
   // Persist submit outcomes so Play shelf / profile mark the lab solved.
-  void projectsRun.whenSettled(String(run.id)).then(async (settled) => {
+  void projectsRun.whenSettled(String(run.id)).then(async (settled: Record<string, unknown> | null) => {
     if (!settled) return;
     try {
       await ensureSubmissionRecorded(String(run.id), settled);

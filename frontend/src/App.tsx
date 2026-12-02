@@ -1717,10 +1717,6 @@ export default function App(): React.JSX.Element | null {
             element={<ContentOpenRoute><K8sReadingPage trackId="spark" /></ContentOpenRoute>}
           />
           <Route
-            path="track/data-engineer/spark/read/:readingSlug"
-            element={<ContentOpenRoute><K8sReadingPage trackId="spark-de" /></ContentOpenRoute>}
-          />
-          <Route
             path="track/software-engineer/git/read/:readingSlug"
             element={<ContentOpenRoute><K8sReadingPage trackId="git" /></ContentOpenRoute>}
           />

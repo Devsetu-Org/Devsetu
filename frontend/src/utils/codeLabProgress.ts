@@ -55,7 +55,7 @@ export function codeLabActivePhaseId(
   const status: CodeLabJobStatus | undefined = job?.status;
   const failed = status === 'failed' || status === 'cancelled' || job?.gradeStatus === 'failed';
   const passed = status === 'succeeded' && job?.gradeStatus !== 'failed';
-  const settled = failed || passed || status === 'succeeded' || status === 'failed' || status === 'cancelled';
+  const settled = Boolean(failed || passed);
 
   if (settled) return 'done';
 
@@ -78,7 +78,7 @@ export function phasesFromJob(
   const status: CodeLabJobStatus | undefined = job?.status;
   const failed = status === 'failed' || status === 'cancelled' || job?.gradeStatus === 'failed';
   const passed = status === 'succeeded' && job?.gradeStatus !== 'failed';
-  const settled = failed || passed || status === 'succeeded' || status === 'failed' || status === 'cancelled';
+  const settled = Boolean(failed || passed);
   const activeId = codeLabActivePhaseId(job, inFlight);
 
   const t0 = marks?.waitAt ?? (Number(job?.createdAt) || nowMs);
