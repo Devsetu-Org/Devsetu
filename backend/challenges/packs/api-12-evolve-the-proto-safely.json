@@ -1,0 +1,50 @@
+{
+  "id": "api-12-evolve-the-proto-safely",
+  "number": 651,
+  "finalized": false,
+  "title": "Evolve the Proto Safely",
+  "description": "**SITUATION:**\n\nProduct wants `snooze_minutes` and later renames a field. A bad proto change already shipped once and crashed old website builds. Evolve the contract so old and new clients work; reserve deleted field numbers.\n\n**YOUR TASK:**\n\n1. Add `snooze_minutes` additively (new field number).\n2. If removing/renaming an old field, use `reserved` — do not reuse numbers.\n3. Old client still parses Reminders; new client sees snooze.\n4. Short note in `~/answers/proto-evolution.md`: what would break if you reused field `3`.\n5. **Submit**.\n",
+  "difficulty": "L2",
+  "tags": [
+    "http-apis",
+    "l2",
+    "protobuf",
+    "compatibility",
+    "chapter-service-to-service-rpc",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Protobuf compatibility rules beat \"just rename it\".",
+      "Additive evolution is the default — new field numbers only.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Add snooze_minutes without breaking old clients; reserve deleted field numbers.",
+    "brief": "Additive proto change for snooze_minutes; reserved numbers; old + new clients both pass.",
+    "solution": "# Solution — Evolve the Proto Safely\n\nSee solution/README.md.\n\n**Submit** in the editor.\n",
+    "idLabel": "12",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

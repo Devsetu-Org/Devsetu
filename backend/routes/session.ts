@@ -31,8 +31,16 @@ const sessionIdle = require('../workspace/sessionIdle');
 const sessionExclusivity = require('../workspace/sessionExclusivity');
 const { handleBrowse, listBrowseServices } = require('../sandbox/sessionBrowseProxy');
 const { handleSparkUi } = require('../workspace/sparkUiProxy');
+const codeLabJobs = require('../workspace/codeLabJobs');
+const codeLabLsp = require('../workspace/codeLabLsp');
+const { sanitizeOwner } = require('../workspace/workspaceStore');
 
 const router = express.Router();
+
+function codeLabOwner(req: ExpressRequest): string {
+  const user = req.user as { sub?: string; id?: string; userId?: string } | undefined;
+  return sanitizeOwner(user?.sub || user?.userId || user?.id || '');
+}
 
 /** Any /:id session traffic counts as activity (keeps idle timer fresh). */
 router.param('id', (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction, id: string) => {
@@ -382,18 +390,212 @@ async function assertChallengeAccess(req: ExpressRequest, challengeId: string | 
   if (!challengeId || challengeId === 'spark-playground') return;
   const listed = loader.getChallenge(challengeId);
   if (!listed) return;
-  if (!listed.finalized) {
-    const err = new Error('This lab is not open yet');
-    (err as Error & { status?: number }).status = 403;
-    throw err;
-  }
   if (!canViewChallenge(req.user, listed.visibleTo)) {
     const err = new Error('This lab is not available for your role');
     (err as Error & { status?: number }).status = 403;
     throw err;
   }
+  // Unfinalized labs stay hidden from learners, but admins (and anyone who can
+  // already view them) must be able to open starters / sessions while building.
+  if (!listed.finalized) {
+    const { isAdminUser } = require('../auth/middleware');
+    const user = req.user as { admin?: boolean; role?: string | null } | undefined;
+    if (!isAdminUser(user) && user?.role !== 'admin') {
+      const err = new Error('This lab is not open yet');
+      (err as Error & { status?: number }).status = 403;
+      throw err;
+    }
+  }
   await assertLabUnlocked(req.user, listed);
 }
+
+// GET /api/session/code-lab/starter?challengeId=&language=
+// Planted multi-language starter for Software Engineer coding labs (HTTP & APIs, …).
+router.get('/code-lab/starter', requireSessionAccess, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+  try {
+    const challengeId = String(req.query.challengeId || '');
+    const language = req.query.language != null ? String(req.query.language) : null;
+    await assertChallengeAccess(req, challengeId);
+    const starter = codeLabJobs.loadStarter(challengeId, language);
+    res.json(starter);
+  } catch (e) {
+    const err = e as { status?: number; code?: string; message?: string };
+    if (err.status) {
+      res.status(err.status).json({ error: err.message || 'starter failed', code: err.code });
+      return;
+    }
+    next(e);
+  }
+});
+
+// POST /api/session/code-lab/jobs  { challengeId, mode, language?, files }
+router.post(
+  '/code-lab/jobs',
+  requireSessionAccess,
+  express.json({ limit: '2mb' }),
+  async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const body = (req.body || {}) as {
+        challengeId?: unknown;
+        mode?: unknown;
+        language?: unknown;
+        files?: unknown;
+      };
+      const challengeId = String(body.challengeId || '');
+      await assertChallengeAccess(req, challengeId);
+      const mode = body.mode === 'run' ? 'run' : 'submit';
+      const files = body.files && typeof body.files === 'object' && !Array.isArray(body.files)
+        ? (body.files as Record<string, string>)
+        : null;
+      if (!files) {
+        res.status(400).json({ error: 'files object is required', code: 'NO_FILES' });
+        return;
+      }
+      const { job } = codeLabJobs.startJob({
+        userId: codeLabOwner(req),
+        challengeId,
+        mode,
+        language: body.language != null ? String(body.language) : null,
+        files,
+      });
+      res.status(201).json({ job });
+    } catch (e) {
+      const err = e as { status?: number; code?: string; message?: string };
+      if (err.status) {
+        res.status(err.status).json({ error: err.message || 'job failed', code: err.code });
+        return;
+      }
+      next(e);
+    }
+  },
+);
+
+// GET /api/session/code-lab/jobs/:jobId
+router.get('/code-lab/jobs/:jobId', requireSessionAccess, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+  try {
+    const job = await codeLabJobs.getJob(codeLabOwner(req), String(req.params.jobId || ''));
+    res.json({ job });
+  } catch (e) {
+    const err = e as { status?: number; code?: string; message?: string };
+    if (err.status) {
+      res.status(err.status).json({ error: err.message || 'job failed', code: err.code });
+      return;
+    }
+    next(e);
+  }
+});
+
+// DELETE /api/session/code-lab/jobs/:jobId
+router.delete('/code-lab/jobs/:jobId', requireSessionAccess, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+  try {
+    const job = await codeLabJobs.cancelJob(codeLabOwner(req), String(req.params.jobId || ''));
+    res.json({ job });
+  } catch (e) {
+    const err = e as { status?: number; code?: string; message?: string };
+    if (err.status) {
+      res.status(err.status).json({ error: err.message || 'job failed', code: err.code });
+      return;
+    }
+    next(e);
+  }
+});
+
+// --- Code-lab language intelligence (ZubanLS, opt-in) ---
+
+// POST /api/session/code-lab/lsp/start  { challengeId, language, files }
+router.post(
+  '/code-lab/lsp/start',
+  requireSessionAccess,
+  express.json({ limit: '2mb' }),
+  async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const body = (req.body || {}) as {
+        challengeId?: unknown;
+        language?: unknown;
+        files?: unknown;
+      };
+      const challengeId = String(body.challengeId || '');
+      await assertChallengeAccess(req, challengeId);
+      const files = body.files && typeof body.files === 'object' && !Array.isArray(body.files)
+        ? (body.files as Record<string, string>)
+        : {};
+      const lsp = await codeLabLsp.startSession({
+        userId: codeLabOwner(req),
+        challengeId,
+        language: body.language != null ? String(body.language) : 'python',
+        files,
+      });
+      res.status(201).json({ lsp });
+    } catch (e) {
+      const err = e as { status?: number; code?: string; message?: string };
+      if (err.status) {
+        res.status(err.status).json({ error: err.message || 'lsp start failed', code: err.code });
+        return;
+      }
+      next(e);
+    }
+  },
+);
+
+// POST /api/session/code-lab/lsp/sync  { challengeId, files }
+router.post(
+  '/code-lab/lsp/sync',
+  requireSessionAccess,
+  express.json({ limit: '2mb' }),
+  async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const body = (req.body || {}) as { challengeId?: unknown; files?: unknown };
+      const challengeId = String(body.challengeId || '');
+      await assertChallengeAccess(req, challengeId);
+      const files = body.files && typeof body.files === 'object' && !Array.isArray(body.files)
+        ? (body.files as Record<string, string>)
+        : {};
+      const lsp = await codeLabLsp.syncSession(codeLabOwner(req), challengeId, files);
+      res.json({ lsp });
+    } catch (e) {
+      const err = e as { status?: number; code?: string; message?: string };
+      if (err.status) {
+        res.status(err.status).json({ error: err.message || 'lsp sync failed', code: err.code });
+        return;
+      }
+      next(e);
+    }
+  },
+);
+
+// GET /api/session/code-lab/lsp/status?challengeId=
+router.get('/code-lab/lsp/status', requireSessionAccess, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+  try {
+    const challengeId = String(req.query.challengeId || '');
+    await assertChallengeAccess(req, challengeId);
+    const lsp = codeLabLsp.statusSession(codeLabOwner(req), challengeId);
+    res.json({ lsp });
+  } catch (e) {
+    const err = e as { status?: number; code?: string; message?: string };
+    if (err.status) {
+      res.status(err.status).json({ error: err.message || 'lsp status failed', code: err.code });
+      return;
+    }
+    next(e);
+  }
+});
+
+// DELETE /api/session/code-lab/lsp?challengeId=
+router.delete('/code-lab/lsp', requireSessionAccess, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+  try {
+    const challengeId = String(req.query.challengeId || req.body?.challengeId || '');
+    await assertChallengeAccess(req, challengeId);
+    const lsp = await codeLabLsp.stopSession(codeLabOwner(req), challengeId);
+    res.json({ lsp });
+  } catch (e) {
+    const err = e as { status?: number; code?: string; message?: string };
+    if (err.status) {
+      res.status(err.status).json({ error: err.message || 'lsp stop failed', code: err.code });
+      return;
+    }
+    next(e);
+  }
+});
 
 // POST /api/session/spark/start  { challengeId, starterFiles?, entrypoint? }
 // Starter defaults to MinIO challenges/<id>/starter/ when starterFiles omitted.
@@ -1069,6 +1271,14 @@ router.post('/:id/spark/jobs', express.json({ limit: '256kb' }), async (req: Exp
       ? (body.limits as Record<string, unknown>)
       : undefined;
     const sparkKnobs = parseSparkKnobs(body.sparkKnobs);
+    const checkAnswers =
+      body.checkAnswers && typeof body.checkAnswers === 'object' && !Array.isArray(body.checkAnswers)
+        ? Object.fromEntries(
+          Object.entries(body.checkAnswers as Record<string, unknown>)
+            .filter(([, v]) => typeof v === 'string')
+            .map(([k, v]) => [k, String(v)]),
+        )
+        : undefined;
     const fallbackEntry = session.entrypoint || 'src/main.py';
     const entrypoint = typeof body.entrypoint === 'string' && body.entrypoint.trim()
       ? body.entrypoint.trim()
@@ -1115,6 +1325,7 @@ router.post('/:id/spark/jobs', express.json({ limit: '256kb' }), async (req: Exp
       } | undefined,
       sparkKnobs,
       entrypoint,
+      checkAnswers,
     });
     res.status(201).json({ job });
   } catch (e) {
@@ -1216,10 +1427,17 @@ router.get('/:id/browse-services', (req: ExpressRequest, res: ExpressResponse) =
 router.post('/:id/heartbeat', express.json({ limit: '4kb' }), (req: ExpressRequest, res: ExpressResponse) => {
   const session: GameSession | null = sessionStore.get(req.params.id);
   if (!session || session.status !== 'active') {
-    const idle = session?.endReason === 'idle_timeout';
+    const reason = session?.endReason || null;
+    const idle = reason === 'idle_timeout';
+    const abandoned = reason === 'tab_closed';
     return res.status(410).json({
-      error: idle ? 'This lab\'s time has run out' : 'session is not active',
-      code: idle ? 'SESSION_IDLE' : 'SESSION_ENDED',
+      error: idle
+        ? 'This lab\'s time has run out'
+        : abandoned
+          ? 'This lab was closed after the browser tab went quiet'
+          : 'session is not active',
+      code: idle ? 'SESSION_IDLE' : abandoned ? 'SESSION_ABANDONED' : 'SESSION_ENDED',
+      endReason: reason,
     });
   }
   const body = (req.body as Record<string, unknown>) || {};

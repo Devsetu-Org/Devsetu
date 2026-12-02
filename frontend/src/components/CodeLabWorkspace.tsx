@@ -1,0 +1,973 @@
+/**
+ * Software Engineer coding labs (HTTP & APIs, …).
+ * Spark DE–shaped chrome: brief + Monaco editor + Submit + Progress/Logs/Test cases.
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ActiveSession, ChallengeFull, ChallengePublic } from '../types/domain';
+import { useAppState } from '../context/AppStateContext';
+import { fetchChallenge, fetchChallengeSolution } from '../services/challengeApi';
+import {
+  cancelCodeLabJob,
+  fetchCodeLabStarter,
+  runCodeLabJob,
+  type CodeLabJobRecord,
+} from '../services/codeLabApi';
+import {
+  startCodeLabLsp,
+  stopCodeLabLsp,
+  syncCodeLabLsp,
+} from '../services/codeLabLspApi';
+import {
+  fetchChallengeK8sSubmissions,
+  type K8sSubmissionRecord,
+} from '../services/workspaceApi';
+import {
+  casesFromJob,
+  codeLabActivePhaseId,
+  formatCodeLabStepDuration,
+  phasesFromJob,
+} from '../utils/codeLabProgress';
+import { readSavedFiles, workspaceFilesKeys } from '../utils/workspaceFiles';
+import { removeMigrating, writeMigrating } from '../utils/storageMigrate';
+import { useIsNarrowUi } from '../hooks/useMediaQuery';
+import { useCodeLabZubanLsp } from '../hooks/useCodeLabZubanLsp';
+import BriefBackButton from './BriefBackButton';
+import ProblemStatement, { type ProblemStatementTab } from './ProblemStatement';
+import SolutionGateModal, { hasAcknowledgedSolution } from './SolutionGateModal';
+import SparkProjectEditor from './SparkProjectEditor';
+import DesktopOnlyNotice from './DesktopOnlyNotice';
+import type { SparkProjectFiles } from '../fixtures/dailyProductSalesL1';
+
+const BRIEF_RATIO = 0.4;
+const BRIEF_MIN = 280;
+const BRIEF_MAX_RATIO = 0.65;
+
+type CodeLabSubmission = K8sSubmissionRecord & { pending?: boolean };
+
+function submissionStamp(at: number | null): string {
+  if (!at) return '';
+  return new Date(at).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function submissionShortId(id: string): string {
+  return id.replace(/-/g, '').slice(0, 8);
+}
+
+function languageStorageKey(challengeId: string): string {
+  return `code-lab.lang.${challengeId}`;
+}
+
+function readSavedLanguage(challengeId: string): string | null {
+  if (!challengeId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(languageStorageKey(challengeId));
+    return raw && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistLanguage(challengeId: string, language: string): void {
+  if (!challengeId || !language) return;
+  try {
+    window.localStorage.setItem(languageStorageKey(challengeId), language);
+  } catch {
+    /* quota */
+  }
+}
+
+function clampBriefWidth(px: number, shellWidth: number): number {
+  const max = Math.floor(shellWidth * BRIEF_MAX_RATIO);
+  return Math.min(max, Math.max(BRIEF_MIN, Math.round(px)));
+}
+
+function withoutRunnerOnlyFiles(files: Record<string, string>): Record<string, string> {
+  const next = { ...files };
+  delete next.LANGUAGE;
+  return next;
+}
+
+function loadSaved(persistId: string, starter: Record<string, string>): Record<string, string> {
+  const saved = readSavedFiles(persistId);
+  if (!saved) return withoutRunnerOnlyFiles({ ...starter });
+  return withoutRunnerOnlyFiles({ ...starter, ...saved });
+}
+
+function persistFiles(persistId: string, files: Record<string, string>): void {
+  try {
+    const cleaned = withoutRunnerOnlyFiles(files);
+    const { next, legacy } = workspaceFilesKeys(persistId);
+    writeMigrating(window.localStorage, next, legacy, JSON.stringify(cleaned));
+  } catch {
+    /* quota */
+  }
+}
+
+export function isCodeLabChallenge(
+  challenge: ChallengePublic | ChallengeFull | null | undefined,
+): boolean {
+  return (challenge?.sandboxType || '') === 'code-lab';
+}
+
+export interface CodeLabWorkspaceProps {
+  challenge: ChallengePublic | ChallengeFull | null;
+  session: ActiveSession;
+}
+
+type DrawerTab = 'progress' | 'logs' | 'tests';
+
+export default function CodeLabWorkspace({
+  challenge,
+}: CodeLabWorkspaceProps): JSX.Element {
+  const { onBackToLibrary, refreshChallenges } = useAppState();
+  const challengeId = challenge?.id || '';
+
+  const [briefChallenge, setBriefChallenge] = useState(challenge);
+  const [briefTab, setBriefTab] = useState<ProblemStatementTab>('description');
+  const [briefCollapsed, setBriefCollapsed] = useState(false);
+  const [briefWidth, setBriefWidth] = useState(() =>
+    typeof window !== 'undefined'
+      ? clampBriefWidth(window.innerWidth * BRIEF_RATIO, window.innerWidth)
+      : 420,
+  );
+  const isNarrow = useIsNarrowUi();
+
+  const [files, setFiles] = useState<SparkProjectFiles>({});
+  const [entryFile, setEntryFile] = useState('scoring-service/main.py');
+  const [language, setLanguage] = useState(() => readSavedLanguage(challengeId) || 'python');
+  const [starterError, setStarterError] = useState<string | null>(null);
+  const [loadingStarter, setLoadingStarter] = useState(true);
+  const [lspAvailable, setLspAvailable] = useState(false);
+  const [lspWanted, setLspWanted] = useState(false);
+  const [lspStarting, setLspStarting] = useState(false);
+  const [lspPodReady, setLspPodReady] = useState(false);
+  const [lspUiState, setLspUiState] = useState<'idle' | 'connecting' | 'ready' | 'error'>('idle');
+  const [lspDetail, setLspDetail] = useState<string | null>(null);
+  const [activeEditorPath, setActiveEditorPath] = useState('');
+
+  const persistId = challengeId
+    ? `code-lab.${challengeId}.${language || 'pending'}`
+    : 'code-lab.unknown';
+
+  const lspLive = lspWanted && lspPodReady && language === 'python';
+  const {
+    bindEditor,
+    notifyFileChange,
+    dispose: disposeLspClient,
+  } = useCodeLabZubanLsp({
+    challengeId,
+    enabled: lspLive,
+    files,
+    activePath: activeEditorPath || entryFile,
+    onState: (state, detail) => {
+      setLspUiState(state);
+      setLspDetail(detail || null);
+    },
+  });
+
+  const [job, setJob] = useState<CodeLabJobRecord | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('progress');
+  const [submissions, setSubmissions] = useState<CodeLabSubmission[]>([]);
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const jobIdRef = useRef<string | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const dragging = useRef(false);
+  const lspSyncTimerRef = useRef<number | null>(null);
+  const filesRef = useRef(files);
+  filesRef.current = files;
+
+  const [solutionGateOpen, setSolutionGateOpen] = useState(false);
+  const [solutionFiles, setSolutionFiles] = useState<Record<string, string> | null>(null);
+  const [solutionEntrypoint, setSolutionEntrypoint] = useState<string | null>(null);
+  const [solutionLoading, setSolutionLoading] = useState(false);
+  const [solutionError, setSolutionError] = useState<string | null>(null);
+
+  const loadStarter = useCallback(async (opts?: { reset?: boolean }) => {
+    if (!challengeId) return;
+    setLoadingStarter(true);
+    setStarterError(null);
+    try {
+      // Language picker removed — always pack defaultLanguage (Python for Databases).
+      const starter = await fetchCodeLabStarter(challengeId, null);
+      const lang = starter.language || starter.defaultLanguage || 'python';
+      setLanguage(lang);
+      persistLanguage(challengeId, lang);
+      setLspAvailable(Boolean(starter.lspAvailable));
+      if (!starter.lspAvailable || lang !== 'python') {
+        setLspWanted(false);
+        setLspPodReady(false);
+      }
+      const scopedPersist = `code-lab.${challengeId}.${lang}`;
+      if (opts?.reset) {
+        try {
+          const { next, legacy } = workspaceFilesKeys(scopedPersist);
+          removeMigrating(window.localStorage, next, legacy);
+        } catch {
+          /* ignore */
+        }
+      }
+      const nextFiles = opts?.reset
+        ? withoutRunnerOnlyFiles({ ...starter.files })
+        : loadSaved(scopedPersist, starter.files);
+      setFiles(nextFiles);
+      setEntryFile(starter.entryFile);
+      setActiveEditorPath(starter.entryFile);
+      persistFiles(scopedPersist, nextFiles);
+    } catch (err) {
+      setStarterError(err instanceof Error ? err.message : 'Failed to load starter');
+    } finally {
+      setLoadingStarter(false);
+    }
+  }, [challengeId]);
+
+  const handleResetToStarter = useCallback((): void => {
+    if (busy || loadingStarter) return;
+    if (
+      !window.confirm(
+        'Reset this lab to the starter? Your edits here are discarded.',
+      )
+    ) {
+      return;
+    }
+    void loadStarter({ reset: true });
+  }, [busy, loadStarter, loadingStarter]);
+
+  useEffect(() => {
+    void loadStarter();
+  }, [loadStarter]);
+
+  useEffect(() => {
+    if (!challengeId) return;
+    fetchChallenge(challengeId)
+      .then((full) => setBriefChallenge(full))
+      .catch(() => undefined);
+  }, [challengeId]);
+
+  useEffect(() => {
+    if (briefTab !== 'solution' || !challengeId) return;
+    if (solutionFiles || solutionError) return;
+    let cancelled = false;
+    setSolutionLoading(true);
+    void fetchChallengeSolution(challengeId)
+      .then((payload) => {
+        if (cancelled) return;
+        setSolutionFiles(payload.files || {});
+        setSolutionEntrypoint(payload.entrypoint || null);
+        setSolutionError(null);
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setSolutionFiles(null);
+        setSolutionError(e instanceof Error ? e.message : 'Failed to load solution');
+      })
+      .finally(() => {
+        if (!cancelled) setSolutionLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [briefTab, challengeId, solutionFiles, solutionError]);
+
+  const onChangeFiles = useCallback(
+    (next: SparkProjectFiles) => {
+      setFiles(next);
+      persistFiles(persistId, next);
+    },
+    [persistId],
+  );
+
+  const onContentChange = useCallback(
+    (path: string, content: string) => {
+      notifyFileChange(path, content);
+      if (!lspPodReady || !lspWanted) return;
+      if (lspSyncTimerRef.current != null) window.clearTimeout(lspSyncTimerRef.current);
+      lspSyncTimerRef.current = window.setTimeout(() => {
+        const next = { ...filesRef.current, [path]: content };
+        void syncCodeLabLsp({ challengeId, files: next }).catch(() => undefined);
+      }, 1200);
+    },
+    [challengeId, lspPodReady, lspWanted, notifyFileChange],
+  );
+
+  const toggleLsp = useCallback(async () => {
+    if (!challengeId || !lspAvailable || language !== 'python') return;
+    if (lspWanted) {
+      setLspWanted(false);
+      setLspPodReady(false);
+      disposeLspClient();
+      try {
+        await stopCodeLabLsp(challengeId);
+      } catch {
+        /* ignore */
+      }
+      setLspUiState('idle');
+      setLspDetail(null);
+      return;
+    }
+    setLspWanted(true);
+    setLspStarting(true);
+    setLspDetail('Starting language intelligence… First start may take a moment while a node and image come up.');
+    setLspUiState('connecting');
+    try {
+      const lsp = await startCodeLabLsp({
+        challengeId,
+        language: 'python',
+        files,
+      });
+      if (lsp.status !== 'ready') {
+        throw new Error(lsp.error || `Unexpected status: ${lsp.status}`);
+      }
+      setLspPodReady(true);
+      setLspDetail(null);
+    } catch (err) {
+      setLspWanted(false);
+      setLspPodReady(false);
+      setLspUiState('error');
+      setLspDetail(err instanceof Error ? err.message : 'Failed to start language intelligence');
+    } finally {
+      setLspStarting(false);
+    }
+  }, [challengeId, disposeLspClient, files, language, lspAvailable, lspWanted]);
+
+  useEffect(() => {
+    return () => {
+      if (!challengeId || !lspPodReady) return;
+      void stopCodeLabLsp(challengeId).catch(() => undefined);
+    };
+  }, [challengeId, lspPodReady]);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const progressMarksRef = useRef<{
+    jobId: string | null;
+    waitAt: number;
+    runAt: number | null;
+    doneAt: number | null;
+  }>({ jobId: null, waitAt: Date.now(), runAt: null, doneAt: null });
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [busy, job?.id]);
+
+  const refreshSubmissions = useCallback(async () => {
+    if (!challengeId) return;
+    try {
+      const listed = await fetchChallengeK8sSubmissions(challengeId);
+      setSubmissions(listed);
+    } catch {
+      /* keep prior list */
+    }
+  }, [challengeId]);
+
+  useEffect(() => {
+    void refreshSubmissions();
+  }, [refreshSubmissions]);
+
+  useEffect(() => {
+    if (briefTab === 'submissions') void refreshSubmissions();
+  }, [briefTab, refreshSubmissions]);
+
+  const phases = useMemo(() => {
+    const jobId = job?.id || (busy ? 'pending' : null);
+    const clock = busy ? nowMs : (Number(job?.finishedAt) || nowMs);
+    if (jobId) {
+      const marks = progressMarksRef.current;
+      if (marks.jobId !== jobId) {
+        progressMarksRef.current = {
+          jobId,
+          waitAt: Number(job?.createdAt) || clock,
+          runAt: null,
+          doneAt: null,
+        };
+      }
+      const active = codeLabActivePhaseId(job, busy);
+      const cur = progressMarksRef.current;
+      if (active === 'running' && cur.runAt == null) cur.runAt = clock;
+      if (active === 'done' && cur.doneAt == null) {
+        cur.doneAt = Number(job?.finishedAt) || clock;
+        if (cur.runAt == null) cur.runAt = cur.doneAt;
+      }
+    }
+    return phasesFromJob(job, busy, clock, {
+      waitAt: progressMarksRef.current.waitAt,
+      runAt: progressMarksRef.current.runAt,
+      doneAt: progressMarksRef.current.doneAt,
+    });
+  }, [job, busy, nowMs]);
+  const cases = useMemo(() => casesFromJob(job), [job]);
+  const verdict = useMemo(() => {
+    if (busy) return 'In Progress';
+    if (!job) return null;
+    if (job.gradeStatus === 'passed' || job.status === 'succeeded') return 'Passed';
+    if (job.gradeStatus === 'failed' || job.status === 'failed' || job.status === 'cancelled') {
+      return 'Failed';
+    }
+    return 'In Progress';
+  }, [busy, job]);
+
+  const submissionRows = useMemo((): CodeLabSubmission[] => {
+    const rows = [...submissions];
+    if (busy && job?.id) {
+      const pending: CodeLabSubmission = {
+        id: job.id,
+        sessionId: '',
+        challengeId: challengeId || null,
+        name: '',
+        status: 'grading',
+        gradeStatus: 'grading',
+        passed: false,
+        message: 'In Progress',
+        stdout: '',
+        stderr: '',
+        submittedAt: Number(job.createdAt) || Date.now(),
+        gradedAt: null,
+        pending: true,
+      };
+      if (!rows.some((r) => r.id === pending.id)) rows.unshift(pending);
+    }
+    return rows;
+  }, [busy, challengeId, job, submissions]);
+
+  const submitJob = useCallback(async () => {
+    if (!challengeId || busy || loadingStarter) return;
+    setRunError(null);
+    setBusy(true);
+    setDrawerOpen(true);
+    setDrawerTab('progress');
+    setBriefTab('submissions');
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    try {
+      const finished = await runCodeLabJob({
+        challengeId,
+        mode: 'submit',
+        language: language || null,
+        files,
+        signal: ac.signal,
+        onJob: (j) => {
+          jobIdRef.current = j.id;
+          setJob({ ...j, mode: 'submit' });
+        },
+      });
+      setJob({ ...finished, mode: 'submit' });
+      setSelectedSubmissionId(finished.id);
+      setDrawerTab(finished.status === 'succeeded' ? 'tests' : 'logs');
+      await refreshSubmissions();
+      if (finished.status === 'succeeded' || finished.gradeStatus === 'passed') {
+        void refreshChallenges();
+      }
+    } catch (err) {
+      if ((err as DOMException)?.name === 'AbortError') return;
+      setRunError(err instanceof Error ? err.message : 'Submit failed');
+      setDrawerTab('logs');
+      await refreshSubmissions();
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, challengeId, files, language, loadingStarter, refreshChallenges, refreshSubmissions]);
+
+  const stopJob = useCallback(async () => {
+    abortRef.current?.abort();
+    const id = jobIdRef.current;
+    if (id) {
+      try {
+        await cancelCodeLabJob(id);
+      } catch {
+        /* ignore */
+      }
+    }
+    setBusy(false);
+  }, []);
+
+  const showBrief = !briefCollapsed;
+  const showResize = !briefCollapsed;
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent): void => {
+      if (!dragging.current || !shellRef.current) return;
+      const rect = shellRef.current.getBoundingClientRect();
+      setBriefWidth(clampBriefWidth(e.clientX - rect.left, rect.width));
+    };
+    const onUp = (): void => {
+      if (!dragging.current) return;
+      dragging.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, []);
+
+  if (isNarrow) {
+    return (
+      <div className="workspace sandbox-workspace code-lab-workspace">
+        <DesktopOnlyNotice tools="editor and Submit" onShowBrief={onBackToLibrary} briefLabel="Back" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={shellRef}
+      className={`workspace sandbox-workspace spark-platform-workspace k8s-lab-workspace code-lab-workspace${
+        briefCollapsed ? ' spark-brief-collapsed' : ''
+      }`}
+      style={
+        briefCollapsed
+          ? { gridTemplateColumns: 'minmax(0, 1fr)' }
+          : { gridTemplateColumns: `${briefWidth}px 6px minmax(0, 1fr)` }
+      }
+    >
+      {showBrief && (
+        <div className="col spark-brief-col">
+          <div className="panel sandbox-brief-panel--solo spark-brief-panel--bare" style={{ flex: 1 }}>
+            <div className="spark-brief-tabs" role="tablist" aria-label="Problem sections">
+              <BriefBackButton />
+              <button
+                type="button"
+                role="tab"
+                aria-selected={briefTab === 'description'}
+                className={`spark-brief-tab${briefTab === 'description' ? ' active' : ''}`}
+                onClick={() => setBriefTab('description')}
+              >
+                Description
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={briefTab === 'solution'}
+                className={`spark-brief-tab${briefTab === 'solution' ? ' active' : ''}`}
+                onClick={() => {
+                  if (hasAcknowledgedSolution(challengeId)) {
+                    setBriefTab('solution');
+                  } else {
+                    setSolutionGateOpen(true);
+                  }
+                }}
+              >
+                Solution
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={briefTab === 'submissions'}
+                className={`spark-brief-tab${briefTab === 'submissions' ? ' active' : ''}`}
+                onClick={() => setBriefTab('submissions')}
+              >
+                Submissions
+                {submissionRows.length > 0 ? (
+                  <span className="spark-brief-tab-count">{submissionRows.length}</span>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                className="spark-brief-collapse-btn"
+                title="Collapse problem panel"
+                aria-label="Collapse problem panel"
+                onClick={() => setBriefCollapsed(true)}
+              >
+                ⟨
+              </button>
+            </div>
+            <div className="panel-body spark-brief-body">
+              <ProblemStatement
+                challenge={briefChallenge || challenge}
+                tab={briefTab}
+                solutionFiles={solutionFiles}
+                solutionEntrypoint={solutionEntrypoint}
+                solutionLoading={solutionLoading}
+                solutionError={solutionError}
+                submissionsSlot={
+                  briefTab === 'submissions' ? (
+                    <div className="k8s-submission-table">
+                      {submissionRows.length === 0 ? (
+                        <p className="k8s-submission-empty">
+                          No submissions yet. Use <strong>Submit</strong> in the editor — Progress,
+                          logs, and test cases open in the results drawer.
+                        </p>
+                      ) : (
+                        <>
+                          <div className="k8s-submission-head">
+                            <span>#</span>
+                            <span>ID</span>
+                            <span>Verdict</span>
+                            <span>Submitted</span>
+                          </div>
+                          {submissionRows.map((sub, index) => {
+                            const attempt = submissionRows.length - index;
+                            const when = submissionStamp(sub.submittedAt);
+                            const pending = Boolean(sub.pending) || (
+                              busy
+                              && sub.id === job?.id
+                              && job?.status !== 'succeeded'
+                              && job?.status !== 'failed'
+                              && job?.status !== 'cancelled'
+                            );
+                            const passed = sub.passed || sub.gradeStatus === 'passed';
+                            const rowVerdict = pending
+                              ? 'In Progress'
+                              : passed
+                                ? 'Accepted'
+                                : 'Wrong Answer';
+                            const shortId = pending ? '—' : submissionShortId(sub.id);
+                            return (
+                              <button
+                                key={sub.id}
+                                type="button"
+                                className={`k8s-submission-row${
+                                  pending ? ' is-pending' : passed ? ' is-pass' : ' is-fail'
+                                }${selectedSubmissionId === sub.id ? ' is-selected' : ''}`}
+                                aria-label={`${attempt}, ${pending ? 'in progress' : shortId}, ${rowVerdict}${when ? `, ${when}` : ''}`}
+                                aria-disabled={pending || undefined}
+                                disabled={pending}
+                                onClick={() => {
+                                  if (pending) return;
+                                  setSelectedSubmissionId(sub.id);
+                                  setDrawerOpen(true);
+                                  setDrawerTab(passed ? 'tests' : 'logs');
+                                }}
+                              >
+                                <span className="k8s-submission-num">{attempt}</span>
+                                <span className="k8s-submission-sid" title={pending ? undefined : sub.id}>
+                                  {shortId}
+                                </span>
+                                <span className="k8s-submission-verdict">{rowVerdict}</span>
+                                <span className="k8s-submission-time">{when}</span>
+                              </button>
+                            );
+                          })}
+                        </>
+                      )}
+                    </div>
+                  ) : null
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showResize && (
+        <div
+          className="spark-resize-handle"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize problem panel"
+          onMouseDown={() => {
+            dragging.current = true;
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+          }}
+        />
+      )}
+
+      {briefCollapsed && (
+        <button
+          type="button"
+          className="spark-brief-reopen-float"
+          title="Show problem panel"
+          aria-label="Show problem panel"
+          onClick={() => setBriefCollapsed(false)}
+        >
+          ⟩
+        </button>
+      )}
+
+      <div className="col col-main">
+        <div className="panel spark-ide-panel" style={{ flex: 1 }}>
+          <div className="panel-header spark-ide-toolbar" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {lspAvailable && language === 'python' ? (
+                (() => {
+                  const lspPending = lspStarting || lspUiState === 'connecting';
+                  const lspOn = lspWanted && lspUiState === 'ready';
+                  return (
+                    <button
+                      type="button"
+                      className={[
+                        'code-lab-lsp-toggle',
+                        lspOn ? 'is-on' : '',
+                        lspPending ? 'is-pending' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      role="switch"
+                      aria-checked={lspOn}
+                      aria-busy={lspPending}
+                      aria-label={
+                        lspPending
+                          ? 'Language intelligence starting'
+                          : 'Language intelligence'
+                      }
+                      disabled={loadingStarter || lspPending}
+                      title={
+                        lspPending
+                          ? 'Starting language intelligence… First start may take a moment.'
+                          : lspUiState === 'error' && lspDetail
+                            ? lspDetail
+                            : 'Language intelligence (diagnostics & completions)'
+                      }
+                      onClick={() => void toggleLsp()}
+                    >
+                      <span className="code-lab-lsp-toggle-label">
+                        {lspPending ? 'LSP…' : 'LSP'}
+                      </span>
+                      <span className="code-lab-lsp-switch" aria-hidden>
+                        <span className="code-lab-lsp-switch-knob" />
+                      </span>
+                    </button>
+                  );
+                })()
+              ) : null}
+              {busy ? (
+                <button type="button" className="btn btn-ghost" onClick={() => void stopJob()}>
+                  Stop
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy || loadingStarter || Object.keys(files).length === 0}
+                onClick={() => void submitJob()}
+              >
+                Submit
+              </button>
+            </div>
+          </div>
+          <div
+            className={[
+              'panel-body flush spark-ide-body',
+              drawerOpen ? 'spark-ide-body--job-open' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            {starterError ? (
+              <div className="panel-body" style={{ padding: 24 }}>
+                <p><strong>Could not load the starter.</strong></p>
+                <p>{starterError}</p>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ marginTop: 12 }}
+                  onClick={() => {
+                    void loadStarter();
+                  }}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : loadingStarter ? (
+              <div className="panel-body" style={{ padding: 24 }}>
+                <p>Loading starter…</p>
+              </div>
+            ) : (
+              <SparkProjectEditor
+                key={persistId}
+                files={files}
+                onChangeFiles={onChangeFiles}
+                entryFile={entryFile}
+                onContentChange={onContentChange}
+                onActivePathChange={setActiveEditorPath}
+                onResetToStarter={handleResetToStarter}
+                onEditorMount={bindEditor}
+              />
+            )}
+
+            {drawerOpen ? (
+              <div className="spark-job-drawer spark-results-drawer" id="code-lab-results-drawer">
+                <div className="spark-job-drawer-header spark-results-tabs-header">
+                  <div className="spark-results-tabs" aria-label="Results">
+                    <button
+                      type="button"
+                      className={`spark-results-tab${drawerTab === 'progress' ? ' active' : ''}`}
+                      onClick={() => setDrawerTab('progress')}
+                    >
+                      Progress
+                    </button>
+                    <button
+                      type="button"
+                      className={`spark-results-tab${drawerTab === 'logs' ? ' active' : ''}`}
+                      onClick={() => setDrawerTab('logs')}
+                    >
+                      Logs
+                    </button>
+                    <button
+                      type="button"
+                      className={`spark-results-tab${drawerTab === 'tests' ? ' active' : ''}`}
+                      onClick={() => setDrawerTab('tests')}
+                    >
+                      Test cases
+                    </button>
+                  </div>
+                  <div className="spark-results-header-right">
+                    {verdict ? (
+                      <div className="spark-results-meta">
+                        <span
+                          className={`spark-grade-badge ${
+                            verdict === 'Passed'
+                              ? 'spark-grade-badge--ok'
+                              : verdict === 'Failed'
+                                ? 'spark-grade-badge--fail'
+                                : 'spark-grade-badge--run'
+                          }`}
+                        >
+                          {verdict}
+                        </span>
+                      </div>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="spark-results-close"
+                      onClick={() => setDrawerOpen(false)}
+                      title="Close results"
+                      aria-label="Close results"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+                {drawerTab === 'progress' ? (
+                  <div className="spark-job-drawer-body">
+                    {runError ? <p className="text-danger">{runError}</p> : null}
+                    <div className="spark-progress">
+                      <div className="spark-progress-heading">Progress</div>
+                      <div
+                        className={`spark-progress-track${verdict === 'Failed' ? ' is-fail' : ''}`}
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(
+                          (Math.max(
+                            0,
+                            phases.findIndex((p) => p.state === 'active' || p.state === 'failed'),
+                          )
+                            / Math.max(1, phases.length - 1))
+                            * 100,
+                        )}
+                      >
+                        <div
+                          className="spark-progress-bar"
+                          style={{
+                            width: `${Math.round(
+                              (Math.max(
+                                0,
+                                phases.findIndex((p) => p.state === 'active' || p.state === 'failed'),
+                              )
+                                / Math.max(1, phases.length - 1))
+                                * 100,
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      <ol className="spark-progress-steps">
+                        {phases.map((p) => {
+                          const tone =
+                            p.state === 'done'
+                              ? 'is-done'
+                              : p.state === 'failed'
+                                ? 'is-fail'
+                                : p.state === 'active'
+                                  ? 'is-active'
+                                  : 'is-todo';
+                          const dur = formatCodeLabStepDuration(p.durationMs);
+                          return (
+                            <li key={p.id} className={`spark-progress-step ${tone}`}>
+                              <span className="spark-progress-dot" aria-hidden />
+                              <span className="spark-progress-label">{p.label}</span>
+                              {dur ? (
+                                <span className="spark-progress-step-time" title="Time in this step">
+                                  {dur}
+                                </span>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  </div>
+                ) : drawerTab === 'logs' ? (
+                  <div className="spark-job-drawer-body">
+                    {runError ? <p className="text-danger">{runError}</p> : null}
+                    <pre className="spark-job-logs">
+                      {job?.logs || (busy ? 'Waiting for resources…\n' : 'No logs yet.')}
+                    </pre>
+                  </div>
+                ) : (
+                  <div className="spark-job-drawer-body">
+                    <div className="spark-eval">
+                      <div className="spark-eval-heading">Test cases</div>
+                      {cases.length === 0 ? (
+                        <p className="muted">
+                          {busy
+                            ? 'Checks will appear as the runner executes…'
+                            : 'Submit to see test cases.'}
+                        </p>
+                      ) : (
+                        <ul className="spark-eval-checks">
+                          {cases.map((c) => {
+                            const tone =
+                              c.status === 'passed'
+                                ? 'is-ok'
+                                : c.status === 'failed'
+                                  ? 'is-fail'
+                                  : 'is-skip';
+                            return (
+                              <li key={c.id} className={tone}>
+                                <span className="spark-eval-mark" aria-hidden>
+                                  {c.status === 'passed' ? '✓' : c.status === 'failed' ? '✗' : '●'}
+                                </span>
+                                <span className="spark-eval-label">{c.name}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="spark-results-reopen"
+                onClick={() => setDrawerOpen(true)}
+                title="Show results"
+              >
+                <span>Results{verdict ? `: ${verdict}` : ''}</span>
+                <span className="spark-results-reopen-chevron" aria-hidden>⌃</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <SolutionGateModal
+        open={solutionGateOpen}
+        challengeId={challengeId}
+        onCancel={() => setSolutionGateOpen(false)}
+        onConfirm={() => {
+          setSolutionGateOpen(false);
+          setBriefTab('solution');
+        }}
+      />
+    </div>
+  );
+}

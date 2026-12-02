@@ -1,0 +1,51 @@
+{
+  "id": "api-02-headers-the-app-depends-on",
+  "number": 641,
+  "finalized": false,
+  "title": "Headers the App Depends On",
+  "description": "**SITUATION:**\n\nRohan hooked the new \"New list\" form on the website to the TaskBuddy server. Create-list \"succeeds\" in the UI but the form never navigates to the new list — it expects a `Location` header. The website also sends `Accept: application/json` and sometimes gets HTML error pages. One campus partner still posts `text/plain` by mistake and gets a 200 with garbage.\n\nMake responses honest about content type, honour `Accept` where it matters, and return `Location` on create.\n\n**YOUR TASK:**\n\n1. Successful `POST /lists` → **201** + `Location: /lists/{id}` (+ JSON body).\n2. JSON endpoints set `Content-Type: application/json`.\n3. If `Accept` cannot be satisfied → **406**.\n4. Reject clearly wrong `Content-Type` on write routes with **415** where appropriate.\n5. **Submit**.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "http",
+    "headers",
+    "content-type",
+    "chapter-http-on-the-wire",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Location should point at the new list path, matching the created id.",
+      "Error bodies should still be application/json — not HTML pages.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Create-list succeeds in the UI but never navigates — return Location, honest Content-Type, and honour Accept.",
+    "brief": "Return 201 + Location on POST /lists; fix Content-Type, Accept (406), and 415.",
+    "solution": "# Solution — Headers the App Depends On\n\nCreate with **201** + `Location: /matches/{id}`. Serve JSON (including errors) as `application/json`. Unsatisfiable `Accept` → **406**. Wrong write `Content-Type` → **415**.\n\n**Submit** in the editor.\n",
+    "idLabel": "02",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

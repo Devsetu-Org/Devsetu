@@ -1,0 +1,50 @@
+{
+  "id": "api-10-grpc-playing-xi",
+  "number": 649,
+  "finalized": false,
+  "title": "gRPC: Ask the Reminder Service",
+  "description": "**SITUATION:**\n\nUntil now everything lived in **one** TaskBuddy server. Reminders are getting chatty, so the squad is splitting them into a small **`reminders/`** process. Today `taskbuddy/` still scrapes reminder JSON and that breaks whenever the shape changes. Define a gRPC contract and implement `GetReminders` — this is the first time the track has two processes.\n\n**YOUR TASK:**\n\n1. Define `RemindersService` with `GetReminders(GetRemindersRequest) returns (Reminders)`.\n2. Request: `list_id` (or `task_id`). Response: reminder rows with id, fire_at, and a note.\n3. Implement the server in `reminders/`; point `taskbuddy/` at it as the client.\n4. Prove with `grpcurl` or a `taskbuddy/` path that uses the client.\n5. **Submit**.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "grpc",
+    "rpc",
+    "chapter-service-to-service-rpc",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Chapters 1–3 stayed on one process on purpose — two folders appear only here.",
+      "Use generated stubs from the proto — not a hand-rolled wire format.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "First two-process lab: split reminders into reminders/ and call GetReminders over gRPC from taskbuddy/.",
+    "brief": "Define RemindersService.GetReminders; implement reminders/; point taskbuddy/ at it.",
+    "solution": "# Solution — gRPC: Who's in the Playing XI?\n\nSee solution/README.md.\n\n**Submit** in the editor.\n",
+    "idLabel": "10",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

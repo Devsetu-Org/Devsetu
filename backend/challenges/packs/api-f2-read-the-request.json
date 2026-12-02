@@ -1,0 +1,53 @@
+{
+  "id": "api-f2-read-the-request",
+  "number": 660,
+  "finalized": false,
+  "title": "Read the Request",
+  "description": "**SITUATION:**\n\n`/health` works. The website needs **GET /lists/{id}** before it can show tasks. Route on method and path against a planted JSON store (`list_hackathon`).\n\n**YOUR TASK:**\n\n1. **GET /lists/{id}** → **200** + list JSON, or **404** if missing.\n2. **POST /lists/{id}** → **405**.\n3. Unknown paths → **404**.\n4. **Submit**.\n",
+  "difficulty": "L0",
+  "tags": [
+    "http-apis",
+    "l0",
+    "code-lab",
+    "chapter-your-first-server",
+    "foundations",
+    "routing",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Match both the path and the HTTP method before you touch the store.",
+      "A known list id should 200; a made-up id should 404; POST on that path should 405.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Route GET /lists/{id} against a planted store — 200, 404, and 405 for the wrong method.",
+    "brief": "Route method and path for GET /lists/{id}; return 404 and 405 correctly.",
+    "solution": "# Solution — Read the Request\n\nParse the path. On GET `/matches/{id}`, look up the id in the store. On POST to that same path with no extra segments, return **405**. Default to **404**.\n",
+    "idLabel": "F2",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "scoring-service/main.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

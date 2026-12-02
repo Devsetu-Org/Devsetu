@@ -171,6 +171,10 @@ export interface K8sPlatformSpec {
   practice?: boolean;
   /** sandboxType "linux" / "docker" only: the learner machine (workspace/linuxBox). */
   box?: LinuxBoxSpec;
+  /** HTTP & APIs (and similar): languages with planted starters. */
+  languages?: Array<'python' | 'go' | string>;
+  /** Default when the session has no language preference. */
+  defaultLanguage?: string;
   [key: string]: unknown;
 }
 

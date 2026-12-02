@@ -1,0 +1,53 @@
+---
+description: Titles, Situation / YOUR TASK structure, and single-service TaskBuddy world for Software Engineering HTTP & APIs labs
+globs: backend/challenges/packs/api-*.json,backend/challenges/http-apis/**,SWE_HTTP_APIS_CURRICULUM.md
+alwaysApply: false
+---
+
+# HTTP & APIs lab situations (Software Engineer track)
+
+Same voice and shape as Git labs (`.cursor/rules/git-lab-situations.mdc`). Audience: beginners learning one HTTP idea per lab. Reference lab: `api-f1-is-anyone-listening` ("Start the TaskBuddy Server").
+
+## World
+
+- Product: **TaskBuddy** (same to-do app as Git). Learner: **Ada**; squad **Ananya** (lead), **Rohan**, **Meera**. Partner (capstone only): **CampusHub**, the college portal.
+- **One service.** Every lab edits `taskbuddy/` (`main.py` / `main.go`). Only Chapter 4 (gRPC) adds a second folder, `reminders/`, with `taskbuddy/` as its client.
+- Port env: `TASKBUDDY_PORT` (default `8080`). Hosts in copy: `api.taskbuddy.local`, `app.taskbuddy.local`.
+- Client: the **website** (web app in the browser). Plain words: list, task, website, browser. No phone / mobile-app / tenants / staging / deploy jargon.
+
+## Titles
+
+Imperative verb + what changes in TaskBuddy, like Git ("Untrack the Leaked Local Env", "Rebase Categories Onto Main"). No questions, puns, or quotes.
+
+- ✅ Start the TaskBuddy Server · Return Honest Status Codes on Add Task · Stop Duplicate Tasks with an Idempotency Key
+- ❌ Is Anyone Listening? · "Saved" but the Task Is Gone · Two Friends, One List
+
+Keep pack ids / file slugs as they are; only `title` changes.
+
+## Pack `description` shape
+
+```text
+**SITUATION:**
+
+<what TaskBuddy does today and what goes wrong for a real person (Rohan, Meera, the website in their browser)>
+<what is planted: which file, what it does right now (e.g. prints `not listening yet` and quits)>
+<define the one HTTP term the lab needs, in plain words (port, status code, header, CORS…)>
+<who needs what, plus scope limits ("No task routes yet.")>
+
+**YOUR TASK:**
+
+1. …
+2. …
+```
+
+### Rules
+
+- Concrete over abstract: name the file, the route, the exact response, and what the starter does wrong.
+- Define each HTTP term once, the first time a lab needs it. Don't re-teach it in later labs.
+- 2–4 task steps that state outcomes. No code, framework calls, or commands in tasks (`uvicorn.run`, `ListenAndServe`, `curl`); those go in hints and the solution.
+- Don't add a "Submit" task step. Say how Submit works in the last hint ("Submit starts your server and calls … for you").
+- Hints: Python hint(s), Go hint(s), then the Submit / Logs hint.
+- `overview` / `brief`: one sentence each, matching the Situation.
+- Keep the editor `README.md` and `solution/*/README.md` in the same story with the same names.
+- Backticks for routes, files, env vars, headers, JSON bodies. Bold for status codes and concept words.
+- No "this lab", "the grader", "probe", or other meta talk in the Situation or tasks.

@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package match.v1;
+
+option go_package = "22yards/match/v1;matchv1";
+
+// MatchService is the contract scorecard-service should call instead of scraping REST.
+service MatchService {
+  rpc GetPlayingXI(GetPlayingXIRequest) returns (PlayingXI);
+}
+
+message GetPlayingXIRequest {
+  string match_id = 1;
+}
+
+message Player {
+  string id = 1;
+  string name = 2;
+  int32 batting_order = 3;
+  bool is_wicket_keeper = 4;
+}
+
+message Side {
+  string team_id = 1;
+  string team_name = 2;
+  repeated Player players = 3;
+}
+
+message PlayingXI {
+  string match_id = 1;
+  Side home = 2;
+  Side away = 3;
+}

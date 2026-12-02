@@ -140,6 +140,8 @@ export interface StartSparkJobBody {
   sparkKnobs?: Record<string, string>;
   /** Workspace-relative .py to use as Spark main for this job. */
   entrypoint?: string;
+  /** Spark DE concept Checks answers (Submit). */
+  checkAnswers?: Record<string, string>;
 }
 
 export async function startSparkJob(

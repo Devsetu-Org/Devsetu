@@ -1,0 +1,49 @@
+{
+  "id": "api-06-paging-fixtures-that-keep-changing",
+  "number": 645,
+  "finalized": false,
+  "title": "Paging a List That Keeps Growing",
+  "description": "**SITUATION:**\n\nMeera's \"Everything\" view uses `?page=2&limit=20`. While she scrolls, friends add tasks to the shared list — she sees duplicates and skips. Switch list tasks to **cursor** pagination.\n\n**YOUR TASK:**\n\n1. `GET /lists/{id}/tasks?limit=&cursor=` returns `{ items, next_cursor }`.\n2. Omit `next_cursor` (or null) on the last page.\n3. Stable order; no duplicates across pages when rows are inserted behind the cursor.\n4. Invalid cursor → **400** or **422** with Problem Details.\n5. **Submit**.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "pagination",
+    "chapter-rest-resource-design",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Offset pages drift under writes; cursors key off a sort position.",
+      "Return an opaque cursor — not a raw SQL offset.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Offset paging duplicates and skips while friends add tasks — switch to cursor pagination.",
+    "brief": "GET /lists/{id}/tasks with cursor paging; stable under concurrent inserts.",
+    "solution": "# Solution — Paging Fixtures That Keep Changing\n\nSee solution/README.md.\n\n**Submit** in the editor.\n",
+    "idLabel": "06",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

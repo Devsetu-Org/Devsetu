@@ -1,0 +1,50 @@
+{
+  "finalized": false,
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "scorecard-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5,
+  "id": "api-13-live-score-without-refresh",
+  "number": 652,
+  "title": "Shared List Without Refresh",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "sse",
+    "realtime",
+    "chapter-realtime-capstone",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "description": "**SITUATION:**\n\nThe website polls `GET /lists/{id}/tasks` every second while friends edit a shared list. On a busy class list the API tier burns CPU before the database does. Push each change to subscribers instead.\n\n**YOUR TASK:**\n\n1. Client connects to a live stream for `list_id`.\n2. When a task is created or updated, subscribers receive an event with task id + useful snapshot fields.\n3. Unknown list → connection rejected with a clear error.\n4. Polling may remain, but the stream must work without polling.\n5. **Submit**.\n",
+  "problemStatement": {
+    "hints": [
+      "Push beats poll for shared live state.",
+      "Scope the stream per list — not one global firehose.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Stop polling a shared list every second — push task changes over SSE (or WebSocket).",
+    "brief": "Stream per list_id; subscribers get events when tasks change.",
+    "solution": "# Solution\n\nBroadcast each new ball to SSE subscribers for that match id.\n",
+    "idLabel": "13",
+    "theory": ""
+  }
+}

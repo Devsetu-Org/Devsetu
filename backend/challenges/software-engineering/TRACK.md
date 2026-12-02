@@ -166,46 +166,56 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 
 ## Subtrack 2 — HTTP & APIs
 
-**Job.** APIs for the scorer app, fan site, and partners — plus gRPC from `scorecard-service` → `match-service`.
+**World.** Same **TaskBuddy** product as Git. Ada's squad grows **one** backend (`taskbuddy/`) so the website can share lists across browsers. Partner: **CampusHub** (college portal). A second process (`reminders/`) appears only in the gRPC chapter.
+
+**Job.** Own the HTTP APIs the website and partners call — start monolithic; add service-to-service RPC later.
 
 **Shape.** `sandboxType: code-lab` — Spark DE–style coding workspace (`CodeLabWorkspace`: editor + Submit + Progress/Logs/Test cases). Multi-language starters (**Python = FastAPI + uvicorn**, Go = `net/http`). Runner needs `projects-lab:v0.3+`; LSP needs `zuban-lsp:v0.2+`. Auth stubbed; real AuthN/AuthZ is Subtrack 4. **Full track** (api-f1…f3, api-01…15) is on this runtime (admin).
 
 **Full specs.** Repo-root [`SWE_HTTP_APIS_CURRICULUM.md`](../../../SWE_HTTP_APIS_CURRICULUM.md) (Situation, planted setup, tasks, grading, pack slugs).
 
-### Chapter 1: HTTP on the wire (3)
+### Chapter 1: Your first server (3)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| api-01 | "Saved" but the Ball Is Gone | L0 | Handler returns 200 on failure; fix status codes the scorer app trusts. |
-| api-02 | Headers the App Depends On | L1 | `Content-Type`, `Accept`, `Location` on create. |
-| api-03 | Let the Fan Website Call the API | L1 | CORS for `watch.22yards.test` with credentials; no `*`. |
+| api-f1 | Start the TaskBuddy Server | L0 | Starter quits on launch; keep `taskbuddy/` listening on loopback and answer `GET /health` → 200 `{"ok": true}`. |
+| api-f2 | Read the Request | L0 | Route `GET /lists/{id}` — 200 / 404 / 405. |
+| api-f3 | Send JSON Back | L0 | `POST /lists/{id}/tasks` → 201 JSON task; bad JSON → 400. |
 
-### Chapter 2: REST resource design (6)
-
-| Lab | Title | Diff | Description |
-| --- | --- | --- | --- |
-| api-04 | Design the Matches Resource | L1 | REST matches: 201/404/409/422. |
-| api-05 | Errors a Scorer Can Act On | L1 | RFC 9457 Problem Details + stable `code`. |
-| api-06 | Paging Fixtures That Keep Changing | L1 | Cursor pagination under concurrent inserts. |
-| api-07 | The Four Counted Twice | L2 | `Idempotency-Key` on `POST /balls`. |
-| api-08 | Two Organisers, One Fixture | L2 | ETag + `If-Match` → 412. |
-| api-09 | `overs: 14.3` Is Not a Number | L2 | v1 deprecate float overs; v2 `balls_bowled`. |
-
-### Chapter 3: Service-to-service RPC (3)
+### Chapter 2: HTTP semantics (2)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| api-10 | gRPC: Who's in the Playing XI? | L1 | Proto + `GetPlayingXI`. |
-| api-11 | One Slow Service Hangs Every Scorecard | L2 | Deadlines; retry only retryable codes. |
+| api-01 | "Saved" but the Task Is Gone | L0 | Handler returns 200 on failure; fix status codes the website trusts. |
+| api-02 | Headers the App Depends On | L1 | `Content-Type`, `Accept`, `Location` on create list. |
+
+### Chapter 3: REST resource design (7)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| api-04 | Design the Lists Resource | L1 | REST lists: 201/404/409/422. |
+| api-05 | Errors the App Can Act On | L1 | RFC 9457 Problem Details + stable `code`. |
+| api-06 | Paging a List That Keeps Growing | L1 | Cursor pagination under concurrent inserts. |
+| api-07 | The Task Added Twice | L2 | `Idempotency-Key` on `POST /tasks`. |
+| api-08 | Two Friends, One List | L2 | ETag + `If-Match` → 412. |
+| api-09 | `due: "tomorrow 5pm"` Is Not a Date | L2 | v1 deprecate free-text `due`; v2 `due_at`. |
+| api-03 | Let the Website Call the API | L1 | CORS for `app.taskbuddy.local` with credentials; no `*`. |
+
+### Chapter 4: Service-to-service RPC (3)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| api-10 | gRPC: Ask the Reminder Service | L1 | Proto + `GetReminders`. |
+| api-11 | One Slow Service Hangs Every List | L2 | Deadlines; retry only retryable codes. |
 | api-12 | Evolve the Proto Safely | L2 | Additive fields, `reserved`, old+new clients. |
 
-### Chapter 4: Realtime + capstone (3)
+### Chapter 5: Realtime + capstone (3)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| api-13 | Live Score Without Refresh | L1 | SSE or WebSocket push per match. |
-| api-14 | Fans on the Metro | L2 | Heartbeats, reconnect, resume from last ball id. |
-| api-15 | Capstone: FantasyXI API Review | L2 | Partner checklist across status, paging, idempotency, versioning. |
+| api-13 | Shared List Without Refresh | L1 | SSE or WebSocket push per shared list. |
+| api-14 | Tabs on the Metro | L2 | Heartbeats, reconnect, resume from last event id. |
+| api-15 | Capstone: CampusHub API Review | L2 | Partner checklist across status, paging, idempotency, versioning. |
 
 ---
 

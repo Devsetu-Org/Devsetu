@@ -82,6 +82,7 @@ import { SPARK_PLAYGROUND_CHALLENGE_ID } from './constants/playgroundDatasets';
 import { PRICING_PATH } from './constants/pricing';
 import { hideAppSplash } from './utils/appSplash';
 import { isProjectChallenge, resolveProjectLabContent } from './utils/projectLabContent';
+import { isCodeLabChallenge } from './components/CodeLabWorkspace';
 import {
   catalogLabPath,
   catalogPathForChallenge,
@@ -210,7 +211,7 @@ export default function App(): React.JSX.Element | null {
     challenge: ChallengePublic | ChallengeFull;
     conflict: LabConflict;
   } | null>(null);
-  const [labLeaseLost, setLabLeaseLost] = useState<'taken' | 'ended' | null>(null);
+  const [labLeaseLost, setLabLeaseLost] = useState<'taken' | 'ended' | 'abandoned' | null>(null);
   const [labLeaseBusy, setLabLeaseBusy] = useState<boolean>(false);
   /** Browser/trackpad back or header Back while a started k8s lab is open. */
   const [leaveLabPrompt, setLeaveLabPrompt] = useState<{
@@ -476,6 +477,7 @@ export default function App(): React.JSX.Element | null {
       narrowUi
       && !isKubernetesChallenge(challenge)
       && !isProjectChallenge(challenge)
+      && !isCodeLabChallenge(challenge)
       && !isBoardChallenge(challenge)
     ) {
       setStartError(MOBILE_MACHINE_MSG);
@@ -542,6 +544,57 @@ export default function App(): React.JSX.Element | null {
           err?.response?.data?.error
             || err.message
             || 'Failed to start board session',
+        );
+      }
+      return;
+    }
+
+    // Software Engineer coding labs (HTTP & APIs, …): editor + Run/Submit drawer.
+    if (isCodeLabChallenge(challenge)) {
+      if (isNarrowUiViewport()) {
+        attempt.settle();
+        setActiveChallenge(null);
+        setActiveSession(null);
+        setStartError(MOBILE_MACHINE_MSG);
+        setPlayState('library');
+        navigate(catalogPathForChallenge(challenge.id, challenge.sandboxType, challenge.tags), { replace: true });
+        return;
+      }
+      try {
+        const full = await fetchChallenge(challenge.id);
+        if (attempt.stale()) return;
+        attempt.settle();
+        setActiveChallenge(full);
+        setActiveSession({
+          id: `code-lab-${full.id}`,
+          startTime: Date.now(),
+          recovered: false,
+          terminalWsUrl: null,
+          metricsWsUrl: null,
+          portMap: null,
+          services: [],
+          terminalService: null,
+          runtime: 'code-lab',
+          labReady: true,
+        });
+        setActiveTab('editor');
+        openingSessionRef.current = `code-lab-${full.id}`;
+        setPlayState('active');
+        const labShelfUrl = catalogLabPath(full.id, full.sandboxType, full.tags);
+        pendingStartPathRef.current = labShelfUrl.split('?')[0];
+        navigate(labShelfUrl, { replace: true });
+      } catch (e) {
+        if (attempt.stale()) return;
+        attempt.settle();
+        const err = e as { response?: { data?: { error?: string } }; message?: string };
+        setActiveChallenge(null);
+        setActiveSession(null);
+        setPlayState('library');
+        navigate(catalogPathForChallenge(challenge.id, challenge.sandboxType, challenge.tags), {
+          replace: true,
+        });
+        setStartError(
+          err?.response?.data?.error || err.message || 'Failed to open code lab',
         );
       }
       return;
@@ -664,7 +717,7 @@ export default function App(): React.JSX.Element | null {
         setStartError(
           err?.response?.data?.error
             || err.message
-            || 'Failed to start spark session (MinIO unreachable)',
+            || 'Failed to start spark session (storage unreachable)',
         );
       }
       return;
@@ -1343,10 +1396,11 @@ export default function App(): React.JSX.Element | null {
 
   /**
    * Pack JSON is hot-overlaid on the backend. Refetch the open challenge so
-   * Description/title updates without a full page reload (authoring + local
-   * NODE_ENV=production setups).
+   * Description/title updates without a full page reload while authoring.
+   * Dev-only — production learners do not need a 2s pack poll.
    */
   useEffect(() => {
+    if (!import.meta.env.DEV) return undefined;
     const id = activeChallenge?.id;
     if (!id || (playState !== 'active' && playState !== 'loading')) return undefined;
     let cancelled = false;
@@ -1420,7 +1474,9 @@ export default function App(): React.JSX.Element | null {
         if (!lockLabForInactivity()) setLabLeaseLost('ended');
         return;
       }
-      if (result === 'taken' || result === 'ended') setLabLeaseLost(result);
+      if (result === 'taken' || result === 'ended' || result === 'abandoned') {
+        setLabLeaseLost(result);
+      }
     };
     void beat();
     const timer = window.setInterval(() => void beat(), LAB_HEARTBEAT_MS);
@@ -1465,8 +1521,8 @@ export default function App(): React.JSX.Element | null {
       setLabLeaseLost(null);
       setHeartbeatEpoch((n) => n + 1);
       window.dispatchEvent(new Event(LAB_LEASE_RECLAIMED_EVENT));
-    } else if (result === 'ended') {
-      setLabLeaseLost('ended');
+    } else if (result === 'ended' || result === 'abandoned') {
+      setLabLeaseLost(result);
     }
   };
 
@@ -1661,6 +1717,10 @@ export default function App(): React.JSX.Element | null {
             element={<ContentOpenRoute><K8sReadingPage trackId="spark" /></ContentOpenRoute>}
           />
           <Route
+            path="track/data-engineer/spark/read/:readingSlug"
+            element={<ContentOpenRoute><K8sReadingPage trackId="spark-de" /></ContentOpenRoute>}
+          />
+          <Route
             path="track/software-engineer/git/read/:readingSlug"
             element={<ContentOpenRoute><K8sReadingPage trackId="git" /></ContentOpenRoute>}
           />
@@ -1724,20 +1784,36 @@ export default function App(): React.JSX.Element | null {
       </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(labLeaseLost)}
-        title={labLeaseLost === 'ended' ? 'This lab session has ended' : 'Lab opened in another tab'}
-        confirmLabel={labLeaseLost === 'ended' ? 'Back to labs' : 'Use it here'}
-        cancelLabel={labLeaseLost === 'ended' ? 'Close' : 'Back to labs'}
+        title={
+          labLeaseLost === 'taken'
+            ? 'Lab opened in another tab'
+            : labLeaseLost === 'abandoned'
+              ? 'This lab was closed'
+              : 'This lab session has ended'
+        }
+        confirmLabel={labLeaseLost === 'taken' ? 'Use it here' : 'Back to labs'}
+        cancelLabel={labLeaseLost === 'taken' ? 'Back to labs' : 'Close'}
         busy={labLeaseBusy}
         onCancel={handleLeaveLostLab}
         onConfirm={() => {
-          if (labLeaseLost === 'ended') handleLeaveLostLab();
-          else void handleUseLabHere();
+          if (labLeaseLost === 'taken') void handleUseLabHere();
+          else handleLeaveLostLab();
         }}
       >
-        {labLeaseLost === 'ended' ? (
-          <p>This session was closed, most likely because another lab was started. Head back to the catalog to continue.</p>
-        ) : (
+        {labLeaseLost === 'taken' ? (
           <p>This lab is now active in another tab or window. Only one tab can drive a lab at a time.</p>
+        ) : labLeaseLost === 'abandoned' ? (
+          <p>
+            The lab stopped after this browser tab went quiet for a couple of minutes
+            (reload, sleep, or the tab was backgrounded). No other lab had to be running.
+            Head back to the catalog to start again.
+          </p>
+        ) : (
+          <p>
+            This lab is no longer running on the server — it may have timed out, failed to start,
+            or been cleaned up. That does not mean another lab is active. Head back to the catalog
+            to continue.
+          </p>
         )}
       </ConfirmDialog>
       <ConfirmDialog

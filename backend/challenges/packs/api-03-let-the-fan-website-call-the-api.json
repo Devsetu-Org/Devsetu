@@ -1,0 +1,50 @@
+{
+  "id": "api-03-let-the-fan-website-call-the-api",
+  "number": 642,
+  "finalized": false,
+  "title": "Let the Website Call the API",
+  "description": "**SITUATION:**\n\nThe TaskBuddy website ships at `https://app.taskbuddy.local`. The API is at `https://api.taskbuddy.local`. Browsers block the XHR. Someone \"fixed\" it in staging with `Access-Control-Allow-Origin: *` and cookies broke. Configure CORS properly for the app origin (and only that origin in this lab).\n\n**YOUR TASK:**\n\n1. Allow the app origin only (not `*` when credentials are used).\n2. Handle **OPTIONS** preflight for `GET`/`POST` used by the website.\n3. Allow credentials; reflect the right `Allow-Headers` / `Allow-Methods`.\n4. Confirm a random origin is denied.\n5. **Submit**.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "http",
+    "cors",
+    "chapter-http-on-the-wire",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Credentials and Access-Control-Allow-Origin: * cannot pass together.",
+      "Preflight is an OPTIONS request — answer it before the real GET/POST.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Browsers block app.taskbuddy.local → api.taskbuddy.local; configure CORS with credentials and no wildcard.",
+    "brief": "CORS for https://app.taskbuddy.local with credentials; deny other origins; no *.",
+    "solution": "# Solution — Let the Fan Website Call the API\n\nReflect the exact fan origin with credentials. Answer OPTIONS preflight. Never pair `*` with Allow-Credentials.\n\n**Submit** in the editor.\n",
+    "idLabel": "03",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "scorecard-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

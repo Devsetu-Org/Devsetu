@@ -1,0 +1,49 @@
+{
+  "finalized": false,
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "scorecard-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5,
+  "id": "api-09-overs-is-not-a-number",
+  "number": 648,
+  "title": "`due: \"tomorrow 5pm\"` Is Not a Date",
+  "difficulty": "L2",
+  "tags": [
+    "http-apis",
+    "l2",
+    "versioning",
+    "chapter-rest-resource-design",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "description": "**SITUATION:**\n\nv1 exposes `due` as free text (`\"tomorrow 5pm\"`). Reminder math cannot sort or compare those strings. v2 must expose `due_at` as an ISO-8601 timestamp. Old website builds stay in use for months — both versions must work, with deprecation on v1.\n\n**YOUR TASK:**\n\n1. Version via path (`/v1/...`, `/v2/...`) **or** an API-Version style header — choose one style and stick to it.\n2. v1: still returns `due` (string) **and** sends deprecation headers (`Deprecation`, `Sunset` or `Link`).\n3. v2: returns `due_at` (ISO-8601); no free-text due as the primary field.\n4. Unknown version → **400** / **404**.\n5. **Submit**.\n",
+  "problemStatement": {
+    "hints": [
+      "Both versions must hit the same underlying task state.",
+      "Deprecation headers tell old clients the clock is ticking — don't silently break them.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "v1 free-text due dates break reminders — ship v2 due_at and deprecate v1.",
+    "brief": "Version the API; v1 keeps due + deprecation headers; v2 returns due_at.",
+    "solution": "# Solution\n\nv1 deprecated overs; v2 balls_bowled.\n",
+    "idLabel": "09",
+    "theory": ""
+  }
+}

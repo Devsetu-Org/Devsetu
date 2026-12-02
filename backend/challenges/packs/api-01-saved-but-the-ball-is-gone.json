@@ -1,0 +1,50 @@
+{
+  "id": "api-01-saved-but-the-ball-is-gone",
+  "number": 640,
+  "finalized": false,
+  "title": "\"Saved\" but the Task Is Gone",
+  "description": "**SITUATION:**\n\nYou are on the **TaskBuddy** squad. Meera's website shows a green **Saved** after every tap — it treats any **2xx** response as success and never retries.\n\nOn flaky college Wi-Fi she added \"Submit assignment\", saw Saved, then lost signal. When she opened the list later that task was missing. Ananya traced it: the TaskBuddy server answers **200** even when the insert fails — unknown list, empty title, or a server error. The UI never learns anything went wrong.\n\n`POST /lists/{id}/tasks` is the path that creates a task. Fix the service in the editor so the status line matches the outcome.\n\n**YOUR TASK:**\n\n1. Decide which outcomes should be **2xx** vs **4xx** vs **5xx** when creating a task.\n2. On a successful create, return a create-style success (prefer **201**) with the created task JSON — not a failure disguised as success.\n3. Unknown list → **404**. Empty / invalid title → **422**. An unexpected server failure → **5xx**. None of those may still look like **200**.\n4. Keep response bodies coherent with the status (no success-shaped body on failures).\n5. **Submit** when the statuses tell the truth.\n",
+  "difficulty": "L0",
+  "tags": [
+    "http-apis",
+    "l0",
+    "http",
+    "status-codes",
+    "chapter-http-on-the-wire",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "The website only looks at the status line — a success-shaped JSON body with the wrong status still shows Saved.",
+      "Probe a known list create, then an unknown list id, then an empty title, then a forced server failure path.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "the TaskBuddy server returns 200 on failures; fix status codes so Meera's browser can trust Saved.",
+    "brief": "Fix HTTP status codes on POST /lists/{id}/tasks so failures are not 200.",
+    "solution": "# Solution — \"Saved\" but the Task Is Gone\n\nThe response helper always wrote **200** on the status line, so every outcome looked like success to the website.\n\nPass the intended status through to the status line (`send_response(status)` / `WriteHeader(status)` — depending on your starter).\n\nUse **Submit** in the editor.\n",
+    "idLabel": "01",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "scoring-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

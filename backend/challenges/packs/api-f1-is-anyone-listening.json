@@ -1,0 +1,54 @@
+{
+  "id": "api-f1-is-anyone-listening",
+  "number": 659,
+  "finalized": false,
+  "title": "Start the TaskBuddy Server",
+  "description": "**SITUATION:**\n\nRight now TaskBuddy keeps every list only in the browser tab where it was typed. When Rohan adds \"Buy milk\" on his laptop, Meera never sees it, and her browser shows an empty list. The squad wants one **server**: a program that runs all the time, holds the lists, and answers the **website** when it asks.\n\nAnanya has started that server in `taskbuddy/main.py` (`main.go` if you picked Go), but it never gets going. Start it and it prints `not listening yet`, then quits. A program that has quit cannot answer anyone.\n\nTo be reachable, a server has to **listen on a port**: a number on the machine, like a door number, where requests knock. TaskBuddy uses the port in `TASKBUDDY_PORT`, which is `8080` unless told otherwise. For now it only needs to listen on `127.0.0.1`, which means this machine only.\n\nBefore anyone writes task or list routes, Ananya wants a **health check**: one URL that just says \"I'm up.\" The website will call `GET /health` before it does anything else. No task or list routes yet.\n\n**YOUR TASK:**\n\n1. Make the server keep running and listen on `127.0.0.1` at the port in `TASKBUDDY_PORT` (default `8080`).\n2. Answer `GET /health` with status **200** and the JSON body `{\"ok\": true}`. `ok` must be the boolean `true`, not the text `\"true\"`.\n",
+  "difficulty": "L0",
+  "tags": [
+    "http-apis",
+    "l0",
+    "code-lab",
+    "chapter-your-first-server",
+    "foundations",
+    "server",
+    "taskbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Python: register the route with `@app.get(\"/health\")` and return `{\"ok\": True}`. FastAPI turns a dict into JSON for you.",
+      "Python: replace the `raise SystemExit(...)` in `main()` with `uvicorn.run(app, host=\"127.0.0.1\", port=PORT)` so the process stays up.",
+      "Go: add `mux.HandleFunc(\"/health\", ...)` that writes the JSON, then call `http.ListenAndServe(\"127.0.0.1:\"+port, mux)` instead of `os.Exit(1)`.",
+      "Submit starts your server and calls `/health` for you. If it fails, the Logs tab shows what your server printed before it quit."
+    ],
+    "overview": "TaskBuddy's first server quits on start. Keep it listening on `127.0.0.1` and make `GET /health` return 200 with `{\"ok\": true}`.",
+    "brief": "Keep the server listening on `TASKBUDDY_PORT` and answer `GET /health` with 200 `{\"ok\": true}`.",
+    "solution": "# Solution — Start the TaskBuddy Server\n\nThe starter quits before it listens, so nothing can connect. Add the health route, then start listening instead of exiting.\n\n## 1. Add the health check\n\nPython (`taskbuddy/main.py`):\n\n```python\n@app.get(\"/health\")\ndef health():\n    return {\"ok\": True}\n```\n\nGo (`taskbuddy/main.go`):\n\n```go\nmux.HandleFunc(\"/health\", func(w http.ResponseWriter, r *http.Request) {\n    w.Header().Set(\"Content-Type\", \"application/json\")\n    w.WriteHeader(http.StatusOK)\n    w.Write([]byte(`{\"ok\": true}`))\n})\n```\n\n## 2. Listen instead of quitting\n\nPython: replace `raise SystemExit(\"not listening yet\")` in `main()`:\n\n```python\nuvicorn.run(app, host=\"127.0.0.1\", port=PORT, log_level=\"warning\")\n```\n\nGo: replace the `fmt.Fprintln` / `os.Exit(1)` lines:\n\n```go\nhttp.ListenAndServe(\"127.0.0.1:\"+port, mux)\n```\n\n`PORT` / `port` already read `TASKBUDDY_PORT` with a default of `8080`.\n\n## 3. Submit\n\nSubmit starts your server, waits for `/health`, and checks for status **200** with `ok` set to the boolean `true`.\n",
+    "idLabel": "F1",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "taskbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

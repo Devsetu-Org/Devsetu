@@ -1,0 +1,51 @@
+{
+  "finalized": false,
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "partner-api/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5,
+  "id": "api-15-fantasyxi-api-review",
+  "number": 654,
+  "title": "Capstone: CampusHub API Review",
+  "difficulty": "L2",
+  "tags": [
+    "http-apis",
+    "l2",
+    "capstone",
+    "partner-api",
+    "chapter-realtime-capstone",
+    "code-lab",
+    "taskbuddy",
+    "campushub"
+  ],
+  "description": "**SITUATION:**\n\n**CampusHub** (the college portal) goes live next week. Their checklist failed against our public lists/tasks API: wrong statuses, missing `Location`, offset paging bugs, double-created tasks on retry, free-text due dates, weak errors. Fix the **partner-facing** surface until the checklist is green.\n\nThis is not a greenfield rewrite — it's a broken partner façade on the same TaskBuddy server with planted regressions covering earlier labs.\n\n**YOUR TASK:**\n\n1. Run the planted CampusHub checklist; read the failure report.\n2. Fix the partner API until the checklist exits 0.\n3. Do not weaken tests (no editing the checklist unless the ticket allows fixtures only).\n4. **Submit**.\n",
+  "problemStatement": {
+    "hints": [
+      "Regressions cluster around status, idempotency, paging, and versioning.",
+      "One task with retries should still be a single row; stale If-Match should still be 412.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "CampusHub's partner checklist fails on status, paging, idempotency, and versioning — fix the partner API.",
+    "brief": "Make campushub_checklist.py exit 0 without weakening the tests.",
+    "solution": "# Solution\n\nRepair each planted regression until fantasy_checklist.sh exits 0.\n",
+    "idLabel": "15",
+    "theory": ""
+  }
+}
