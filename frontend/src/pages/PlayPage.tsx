@@ -45,6 +45,7 @@ import { isAdminUser, isReviewStaff, getCurrentUser } from '../services/authApi'
 import { ACCESS_LOCKED, ACCESS_LOCKED_OPEN_MSG } from '../constants/accessLock';
 import { visibilityMark } from '../constants/roles';
 import ProjectLabWorkspace from '../components/ProjectLabWorkspace';
+import CodeLabWorkspace, { isCodeLabChallenge } from '../components/CodeLabWorkspace';
 import { isProjectChallenge } from '../utils/projectLabContent';
 import { displayChallengeTitle } from '../utils/challengeTitle';
 
@@ -200,6 +201,9 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
     if (!panel) return [];
     return buildPanelRoadmapNodes(panel, readingTrack, byId);
   }, [panel, readingTrack, byId]);
+  const hasTrackBlogs = Boolean(readingTrack && roadmapNodes.some((n) => n.kind === 'reading'));
+  const hasChapterShelf = Boolean(panel?.chapters?.length);
+  const showLabsBlogsToggle = Boolean(panel && (!hasChapterShelf || hasTrackBlogs));
 
   type TrackRow =
     | {
@@ -414,9 +418,13 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                 <p className="play-hub-lead">{domain.blurb}</p>
               </header>
               <div
-                className={`play-paper-section-grid${
-                  domain.id === 'devops-engineer' ? ' play-paper-section-grid--even' : ''
-                }`}
+                className={[
+                  'play-paper-section-grid',
+                  domain.id === 'devops-engineer' ? 'play-paper-section-grid--even' : '',
+                  domain.id === 'software-engineer' ? 'play-paper-section-grid--path-3' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 aria-label={`${domain.label} categories`}
               >
                 {domain.panels.map((p) => {
@@ -426,14 +434,30 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                     readingTrackForPanel(domain.id, p.id)
                       ?.listTrackItems()
                       .filter((item) => item.type === 'reading').length ?? 0;
-                  if (count === 0 && readingCount === 0 && !panelHasChapterShelf(p)) {
+                  const isSoon =
+                    Boolean(p.comingSoon) ||
+                    (count === 0 && readingCount === 0 && !panelHasChapterShelf(p));
+                  const labMeta =
+                    count > 0
+                      ? `${count} lab${count === 1 ? '' : 's'}`
+                      : chapterCount > 0
+                        ? `${chapterCount} chapter${chapterCount === 1 ? '' : 's'}`
+                        : readingCount > 0
+                          ? `${readingCount} reading${readingCount === 1 ? '' : 's'}`
+                          : null;
+                  const pathMeta = p.stepLabel || null;
+                  const kicker = isSoon
+                    ? [pathMeta, 'Soon'].filter(Boolean).join(' · ')
+                    : [pathMeta, labMeta].filter(Boolean).join(' · ') || 'Open';
+
+                  if (isSoon) {
                     return (
                       <div
                         key={p.id}
                         className="play-paper-section-card play-paper-tile--soon"
                         title="Coming soon"
                       >
-                        <span className="play-paper-section-kicker">Soon</span>
+                        <span className="play-paper-section-kicker">{kicker}</span>
                         <strong className="play-paper-section-title">{p.label}</strong>
                         <p className="play-paper-section-blurb">{p.blurb}</p>
                       </div>
@@ -462,13 +486,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                       to={playCatalogPath(domain.id, p.id)}
                       className="play-paper-section-card"
                     >
-                      <span className="play-paper-section-kicker">
-                        {count > 0
-                          ? `${count} lab${count === 1 ? '' : 's'}`
-                          : chapterCount > 0
-                            ? `${chapterCount} chapter${chapterCount === 1 ? '' : 's'}`
-                            : `${readingCount} reading${readingCount === 1 ? '' : 's'}`}
-                      </span>
+                      <span className="play-paper-section-kicker">{kicker}</span>
                       <strong className="play-paper-section-title">{p.label}</strong>
                       <p className="play-paper-section-blurb">{p.blurb}</p>
                       <span className="play-paper-section-cta">
@@ -486,44 +504,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
             <>
               <header className="play-hub-header">
                 <TrackCrumb domain={domain} panel={panel} />
-                <div className="play-hub-title-row">
-                  <h2 className="play-hub-title">{panel.label}</h2>
-                  <div className="play-hub-title-actions">
-                    {roadmapNodes.length > 0 && (
-                      <button
-                        type="button"
-                        className="play-primer-link play-roadmap-link"
-                        aria-label={`${panel.label} roadmap`}
-                        data-tip="Roadmap"
-                        onClick={() => setRoadmapOpen(true)}
-                      >
-                        <RoadmapIcon className="play-primer-link-icon" title="" />
-                      </button>
-                    )}
-                    {readingTrack && roadmapNodes.some((n) => n.kind === 'reading') && (
-                      <button
-                        type="button"
-                        className="play-primer-link play-blogs-link"
-                        aria-label={`${panel.label} blogs`}
-                        data-tip="Blogs"
-                        onClick={() => setBlogsOpen(true)}
-                      >
-                        <StatusBookIcon className="play-primer-link-icon" title="" />
-                      </button>
-                    )}
-                    {panel.challengeIds.length > 0 && (
-                      <button
-                        type="button"
-                        className="play-primer-link play-leaderboard-link"
-                        aria-label={`${panel.label} leaderboard`}
-                        data-tip="Leaderboard"
-                        onClick={() => setLeaderboardOpen(true)}
-                      >
-                        <LeaderboardIcon className="play-primer-link-icon" title="" />
-                      </button>
-                    )}
-                  </div>
-                </div>
+                <h2 className="play-hub-title">{panel.label}</h2>
                 {panel.subtitle ? (
                   <p className="project-detail-subtitle">{panel.subtitle}</p>
                 ) : null}
@@ -547,20 +528,23 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                 open={blogsOpen}
                 trackLabel={panel.label}
                 nodes={roadmapNodes}
-                onClose={() => setBlogsOpen(false)}
+                onClose={() => {
+                  setBlogsOpen(false);
+                  if (hasChapterShelf) setKindFilter('lab');
+                }}
               />
 
-              <section className="play-problems-toolbar">
+              <section className="play-problems-toolbar" aria-label={`${panel.label} tools`}>
                 <label className="play-search">
                   <span className="sr-only">Search track</span>
                   <input
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder={panel.chapters?.length ? 'Search chapters…' : 'Search track…'}
+                    placeholder={hasChapterShelf ? 'Search chapters…' : 'Search track…'}
                   />
                 </label>
-                {!panel.chapters?.length && (
+                {showLabsBlogsToggle && (
                   <div className="play-kind-toggle" role="group" aria-label="Kind">
                     <button
                       type="button"
@@ -568,17 +552,43 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                       aria-pressed={kindFilter === 'lab'}
                       onClick={() => setKindFilter('lab')}
                     >
-                      Lab
+                      Labs
                     </button>
                     <button
                       type="button"
                       className={`play-kind-toggle-btn${kindFilter === 'blog' ? ' is-active' : ''}`}
                       aria-pressed={kindFilter === 'blog'}
-                      onClick={() => setKindFilter('blog')}
+                      disabled={!hasTrackBlogs && hasChapterShelf}
+                      onClick={() => {
+                        setKindFilter('blog');
+                        if (hasChapterShelf) setBlogsOpen(true);
+                      }}
                     >
-                      Blog
+                      Blogs
                     </button>
                   </div>
+                )}
+                {roadmapNodes.length > 0 && (
+                  <button
+                    type="button"
+                    className="play-hub-action play-hub-action--roadmap"
+                    aria-label={`${panel.label} roadmap`}
+                    onClick={() => setRoadmapOpen(true)}
+                  >
+                    <RoadmapIcon className="play-hub-action-icon" title="" />
+                    <span>Roadmap</span>
+                  </button>
+                )}
+                {panel.challengeIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="play-hub-action play-hub-action--leaderboard play-hub-action--icon"
+                    aria-label={`${panel.label} leaderboard`}
+                    title="Leaderboard"
+                    onClick={() => setLeaderboardOpen(true)}
+                  >
+                    <LeaderboardIcon className="play-hub-action-icon" title="" />
+                  </button>
                 )}
               </section>
 
@@ -838,6 +848,14 @@ export default function PlayPage(): JSX.Element {
     if (isProjectChallenge(activeChallenge) || activeSession.runtime === 'project') {
       return (
         <ProjectLabWorkspace
+          challenge={activeChallenge}
+          session={activeSession}
+        />
+      );
+    }
+    if (isCodeLabChallenge(activeChallenge) || activeSession.runtime === 'code-lab') {
+      return (
+        <CodeLabWorkspace
           challenge={activeChallenge}
           session={activeSession}
         />

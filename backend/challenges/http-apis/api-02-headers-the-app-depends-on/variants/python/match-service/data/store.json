@@ -1,0 +1,12 @@
+{
+  "league_id": "league_chennai_corp",
+  "matches": {
+    "m_seed_chennai": {
+      "id": "m_seed_chennai",
+      "league_id": "league_chennai_corp",
+      "home": "Chennai Corps",
+      "away": "Bay XI",
+      "venue": "Chepauk"
+    }
+  }
+}

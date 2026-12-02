@@ -52,6 +52,10 @@ export interface PlayPanel {
   subtitle?: string;
   /** Grey brief on a shelf tile. The page header still uses blurb. */
   tileBlurb?: string;
+  /** Path step on the domain hub (e.g. "Step 1"). */
+  stepLabel?: string;
+  /** Dimmed "Soon" tile on the domain hub; not browsable. */
+  comingSoon?: boolean;
   /** Challenge ids shown under this panel (order preserved). */
   challengeIds: string[];
   /**
@@ -1102,6 +1106,91 @@ export const PLAY_DOMAINS: PlayDomain[] = [
         ],
       },
       {
+        id: 'http-apis',
+        label: 'HTTP & APIs',
+        subtitle: '',
+        tileBlurb:
+          'First server, HTTP semantics, REST, gRPC, and live updates.',
+        blurb:
+          'Grow TaskBuddy\'s server — from a process on a port to REST, idempotency, gRPC, and live shared lists for the website.',
+        challengeIds: [
+          'api-f1-is-anyone-listening',
+          'api-f2-read-the-request',
+          'api-f3-send-json-back',
+          'api-01-saved-but-the-ball-is-gone',
+          'api-02-headers-the-app-depends-on',
+          'api-03-let-the-fan-website-call-the-api',
+          'api-04-design-the-matches-resource',
+          'api-05-errors-a-scorer-can-act-on',
+          'api-06-paging-fixtures-that-keep-changing',
+          'api-07-the-four-counted-twice',
+          'api-08-two-organisers-one-fixture',
+          'api-09-overs-is-not-a-number',
+          'api-10-grpc-playing-xi',
+          'api-11-slow-service-hangs-scorecard',
+          'api-12-evolve-the-proto-safely',
+          'api-13-live-score-without-refresh',
+          'api-14-fans-on-the-metro',
+          'api-15-fantasyxi-api-review',
+        ],
+        chapters: [
+          {
+            id: 'your-first-server',
+            kicker: 'Chapter 1',
+            title: 'Your first server',
+            labs: [
+              { challengeId: 'api-f1-is-anyone-listening', free: true },
+              { challengeId: 'api-f2-read-the-request', free: true },
+              { challengeId: 'api-f3-send-json-back' },
+            ],
+          },
+          {
+            id: 'http-semantics',
+            kicker: 'Chapter 2',
+            title: 'HTTP semantics',
+            labs: [
+              { challengeId: 'api-01-saved-but-the-ball-is-gone' },
+              { challengeId: 'api-02-headers-the-app-depends-on' },
+            ],
+          },
+          {
+            id: 'rest-resource-design',
+            kicker: 'Chapter 3',
+            title: 'REST resource design',
+            labs: [
+              { challengeId: 'api-04-design-the-matches-resource' },
+              { challengeId: 'api-05-errors-a-scorer-can-act-on' },
+              { challengeId: 'api-06-paging-fixtures-that-keep-changing' },
+              { challengeId: 'api-07-the-four-counted-twice' },
+              { challengeId: 'api-08-two-organisers-one-fixture' },
+              { challengeId: 'api-09-overs-is-not-a-number' },
+              { challengeId: 'api-03-let-the-fan-website-call-the-api' },
+            ],
+          },
+          {
+            id: 'service-to-service-rpc',
+            kicker: 'Chapter 4',
+            title: 'Service-to-service RPC',
+            labs: [
+              { challengeId: 'api-10-grpc-playing-xi' },
+              { challengeId: 'api-11-slow-service-hangs-scorecard' },
+              { challengeId: 'api-12-evolve-the-proto-safely' },
+            ],
+          },
+          {
+            id: 'realtime-capstone',
+            kicker: 'Chapter 5',
+            title: 'Realtime + capstone',
+            labs: [
+              { challengeId: 'api-13-live-score-without-refresh' },
+              { challengeId: 'api-14-fans-on-the-metro' },
+              { challengeId: 'api-15-fantasyxi-api-review' },
+            ],
+          },
+        ],
+      },
+
+      {
         id: 'databases',
         label: 'Databases',
         subtitle: 'Query QuickBite’s data',
@@ -1641,6 +1730,8 @@ export function getPlayPanel(
   panelId: PlayPanelId | null | undefined,
 ): PlayPanel | null {
   if (!domain || !panelId) return null;
-  return domain.panels.find((p) => p.id === panelId) || null;
+  const panel = domain.panels.find((p) => p.id === panelId) || null;
+  if (panel?.comingSoon) return null;
+  return panel;
 }
 // Force HMR reload - Tue Sep  1 19:19:50 IST 2026

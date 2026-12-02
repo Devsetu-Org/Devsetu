@@ -1,0 +1,50 @@
+{
+  "finalized": false,
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5,
+  "id": "api-08-two-organisers-one-fixture",
+  "number": 647,
+  "title": "Two Friends, One List",
+  "difficulty": "L2",
+  "tags": [
+    "http-apis",
+    "l2",
+    "etag",
+    "concurrency",
+    "chapter-rest-resource-design",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "description": "**SITUATION:**\n\nAnanya and Rohan both open the shared \"Hackathon prep\" list, rename it and change the description, and save. Last write wins; the other change vanishes. Add optimistic concurrency with ETags.\n\n**YOUR TASK:**\n\n1. `GET` (and successful `PATCH`) return `ETag`.\n2. `PATCH` without `If-Match` → **428** (prefer) or **400** — pick one and stick to it.\n3. Stale `If-Match` → **412**, no write.\n4. Matching `If-Match` → apply patch, new ETag.\n5. **Submit**.\n",
+  "problemStatement": {
+    "hints": [
+      "412 Precondition Failed is the conflict signal for a stale tag.",
+      "A strong opaque tag from version or updated_at is enough for this lab.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Ananya and Rohan overwrite each other's edits on a shared list — add ETag + If-Match.",
+    "brief": "Return ETag on GET/PATCH; stale If-Match → 412; prefer 428 without If-Match.",
+    "solution": "# Solution\n\nETag + If-Match with 428/412.\n",
+    "idLabel": "08",
+    "theory": ""
+  }
+}

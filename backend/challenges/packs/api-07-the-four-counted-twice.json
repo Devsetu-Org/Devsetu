@@ -1,0 +1,49 @@
+{
+  "finalized": false,
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "scoring-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5,
+  "id": "api-07-the-four-counted-twice",
+  "number": 646,
+  "title": "The Task Added Twice",
+  "difficulty": "L2",
+  "tags": [
+    "http-apis",
+    "l2",
+    "idempotency",
+    "chapter-rest-resource-design",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "description": "**SITUATION:**\n\nOn flaky college Wi-Fi the website retries `POST /tasks` when the response is slow. Last week \"Submit assignment\" was stored twice — Meera's open-task count was wrong all day. Accept `Idempotency-Key` and replay the first response without inserting again.\n\n**YOUR TASK:**\n\n1. Require `Idempotency-Key` on task create.\n2. First request inserts and stores status + body for that key (scoped to user/list).\n3. Replay with same key + same body → same status/body, **no second row**.\n4. Same key + different body → **409**.\n5. Missing key → **400** / **422**.\n6. **Submit**.\n",
+  "problemStatement": {
+    "hints": [
+      "At-least-once clients need server-side idempotency for non-safe methods.",
+      "Stored response replay beats \"check if title exists\" alone when payloads differ.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Website retries on flaky Wi-Fi create the same task twice — honour Idempotency-Key.",
+    "brief": "Require Idempotency-Key on POST /tasks; replay the first response; no second row.",
+    "solution": "# Solution\n\nHonour Idempotency-Key with replay and 409 on body mismatch.\n",
+    "idLabel": "07",
+    "theory": ""
+  }
+}

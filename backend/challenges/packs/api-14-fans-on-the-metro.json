@@ -1,0 +1,50 @@
+{
+  "finalized": false,
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "scorecard-service/main.py"
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5,
+  "id": "api-14-fans-on-the-metro",
+  "number": 653,
+  "title": "Tabs on the Metro",
+  "difficulty": "L2",
+  "tags": [
+    "http-apis",
+    "l2",
+    "sse",
+    "resume",
+    "chapter-realtime-capstone",
+    "code-lab",
+    "taskbuddy"
+  ],
+  "description": "**SITUATION:**\n\nStudents on trains lose connectivity in tunnels and their browser tabs miss shared-list updates. On reconnect the UI should catch up from the last event they saw — not reset the whole list and not duplicate events.\n\n**YOUR TASK:**\n\n1. Server sends periodic heartbeats (SSE comment / WS ping).\n2. Each event has a stable id.\n3. Reconnect with last id resumes **forward only**; no dupes of already-seen events.\n4. If the id is too old / unknown, either replay from a safe snapshot or ask for a full snapshot — document the behaviour.\n5. **Submit**.\n",
+  "problemStatement": {
+    "hints": [
+      "Last-Event-ID / ?after= is how the client tells you where it left off.",
+      "Replaying the entire list on every reconnect fails the grade.",
+      "Progress shows waiting for resources, then the probe suite after you Submit."
+    ],
+    "overview": "Connections drop in tunnels — heartbeats, reconnect, and resume from Last-Event-ID.",
+    "brief": "Heartbeats + resume from last event id; no duplicate replay of the whole list.",
+    "solution": "# Solution\n\nHeartbeats + forward-only resume from last event id.\n",
+    "idLabel": "14",
+    "theory": ""
+  }
+}

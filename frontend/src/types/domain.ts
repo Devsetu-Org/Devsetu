@@ -38,7 +38,9 @@ export type SandboxType =
   | 'docker'
   | 'kafka'
   | 'spark'
-  | 'project';
+  | 'project'
+  /** Software Engineer coding labs (HTTP & APIs, …): editor + Run/Submit + Progress drawer. */
+  | 'code-lab';
 
 export interface K8sPlatformSpec {
   quota?: { pods?: string; cpu?: string; memory?: string };
@@ -376,6 +378,28 @@ export interface SparkRunMetrics {
   fetchedAt: number;
 }
 
+/** Server-stored Progress marks. Frozen once the job (and grade) settles. */
+export interface SparkProgressTiming {
+  submittedAt: number;
+  waitAt: number | null;
+  preExecAt: number | null;
+  execAt: number | null;
+  postExecAt: number | null;
+  sparkDoneAt: number | null;
+  checkAt: number | null;
+  doneAt: number | null;
+  frozen: boolean;
+  durations: {
+    submitMs: number;
+    waitMs: number;
+    preExecMs: number;
+    execMs: number;
+    postExecMs: number;
+    checkMs: number | null;
+    totalMs: number;
+  } | null;
+}
+
 export interface SparkJobRecord {
   id: string;
   name: string;
@@ -394,6 +418,8 @@ export interface SparkJobRecord {
   sparkAppDurationMs?: number | null;
   sparkJobCount?: number | null;
   runMetrics?: SparkRunMetrics | null;
+  /** Progress tiles — prefer frozen durations; do not re-derive from log clocks. */
+  progressTiming?: SparkProgressTiming | null;
   logs: string[];
   error?: string | null;
   gradeStatus?: 'pending' | 'grading' | 'passed' | 'failed' | null;

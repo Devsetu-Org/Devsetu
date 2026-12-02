@@ -1,0 +1,47 @@
+{
+  "matches": {
+    "m_local_t20": {
+      "id": "m_local_t20",
+      "status": "live",
+      "legal_balls_in_over": 6,
+      "balls": [
+        {
+          "id": "b1",
+          "runs": 1,
+          "legal": true
+        },
+        {
+          "id": "b2",
+          "runs": 1,
+          "legal": true
+        },
+        {
+          "id": "b3",
+          "runs": 1,
+          "legal": true
+        },
+        {
+          "id": "b4",
+          "runs": 1,
+          "legal": true
+        },
+        {
+          "id": "b5",
+          "runs": 1,
+          "legal": true
+        },
+        {
+          "id": "b6",
+          "runs": 1,
+          "legal": true
+        }
+      ]
+    },
+    "m_finished": {
+      "id": "m_finished",
+      "status": "finished",
+      "legal_balls_in_over": 0,
+      "balls": []
+    }
+  }
+}
