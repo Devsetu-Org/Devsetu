@@ -1,11 +1,13 @@
-# Solution — Bring Priya's Invite Branch Into Yours
+# Solution — Bring Meera's Share Branch Into Yours
 
-Priya finished `feature/workspace-invites-priya` and left. Integrate that tip into `feature/workspace-invites-ada`, keep both code helpers and both README notes, push **your** branch. Leave `main` alone.
+Same share-list story. Meera finished `feature/share-list-meera` and pushed
+first. Integrate that tip into `feature/share-list-ada`, keep both code helpers
+and both README notes, push **your** branch. Leave `main` alone.
 
 ## 1. Fetch her branch
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 git fetch origin
 git branch -a
 git log --oneline --graph --all --decorate
@@ -14,15 +16,17 @@ git log --oneline --graph --all --decorate
 ## 2. Bring her work into yours
 
 ```bash
-git switch feature/workspace-invites-ada
-git merge origin/feature/workspace-invites-priya
+git switch feature/share-list-ada
+git merge origin/feature/share-list-meera
 ```
 
-`src/invites.py` and `src/invite_audit.py` should merge cleanly. `README.md` may conflict.
+`src/share.py` and `src/share_audit.py` should merge cleanly. `README.md` may
+conflict.
 
 ## 3. Resolve README — keep both docs
 
-Combine Priya's eight-character redeem note **and** your preview-banner docs. Remove every conflict marker.
+Combine Meera's eight-character redeem note **and** your Share-pending docs.
+Remove every conflict marker.
 
 ```bash
 nano README.md
@@ -33,7 +37,7 @@ git commit   # finish the merge (or git rebase --continue if you rebased)
 ## 4. Push your branch
 
 ```bash
-git push -u origin feature/workspace-invites-ada
+git push -u origin feature/share-list-ada
 ```
 
 Do not push `main`, and do not rewrite her remote branch.

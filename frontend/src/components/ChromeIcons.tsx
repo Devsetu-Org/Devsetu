@@ -290,4 +290,83 @@ export function IconBadge({ color = 'currentColor' }: { color?: string }): JSX.E
   );
 }
 
+/** Terminal window — lab shell tab. */
+export function IconTerminal({
+  color = 'currentColor',
+  size = 15,
+}: {
+  color?: string;
+  size?: number;
+}): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke={color} strokeWidth="1.4" />
+      <path d="M4.25 6.25 6.5 8 4.25 9.75" stroke={color} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7.75 10.5h3.5" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Magnifier + notepad — Investigation tab. */
+export function IconInvestigation({
+  color = 'currentColor',
+  size = 15,
+}: {
+  color?: string;
+  size?: number;
+}): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 2.5h6.5A1.5 1.5 0 0 1 11.5 4v5.25"
+        stroke={color}
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path d="M3.5 2.5v9A1.5 1.5 0 0 0 5 13h3" stroke={color} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5.5 5.5h4M5.5 8h2.5" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="10.75" cy="10.75" r="2.35" stroke={color} strokeWidth="1.4" />
+      <path d="m12.4 12.4 1.85 1.85" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Code brackets — Editor tab (Spark DE). */
+export function IconCode({
+  color = 'currentColor',
+  size = 15,
+}: {
+  color?: string;
+  size?: number;
+}): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M5.25 3.75 1.75 8l3.5 4.25M10.75 3.75 14.25 8l-3.5 4.25M9 3.25 7 12.75"
+        stroke={color}
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Checklist — Checks tab (Spark DE concept / decision questions). */
+export function IconChecks({
+  color = 'currentColor',
+  size = 15,
+}: {
+  color?: string;
+  size?: number;
+}): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke={color} strokeWidth="1.4" />
+      <path d="m4.25 7.75 1.35 1.35 2.65-3.1" stroke={color} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9.25 6.5h2.5M9.25 9.5h2.5" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 

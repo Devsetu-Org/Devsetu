@@ -1,18 +1,18 @@
-# Solution — Blame the Notify Batch Multiplier
+# Solution — Blame the Reminder Lead Time
 
-Ops is seeing ~9× notify batch sizes. Jordan handed you finding who last changed `NOTIFY_BATCH_MULTIPLIER` — line history, not whole-file history. Investigation only; do not edit the repo.
+Friends are getting due-soon pings almost immediately. Ananya handed you finding who last changed `REMINDER_MINUTES_BEFORE` — line history, not whole-file history. Investigation only; do not edit the repo.
 
 ## 1. Blame the file
 
 ```bash
-cd ~/sprint-service
-git blame -e src/board_notify.py
+cd ~/taskbuddy
+git blame -e src/reminders.py
 ```
 
 ```text
-^a1b2c3d (<priya@forgeboard.internal> ... 1) """Sprint board notify batching…"""
+^a1b2c3d (<meera@taskbuddy.local> ... 1) """Email reminder timing…"""
 ...
-5e6f7a8b (<someone@forgeboard.internal> ... 5) NOTIFY_BATCH_MULTIPLIER = 9.0  # peak board-load hours
+5e6f7a8b (<someone@taskbuddy.local> ... 5) REMINDER_MINUTES_BEFORE = 1  # minutes before a due time
 ```
 
 Each line shows the commit that last changed **that line**.
@@ -20,17 +20,17 @@ Each line shows the commit that last changed **that line**.
 ## 2. Narrow it down
 
 ```bash
-git blame -e -L '/^NOTIFY_BATCH_MULTIPLIER/,+1' src/board_notify.py
+git blame -e -L '/^REMINDER_MINUTES_BEFORE/,+1' src/reminders.py
 ```
 
 ## 3. Confirm with the commit
 
 ```bash
 git show <sha>
-git log -L '/^NOTIFY_BATCH_MULTIPLIER/,+1:src/board_notify.py'
+git log -L '/^REMINDER_MINUTES_BEFORE/,+1:src/reminders.py'
 ```
 
-You will see the line go `1.0` → `1.2` → `9.0`; the last commit in that chain is your answer.
+You will see the line go `15` → `10` → `1`; the last commit in that chain is your answer.
 
 ## 4. Write the answer
 

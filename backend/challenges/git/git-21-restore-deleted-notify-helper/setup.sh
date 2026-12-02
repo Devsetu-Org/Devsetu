@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# format_notify_payload was deleted in a mixed cleanup commit (other wanted
+# format_reminder was deleted in a mixed cleanup commit (other wanted
 # edits in the same commit). Blame cannot see deleted lines. Learner finds the
 # change in history, restores ONLY the helper onto a fix branch, pushes for
 # review — leave main alone. A full revert of the cleanup would undo the
 # wanted edits and must fail the grader.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-BR=fix/restore-notify-format
+BR=fix/restore-reminder-format
 
 ensure_git
 fresh_home
@@ -19,73 +19,73 @@ ensure_forge_git_host
   cat <<'EOF'
 base_repo 3000
 
-cat > src/board_notify.py <<'PY'
-"""Sprint board move notifications for Forgeboard watchers."""
+cat > src/reminders.py <<'PY'
+"""Email reminders for TaskBuddy task due times."""
 
-NOTIFY_ENABLED = True
-CHANNEL = "slack"
+REMINDERS_ENABLED = True
+CHANNEL = "email"
 
 
-def should_notify(event: str) -> bool:
-    return NOTIFY_ENABLED and event in ("card_moved", "card_blocked")
+def should_remind(event: str) -> bool:
+    return REMINDERS_ENABLED and event in ("due_soon", "overdue")
 PY
-git add src/board_notify.py
-pcommit "Add board notify helper for card moves"
+git add src/reminders.py
+pcommit "Add reminders helper for due tasks"
 
-cat > src/notify_format.py <<'PY'
-"""Payload formatting for board-notify webhooks."""
+cat > src/reminder_format.py <<'PY'
+"""Payload formatting for TaskBuddy reminder emails."""
 
 
-def format_notify_payload(event: str, card_id: str) -> dict:
-    """Build the Slack-shaped body Ops expects for card events."""
+def format_reminder(event: str, task_id: str) -> dict:
+    """Build the email-shaped body friends expect for due events."""
     return {
         "event": event,
-        "card_id": card_id,
-        "channel": "slack",
-        "source": "sprint-service",
+        "task_id": task_id,
+        "channel": "email",
+        "source": "taskbuddy",
     }
 PY
-git add src/notify_format.py
-pcommit "Add format_notify_payload for board-notify webhooks"
-seed good-format-hash "$(git rev-parse HEAD:src/notify_format.py)"
+git add src/reminder_format.py
+pcommit "Add format_reminder for due-task emails"
+seed good-format-hash "$(git rev-parse HEAD:src/reminder_format.py)"
 seed helper-sha "$(git rev-parse HEAD)"
 
 cat >> README.md <<'MD'
 
-## Board notify
+## Reminders
 
-`should_notify()` decides whether card-move events ping watchers.
-`format_notify_payload()` builds the Slack body.
+`should_remind()` decides whether due events ping friends.
+`format_reminder()` builds the email body.
 MD
 git add README.md
-pcommit "Document board notify briefly"
+pcommit "Document reminders briefly"
 
 # Mixed cleanup: delete the helper AND keep-wanted edits in the same commit.
 # Reverting this whole commit would restore the helper but also undo the
-# should_notify trim and the README cleanup — grader requires those to stay.
-cat > src/board_notify.py <<'PY'
-"""Sprint board move notifications for Forgeboard watchers."""
+# should_remind trim and the README cleanup — grader requires those to stay.
+cat > src/reminders.py <<'PY'
+"""Email reminders for TaskBuddy task due times."""
 
-NOTIFY_ENABLED = True
-CHANNEL = "slack"
+REMINDERS_ENABLED = True
+CHANNEL = "email"
 
 
-def should_notify(event: str) -> bool:
-    # Cleanup: only card moves — blocked cards use a separate path now.
-    return NOTIFY_ENABLED and event == "card_moved"
+def should_remind(event: str) -> bool:
+    # Cleanup: only due_soon — overdue uses a separate path now.
+    return REMINDERS_ENABLED and event == "due_soon"
 PY
 cat >> README.md <<'MD'
 
-Payload formatting for Slack lives with the webhook sender after cleanup.
+Payload formatting for reminder emails lives with the sender after cleanup.
 MD
-git rm -q src/notify_format.py
-git add src/board_notify.py README.md
-gcommit "Dev Intern" "intern@forgeboard.internal" \
-  "Board-notify cleanup: drop unused format helper and trim should_notify"
+git rm -q src/reminder_format.py
+git add src/reminders.py README.md
+gcommit "Dev Intern" "intern@taskbuddy.local" \
+  "Reminders cleanup: drop unused format helper and trim should_remind"
 seed delete-sha "$(git rev-parse HEAD)"
 
-cat > src/card_sla.py <<'PY'
-"""SLA breach checks for active Forgeboard sprint cards."""
+cat > src/due_date_sla.py <<'PY'
+"""Due-date breach checks for active TaskBuddy tasks."""
 
 DEFAULT_SLA_HOURS = 48
 
@@ -93,12 +93,12 @@ DEFAULT_SLA_HOURS = 48
 def is_sla_breached(age_hours: int, limit_hours: int = DEFAULT_SLA_HOURS) -> bool:
     return age_hours > limit_hours
 PY
-git add src/card_sla.py
-pcommit "Add card SLA breach check helper"
+git add src/due_date_sla.py
+pcommit "Add due-date SLA breach check helper"
 
 seed main-sha "$(git rev-parse HEAD)"
 # Wanted cleanup must remain on the fix tip even after restoring the helper.
-seed keep-board-notify-hash "$(git rev-parse HEAD:src/board_notify.py)"
+seed keep-board-notify-hash "$(git rev-parse HEAD:src/reminders.py)"
 seed keep-readme-hash "$(git rev-parse HEAD:README.md)"
 
 attach_remote
@@ -111,4 +111,4 @@ seed_finish
 EOF
 } | box_script
 
-ok "mixed cleanup deleted notify helper; restore only that file onto $BR and push"
+ok "mixed cleanup deleted reminder format helper; restore only that file onto $BR and push"

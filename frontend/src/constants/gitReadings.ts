@@ -795,25 +795,25 @@ git rebase --abort   # to back out`,
     slug: 'cherry-pick',
     trackId: 'B6',
     eyebrow: '',
-    title: 'Cherry-pick: lift one commit',
+    title: 'Cherry-pick: copy one fix',
     showBlogStamp: true,
     gatedByChallengeId: 'git-09-cherry-pick-the-hotfix',
-    lede: 'A release branch is what production runs. A teammate fixed a crash on `main` — but that tip also sits on unfinished feature work that must not ship yet. Merging all of `main` into the release would drag those unfinished saves along. **Cherry-pick** copies **one** save’s change onto the branch you are on, as a new save with a new ID. The rest of `main` stays behind.',
+    lede: 'Sometimes you need **one** fix on an older branch — not everything that sits on `main` with it. **Cherry-pick** copies that one save onto the branch you are on. The other unfinished work stays behind.',
     sections: [
       {
         id: 'scenario',
         title: 'One fix, not the whole line',
         body: [
-          'Imagine production runs from `release/3.4`. The crash fix landed on `main` as save **H**. Between the release tip and **H** sit unfinished feature saves that are not ready. You need the fix on the release line — and **only** that fix.',
-          'That is the cherry-pick job: lift one change across branches without taking its neighbors.',
+          'Friends still use version `3.4` from branch `release/3.4`. A crash was fixed on `main` as save **H**. Above and below that fix on `main` sit unfinished feature saves that are not ready for friends yet.',
+          'If you merge all of `main` into the release, those unfinished saves come too. You only want the crash fix. That is the cherry-pick job.',
         ],
       },
       {
         id: 'how',
         title: 'What cherry-pick does',
         body: [
-          'Cherry-pick takes the **change** introduced by one save and reapplies it as a **new** save on your current branch. The patch (what changed in the files) can match; the **ID** differs, because the parent is different.',
-          'You are **copying** a change, not moving a branch name. The original save stays where it was on `main`.',
+          'Cherry-pick copies the **file changes** from one save and makes a **new** save on your current branch. The change can look the same; the new save gets a **new ID**, because it has a different parent.',
+          'You are **copying**, not moving. The original save stays on `main`.',
         ],
         figure: {
           animation: 'git-cherry-pick',
@@ -829,65 +829,63 @@ git rebase --abort   # to back out`,
       },
       {
         id: 'run',
-        title: 'Running it',
+        title: 'How to run it',
         body: [
-          'Switch to the branch that should receive the fix. Find the fix’s ID with `git log`. Then cherry-pick it.',
-          '`git cherry-pick -x 9f3c2ab` means: copy that save’s change onto the branch I am on now. The `-x` flag adds a note in the new message saying which original save it came from — future readers will thank you. Need several? `git cherry-pick A B C` picks them in order; `A..B` picks a range, excluding A itself.',
+          'Three steps: find the fix’s ID on `main`, switch to the branch that should get it, then cherry-pick that ID.',
+          'Optional `-x` adds a short note in the new message naming the original save — useful later when someone asks where the fix came from.',
         ],
         code: {
           language: 'bash',
           code: `git log main --oneline -8
 git switch release/3.4
-git cherry-pick -x 9f3c2ab   # the fix save
-git log --oneline -3`,
+git cherry-pick -x 9f3c2ab   # the fix save`,
           filename: 'cherry-pick',
         },
       },
       {
         id: 'conflicts',
-        title: 'When the pick conflicts',
+        title: 'If Git stops with a conflict',
         body: [
-          'If the release line already changed the same lines, cherry-pick pauses the way a merge does. Resolve the file, stage it, and continue — or abort to return to how things looked before the pick.',
+          'If both branches changed the same lines, cherry-pick pauses — just like a merge. Fix the file, stage it, then continue. Or abort to undo the pick and go back.',
         ],
         code: {
           language: 'bash',
           code: `# edit the conflicted file, then:
 git add src/handlers.py
 git cherry-pick --continue
-git cherry-pick --abort   # or back out entirely`,
+# or: git cherry-pick --abort`,
           filename: 'cherry-conflict',
         },
         callout: {
           kind: 'warn',
           title: 'Same markers, same rule',
           body: [
-            'Conflict markers from a cherry-pick look identical to a merge — `<<<<<<<`, `=======`, and `>>>>>>>` are temporary guides for you.',
-            'Never leave them in the files. Search before you finish; shipping markers breaks the project for everyone who opens it next.',
+            'Conflict markers look the same as in a merge: `<<<<<<<`, `=======`, and `>>>>>>>`. They are temporary guides for you.',
+            'Never leave them in the files. Search before you finish; shipping markers breaks the project for the next person who opens it.',
           ],
         },
       },
       {
         id: 'when',
-        title: 'When to cherry-pick (and when not to)',
+        title: 'When to use it',
         body: [
-          'Cherry-pick **duplicates** a change under a new ID. Later merges usually cope, but picking everything creates twin histories that are hard to reason about.',
-          'Reach for it for hotfixes and backports. For ordinary feature landing, merge or rebase so the same work is not copied into many places.',
+          'Use cherry-pick when you need **one** fix on another branch — a hotfix or a backport. For normal feature work, merge or rebase instead so you do not copy the same change into many places.',
         ],
         table: {
           headers: ['Situation', 'Prefer'],
           rows: [
-            ['One fix must land on a release without unreleased neighbors', 'Cherry-pick'],
-            ['Backport a single fix to an older maintained line', 'Cherry-pick'],
-            ['Landing a reviewed feature onto shared `main`', 'Merge'],
-            ['Cleaning a private branch before review', 'Rebase'],
+            ['One fix must land on a release without unfinished neighbors', 'Cherry-pick'],
+            ['Copy a single fix onto an older maintained line', 'Cherry-pick'],
+            ['Land a reviewed feature onto shared `main`', 'Merge'],
+            ['Clean up your private branch before review', 'Rebase'],
           ],
         },
         callout: {
           kind: 'idea',
           title: 'Same change, different story',
           body: [
-            'Merge and rebase move whole lines of history — they keep a connected story of how branches met or were replayed.',
-            'Cherry-pick copies **one** change onto another line. Use it on purpose for a single fix; do not treat it as the everyday way to land features.',
+            'Merge and rebase move whole lines of history. Cherry-pick copies **one** change onto another line.',
+            'Use it on purpose for a single fix. Do not treat it as the everyday way to land features.',
           ],
         },
       },
@@ -895,22 +893,21 @@ git cherry-pick --abort   # or back out entirely`,
         id: 'publish',
         title: 'Share the release branch',
         body: [
-          'A cherry-pick only exists on your laptop until you push. After the new save is on `release/3.4`, publish that tip so the shared remote has the fix.',
-          'Practice next: copy only one needed fix onto a release branch (without unfinished work from `main`), then push that release tip.',
+          'The cherry-pick only exists on your laptop until you push. After the new save is on `release/3.4`, push that branch so the shared remote has the fix.',
+          'Practice next: copy only one needed fix onto a release branch, then push that release tip.',
         ],
         code: {
           language: 'bash',
-          code: `git push origin release/3.4
-git log --oneline origin/release/3.4 -3`,
+          code: `git push origin release/3.4`,
           filename: 'push-release',
         },
       },
     ],
     takeaways: [
-      'Cherry-pick copies one save’s change onto the current branch as a new save.',
-      'Use `-x` to record the original ID in the message.',
-      'Conflicts resolve like merges — stage, `--continue`, or `--abort`.',
-      'Use it for hotfixes and backports; prefer merge/rebase for ordinary feature flow.',
+      'Cherry-pick copies one save’s change onto the branch you are on, as a new save.',
+      'Find the fix ID, switch to the target branch, then run `git cherry-pick`.',
+      'If it conflicts, fix the file, `git add`, then `--continue` (or `--abort` to back out).',
+      'Use it for one-off hotfixes; prefer merge or rebase for normal feature work.',
     ],
     relatedLabs: [
       {

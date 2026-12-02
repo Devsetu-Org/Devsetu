@@ -1011,9 +1011,9 @@ export const PLAY_DOMAINS: PlayDomain[] = [
         label: 'Git',
         subtitle: 'A planted repo on your machine',
         tileBlurb:
-          'sprint-service on Forgeboard — dirty trees, bad merges, lost commits. Fix the history. Submit checks the repo.',
+          'TaskBuddy with friends — dirty trees, bad merges, lost commits. Fix the history. Submit checks the repo.',
         blurb:
-          'Git on a Linux dev box. Clone from git.forgeboard.internal over SSH, then commit, push, branch, merge, rebase, and recover. No forge UI required.',
+          'Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover. No forge UI required.',
         challengeIds: [
           'git-01-first-commit-on-sprint-service',
           'git-02-branch-for-the-flag-fix',

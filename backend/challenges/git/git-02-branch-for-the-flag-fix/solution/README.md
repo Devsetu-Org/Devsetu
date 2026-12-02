@@ -1,54 +1,41 @@
-# Solution — Branch the Flag Fix into Atomic Commits
+# Solution — Branch the Max-Tasks Fix into Atomic Commits
 
-## 1. Look around
+`main` still has `max_tasks = 0`. Your three edits are dirty. Put them on
+`fix/max-tasks` as three commits (one file each), push that branch, leave
+`main` alone.
+
+## 1. Open the fix branch
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 git status
-git diff --stat
-git remote -v
-grep agentic_sprints_default config/app.conf
+git switch -c fix/max-tasks
 ```
 
-`main` still has the bug committed. Your working tree already holds three uncommitted edits (config → `beta`, README run notes, version banner). `origin` points at the team forge.
+Your dirty edits travel with you.
 
-## 2. Branch first
-
-```bash
-git switch -c fix/agentic-default
-git branch --show-current     # fix/agentic-default
-```
-
-(`git checkout -b fix/agentic-default` is the older spelling.) Dirty files travel with you.
-
-## 3. One commit per file
+## 2. Three atomic commits
 
 ```bash
 git add config/app.conf
-git diff --staged
-git commit -m "Keep agentic sprints default on beta for tenant rollouts"
+git commit -m "Restore max tasks to 100 so friends can add items"
 
 git add README.md
-git commit -m "Document how to run sprint-service locally"
+git commit -m "Document how to run TaskBuddy locally"
 
 git add src/main.py
 git commit -m "Add version constant and print it in the banner"
+
+git log --oneline main..HEAD
 ```
 
-## 4. Push the fix branch (not main)
+Exactly three commits, one file each, clear subjects.
+
+## 3. Push the branch — not main
 
 ```bash
-git push -u origin fix/agentic-default
+git push -u origin fix/max-tasks
 git status
-git log --stat --oneline --all --graph
-git show main:config/app.conf | grep agentic_sprints_default    # still full
 ```
 
-If a commit grabbed too much: `git reset --soft HEAD~1` (keeps staged) or `git reset HEAD~1` (keeps in the tree), then stage again more carefully.
-
-**If you committed on `main` by accident:**
-
-```bash
-git branch fix/agentic-default
-git reset --hard HEAD~1          # only if that tip commit is the one you just made
-```
+Leave `main` exactly where you found it.

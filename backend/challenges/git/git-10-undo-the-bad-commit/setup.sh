@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bad notify-off commit sits under Priya's card SLA helper commit on shared main.
+# Bad reminders-off commit sits under Meera's due-date SLA helper commit on shared main.
 # Learner opens a fix branch, reverts on that branch, pushes for review — leaves main alone.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
@@ -13,38 +13,38 @@ ensure_forge_git_host
   cat <<'EOF'
 base_repo 3000
 
-cat > src/board_notify.py <<'PY'
-"""Sprint board move notifications for Forgeboard watchers."""
+cat > src/reminders.py <<'PY'
+"""Email reminders for TaskBuddy task due times."""
 
-NOTIFY_ENABLED = True
-CHANNEL = "slack"
+REMINDERS_ENABLED = True
+CHANNEL = "email"
 
 
-def should_notify(event: str) -> bool:
-    return NOTIFY_ENABLED and event in ("card_moved", "card_blocked")
+def should_remind(event: str) -> bool:
+    return REMINDERS_ENABLED and event in ("due_soon", "overdue")
 PY
-git add src/board_notify.py
-pcommit "Add board notify helper for card moves"
-seed good-notify-hash "$(git rev-parse HEAD:src/board_notify.py)"
+git add src/reminders.py
+pcommit "Add reminders helper for due tasks"
+seed good-notify-hash "$(git rev-parse HEAD:src/reminders.py)"
 
 # the bad commit
-cat > src/board_notify.py <<'PY'
-"""Sprint board move notifications for Forgeboard watchers."""
+cat > src/reminders.py <<'PY'
+"""Email reminders for TaskBuddy task due times."""
 
-NOTIFY_ENABLED = False  # silence during load test
-CHANNEL = "slack"
+REMINDERS_ENABLED = False  # silence while testing locally
+CHANNEL = "email"
 
 
-def should_notify(event: str) -> bool:
-    return NOTIFY_ENABLED and event in ("card_moved", "card_blocked")
+def should_remind(event: str) -> bool:
+    return REMINDERS_ENABLED and event in ("due_soon", "overdue")
 PY
-git add src/board_notify.py
-gcommit "Dev Intern" "intern@forgeboard.internal" "Silence board notify during load test"
+git add src/reminders.py
+gcommit "Dev Intern" "intern@taskbuddy.local" "Silence reminders during local testing"
 seed bad-sha "$(git rev-parse HEAD)"
 
 # good helper feature that landed afterwards — must survive
-cat > src/card_sla.py <<'PY'
-"""SLA breach checks for active Forgeboard sprint cards."""
+cat > src/due_date_sla.py <<'PY'
+"""Due-date breach checks for active TaskBuddy tasks."""
 
 DEFAULT_SLA_HOURS = 48
 
@@ -56,14 +56,14 @@ def is_sla_breached(age_hours: int, limit_hours: int = DEFAULT_SLA_HOURS) -> boo
 def sla_badge(age_hours: int, limit_hours: int = DEFAULT_SLA_HOURS) -> str:
     return "breached" if is_sla_breached(age_hours, limit_hours) else "ok"
 PY
-git add src/card_sla.py
-pcommit "Add card SLA breach check helper"
+git add src/due_date_sla.py
+pcommit "Add due-date SLA breach check helper"
 seed main-sha "$(git rev-parse HEAD)"
-seed sla-hash "$(git rev-parse HEAD:src/card_sla.py)"
+seed sla-hash "$(git rev-parse HEAD:src/due_date_sla.py)"
 
 attach_remote
 seed_finish
 EOF
 } | box_script
 
-ok "sprint-service planted: bad board-notify under card SLA helper on main; open a fix branch, revert, push for review"
+ok "taskbuddy planted: bad reminders-off under due-date SLA helper on main; open a fix branch, revert, push for review"

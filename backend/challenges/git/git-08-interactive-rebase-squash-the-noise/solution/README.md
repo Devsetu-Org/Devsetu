@@ -1,13 +1,13 @@
 # Solution — Squash CSV Export WIP Into Two Commits
 
-Priya will not approve a five-commit WIP stack on `feature/csv-export`. That noisy tip is on `origin` only — start on `main`, fetch and check it out, rewrite into two clear commits (implementation, then tests + docs) without changing the final tree, then force-with-lease push. Do not push `main`.
+Ananya will not approve a five-commit WIP stack on `feature/export-csv`. That noisy tip is on `origin` only — start on `main`, fetch and check it out, rewrite into two clear commits (implementation, then tests + docs) without changing the final tree, then force-with-lease push. Do not push `main`.
 
 ## 1. Fetch the noisy tip
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 git fetch origin
-git switch feature/csv-export
+git switch feature/export-csv
 git log --oneline main..HEAD
 ```
 
@@ -24,9 +24,9 @@ If your editor is awkward in the lab, soft-reset and recommit also works as long
 ```bash
 git reset --soft main
 git restore --staged .
-git add src/csv_export.py
-git commit -m "Add CSV export for sprint board downloads"
-git add tests/test_csv_export.py README.md
+git add src/export_csv.py
+git commit -m "Add CSV export for task list downloads"
+git add tests/test_export_csv.py README.md
 git commit -m "Add CSV export tests and README notes"
 ```
 
@@ -44,7 +44,7 @@ Exactly two commits, clear subjects, clean working tree. The files on disk shoul
 Plain `git push` is rejected — origin still has the five WIP commits. Update **your** feature branch:
 
 ```bash
-git push --force-with-lease origin feature/csv-export
+git push --force-with-lease origin feature/export-csv
 git status
 ```
 
@@ -53,4 +53,4 @@ Do **not** `git push origin main`.
 ## Notes
 
 - Squash rewrites SHAs. After the tip was already pushed, publish with `--force-with-lease`, not plain `--force`, and never rewrite `main`.
-- This lab has no PR UI — the push is the finish line so Priya can open the review.
+- This lab has no review UI — the push is the finish line so Ananya can open the review.

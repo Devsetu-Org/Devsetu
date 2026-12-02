@@ -1,14 +1,16 @@
-# Solution — Recover Lost Column Auto-Advance
+# Solution — Recover Lost Repeat-Tasks Work
 
-You hard-reset away the column auto-advance commit on **feature/column-auto-advance** before it was on origin. Restore it from the reflog, then push the feature for review. Leave `main` alone.
+You accidentally reset away the daily-chores commit on `feature/repeat-tasks`
+before it was on the remote. Find it in the reflog, put the feature tip back,
+then push for review. Leave `main` alone.
 
 ## 1. Confirm it is gone
 
 ```bash
-cd ~/sprint-service
-git branch --show-current   # feature/column-auto-advance
-git log --oneline           # no "Add column auto-advance for stale Doing cards"
-ls src                      # no column_automate.py
+cd ~/taskbuddy
+git branch --show-current   # feature/repeat-tasks
+git log --oneline           # no "Add repeat tasks daily helper"
+ls src                      # no repeat_tasks.py
 ```
 
 ## 2. Ask the reflog
@@ -19,7 +21,7 @@ git reflog
 
 ```text
 79fdd2d HEAD@{0}: reset: moving to HEAD~1
-1102836 HEAD@{1}: commit: Add column auto-advance for stale Doing cards
+1102836 HEAD@{1}: commit: Add repeat tasks daily helper
 ...
 ```
 
@@ -32,20 +34,21 @@ git reset --hard <lost-sha>
 # or: git cherry-pick <lost-sha>
 ```
 
-Stay on `feature/column-auto-advance`.
+Stay on `feature/repeat-tasks`.
 
 ## 4. Push for review
 
 ```bash
-git push -u origin feature/column-auto-advance
+git push -u origin feature/repeat-tasks
 git log --oneline
-cat src/column_automate.py
+cat src/repeat_tasks.py
 git status
 ```
 
-Do not push `main`.
+Do not push `main`. Ananya reviews the feature branch.
 
 ## Takeaways
 
-- `reset --hard` moves a private tip. Recover locally first; origin only learns after you push.
-- The reflog is a local safety net — not shared with the remote.
+- A hard reset can hide a local commit from the branch tip. Recover it locally
+  first; the remote only learns after you push.
+- The reflog is a local safety net — it is not shared with the remote.

@@ -1,17 +1,17 @@
 # Solution — Block Bad Commits with a Hook
 
-Core wants every commit subject to start with a ticket id like `FB-1842`. Install a local `commit-msg` hook, commit on a fix branch, and push.
+The squad wants every commit subject to start with a ticket id like `TB-42`. Install a local `commit-msg` hook, commit on a fix branch, and push.
 
 ## 1. Install the hook
 
 ```bash
-cd ~/sprint-service
+cd ~/taskbuddy
 cat > .git/hooks/commit-msg <<'HOOK'
 #!/bin/bash
 msg_file="$1"
 subject="$(head -n 1 "$msg_file")"
-if ! echo "$subject" | grep -Eq '^FB-[0-9]+'; then
-  echo "commit-msg hook: subject must start with FB-<number> (got: $subject)" >&2
+if ! echo "$subject" | grep -Eq '^TB-[0-9]+'; then
+  echo "commit-msg hook: subject must start with TB-<number> (got: $subject)" >&2
   exit 1
 fi
 exit 0
@@ -25,7 +25,7 @@ chmod +x .git/hooks/commit-msg
 echo "no ticket" > /tmp/bad
 .git/hooks/commit-msg /tmp/bad; echo exit:$?
 
-echo "FB-1842 Document invite hook policy in README" > /tmp/good
+echo "TB-42 Add due date" > /tmp/good
 .git/hooks/commit-msg /tmp/good; echo exit:$?
 ```
 
@@ -35,7 +35,7 @@ echo "FB-1842 Document invite hook policy in README" > /tmp/good
 git branch --show-current   # fix/hook-ticket-prefix
 echo >> README.md
 git add README.md
-git commit -m "FB-1842 Document invite hook policy in README"
+git commit -m "TB-42 Add due date"
 git push -u origin fix/hook-ticket-prefix
 ```
 

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Sync workflow: Priya's feature/board-summary and an advanced main live only on
-# the forge. Local main is intentionally stale; no local feature branch. Learner
-# must fetch, check out the remote feature, merge advanced main into it, resolve,
-# and push the feature — leave remote main alone.
-# Auto-merges non-overlapping edits; conflicts only on channel in config/app.conf.
+# Sync workflow: Rohan's feature/due-dates and an advanced main live only on
+# the squad remote. Local main is intentionally stale; no local feature branch.
+# Learner must fetch, check out the remote feature, merge advanced main into it,
+# resolve, and push the feature — leave remote main alone.
+# Auto-merges non-overlapping edits; conflicts only on reminder_channel in config/app.conf.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-# Production hotfix value (keep). Feature branch uses slack (drop).
+# Production reminder value (keep). Feature branch uses slack (drop).
 main_channel=email
 feat_channel=slack
-BR=feature/board-summary
+BR=feature/due-dates
 
 ensure_git
 fresh_home
@@ -23,29 +23,29 @@ ensure_forge_git_host
   cat <<'EOF'
 base_repo
 
-# Shared ancestor: draft delivery channel (both sides will change this line)
+# Shared ancestor: draft reminder channel (both sides will change this line)
 cat >> config/app.conf <<'CONF'
 
-[board_summary]
-channel = none
+[due_dates]
+reminder_channel = none
 CONF
 git add config/app.conf
-pcommit "Draft board summary channel setting"
+pcommit "Draft due-date reminder channel setting"
 seed outdated-main-sha "$(git rev-parse HEAD)"
 
-# feature/board-summary: Priya's helper + enable summaries, route to Slack
+# feature/due-dates: Rohan's helper + enable due dates, route reminders to Slack
 git checkout -q -b "$BR"
-cat > src/board_summary.py <<'PY'
-"""Morning board summary for Forgeboard boards."""
+cat > src/due_dates.py <<'PY'
+"""Due-date helpers for TaskBuddy tasks."""
 
 
-def summary_subject(workspace: str) -> str:
-    return f"Board summary — {workspace}"
+def format_due(date_str: str) -> str:
+    return date_str.strip()
 PY
-git add src/board_summary.py
-pcommit "Add morning board summary helper"
+git add src/due_dates.py
+rcommit "Add due-date formatting helper"
 awk '
-  /^\[board_summary\]$/ && !done {
+  /^\[due_dates\]$/ && !done {
     print
     print "enabled = true"
     done = 1
@@ -53,30 +53,32 @@ awk '
   }
   { print }
 ' config/app.conf > config/app.conf.tmp && mv config/app.conf.tmp config/app.conf
-sed -i "s/^channel = .*/channel = $feat_channel/" config/app.conf
+sed -i "s/^reminder_channel = .*/reminder_channel = $feat_channel/" config/app.conf
 git add config/app.conf
-pcommit "Enable morning board summaries and deliver over Slack"
+rcommit "Enable due dates and send reminders over Slack"
 seed feature-sha "$(git rev-parse HEAD)"
-seed summary-hash "$(git rev-parse HEAD:src/board_summary.py)"
+seed due-dates-hash "$(git rev-parse HEAD:src/due_dates.py)"
 
-# main moved: board_label (clean vs feature) + production channel hotfix + workers
+# main moved: task_title (clean vs feature) + production reminder channel + workers
 git checkout -q main
-cat >> src/sprints.py <<'PY'
+cat >> src/tasks.py <<'PY'
 
 
-def board_label(name: str) -> str:
+def task_title(name: str) -> str:
     return name.strip().title()
 PY
-git add src/sprints.py
-pcommit "Add board_label helper for sprint boards"
-sed -i "s/^channel = .*/channel = $main_channel/" config/app.conf
-sed -i 's/^port = 8080/port = 8080\nworkers = 4/' config/app.conf
+git add src/tasks.py
+gcommit "Ananya Rao" "ananya@taskbuddy.local" \
+  "Add task_title helper for list display"
+sed -i "s/^reminder_channel = .*/reminder_channel = $main_channel/" config/app.conf
+sed -i 's/^max_tasks = 100/max_tasks = 100\nworkers = 4/' config/app.conf
 git add config/app.conf
-pcommit "Hotfix: deliver board summaries by email after Slack trouble, run 4 workers"
+gcommit "Ananya Rao" "ananya@taskbuddy.local" \
+  "Hotfix: send due-date reminders by email after Slack trouble, run 4 workers"
 seed main-sha "$(git rev-parse HEAD)"
-seed sprints-hash "$(git rev-parse HEAD:src/sprints.py)"
+seed tasks-hash "$(git rev-parse HEAD:src/tasks.py)"
 
-# Team remote gets advanced main + Priya's feature; then rewind the learner clone.
+# Squad remote gets advanced main + Rohan's feature; then rewind the learner clone.
 attach_remote
 git push "$REMOTE" "main:refs/heads/main"
 git push "$REMOTE" "$BR:refs/heads/$BR"
@@ -111,11 +113,11 @@ seed_finish
 EOF
 } | box_script
 
-write_seed main-summary-channel "$main_channel"
+write_seed main-reminder-channel "$main_channel"
 
-box_ok "test -d /home/learner/sprint-service/.git" \
-  || { fail "setup did not plant ~/sprint-service"; exit 1; }
-box_ok "test -d /srv/git/sprint-service.git" \
+box_ok "test -d /home/learner/taskbuddy/.git" \
+  || { fail "setup did not plant ~/taskbuddy"; exit 1; }
+box_ok "test -d /srv/git/taskbuddy.git" \
   || { fail "setup did not plant the team remote"; exit 1; }
 
-ok "sprint-service planted: fetch Priya's $BR, merge advanced main into it, push the feature (main channel=${main_channel}, feature channel=${feat_channel})"
+ok "taskbuddy planted: fetch Rohan's $BR, merge advanced main into it, push the feature (main reminder_channel=${main_channel}, feature reminder_channel=${feat_channel})"

@@ -2,7 +2,7 @@
 # Feature branch history has no secret string; branch pushed; main untouched.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-BR=feature/invite-redeem-docs
+BR=feature/share-docs
 SECRET="$(seed_value secret-string)"
 main_seed="$(seed_value main-sha)"
 [[ -n "$SECRET" && -n "$main_seed" ]] || { fail "lab seed missing; reset the lab"; exit 1; }
@@ -34,17 +34,17 @@ hits="$(echo "$hits" | tr -d '\r' | xargs)"
   || fail "secret still appears in feature history — rewrite so no commit contains the API key"
 ok "secret gone from feature history"
 
-[[ -n "$(blob_hash HEAD src/invites.py)" ]] || fail "keep the invite redeem helper on $BR"
-[[ -n "$(blob_hash HEAD src/invite_audit.py)" ]] || fail "keep the invite audit helper on $BR"
+[[ -n "$(blob_hash HEAD src/share.py)" ]] || fail "keep the share redeem helper on $BR"
+[[ -n "$(blob_hash HEAD src/share_audit.py)" ]] || fail "keep the share audit helper on $BR"
 readme="$(in_repo show HEAD:README.md 2>/dev/null || true)"
-echo "$readme" | grep -qi 'redeem\|invite' \
-  || fail "keep the invite redeem README docs on $BR"
+echo "$readme" | grep -qi 'redeem\|share' \
+  || fail "keep the share redeem README docs on $BR"
 if [[ -n "$(blob_hash HEAD config/local_debug.conf)" ]]; then
   conf="$(in_repo show HEAD:config/local_debug.conf 2>/dev/null || true)"
   echo "$conf" | grep -qF "$SECRET" \
     && fail "config/local_debug.conf on the tip still contains the API key"
 fi
-ok "feature tip still has invite work without the key"
+ok "feature tip still has share work without the key"
 
 repo_clean || fail "working tree is not clean"
 ok "working tree clean"

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# feature/board-filters forked from an older main; tip is on origin only.
+# feature/categories forked from an older main; tip is on origin only.
 # Learner starts on main, fetches/checks out the feature, rebases onto current
 # main (README conflict), then force-with-lease pushes the rewritten feature.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-BR=feature/board-filters
+BR=feature/categories
 
 ensure_git
 fresh_home
@@ -20,76 +20,80 @@ base_repo
 # Shared ancestor docs both sides will rewrite (creates the rebase conflict).
 cat >> README.md <<'MD'
 
-## Boards
+## Categories
 
-Sprint boards list columns for each workspace.
+TaskBuddy groups tasks into simple categories.
 MD
 git add README.md
-pcommit "Document sprint boards in README"
+pcommit "Document task categories in README"
 seed base-sha "$(git rev-parse HEAD)"
 
 git checkout -q -b "$BR"
-cat > src/filters.py <<'PY'
-"""Board column filters for Forgeboard sprint views."""
+cat > src/categories.py <<'PY'
+"""Task categories for TaskBuddy (Work / Home / Study)."""
 
-ALLOWED = ("todo", "doing", "done", "blocked")
+ALLOWED = ("work", "home", "study")
 
 
-def normalize_column(name: str) -> str:
+def normalize_category(name: str) -> str:
     key = name.strip().lower()
-    return key if key in ALLOWED else "todo"
+    return key if key in ALLOWED else "work"
 PY
-git add src/filters.py
-pcommit "Add normalize_column for board filters"
+git add src/categories.py
+pcommit "Add normalize_category for task categories"
 
-# Rewrite the Boards block — overlaps with main's later README rewrite.
+# Rewrite the Categories block — overlaps with main's later README rewrite.
 cat > README.md <<'MD'
-# sprint-service
+# TaskBuddy
 
-Owns classic and agentic sprints for Forgeboard workspaces.
+A simple to-do list app. Add a task, tick it off, delete it.
+Built by Ada, Ananya, Rohan, and Meera.
 
-## Board filters
+## Task categories
 
-Sprint boards can filter columns with `src/filters.py` (`todo`, `doing`, `done`, `blocked`).
-Call `normalize_column` before applying a filter so unknown names fall back to `todo`.
+TaskBuddy can filter tasks with `src/categories.py` (`work`, `home`, `study`).
+Call `normalize_category` before applying a filter so unknown names fall back to `work`.
 MD
 git add README.md
-pcommit "Document board filters in README"
+pcommit "Document task categories in README"
 seed orig-feature-sha "$(git rev-parse HEAD)"
-seed filters-hash "$(git rev-parse HEAD:src/filters.py)"
+seed categories-hash "$(git rev-parse HEAD:src/categories.py)"
 
 # main moved while the branch sat there
 git checkout -q main
 sed -i 's/^level = info/level = warn/' config/app.conf
 git add config/app.conf
-pcommit "Raise default log level to warn"
-cat >> src/sprints.py <<'PY'
+gcommit "Ananya Rao" "ananya@taskbuddy.local" \
+  "Raise default log level to warn"
+cat >> src/tasks.py <<'PY'
 
 
-def board_label(name: str) -> str:
+def task_title(name: str) -> str:
     return name.strip().title()
 PY
-# Same ## Boards region the feature rewrote — rebase will stop here.
+# Same ## Categories region the feature rewrote — rebase will stop here.
 cat > README.md <<'MD'
-# sprint-service
+# TaskBuddy
 
-Owns classic and agentic sprints for Forgeboard workspaces.
+A simple to-do list app. Add a task, tick it off, delete it.
+Built by Ada, Ananya, Rohan, and Meera.
 
-## Boards
+## Categories
 
-Sprint board titles are normalized with `board_label` in `src/sprints.py` (title case).
+Task titles are normalized with `task_title` in `src/tasks.py` (title case).
 MD
-git add src/sprints.py README.md
-pcommit "Add board_label helper for sprint boards"
+git add src/tasks.py README.md
+gcommit "Ananya Rao" "ananya@taskbuddy.local" \
+  "Add task_title helper for list display"
 seed main-sha "$(git rev-parse HEAD)"
 seed conf-hash "$(git rev-parse HEAD:config/app.conf)"
-seed sprints-hash "$(git rev-parse HEAD:src/sprints.py)"
+seed tasks-hash "$(git rev-parse HEAD:src/tasks.py)"
 
 # Phrases the resolved README must keep (both sides' useful docs).
-seed readme-filters-phrase "src/filters.py"
-seed readme-label-phrase "board_label"
+seed readme-categories-phrase "src/categories.py"
+seed readme-title-phrase "task_title"
 
-# Team remote gets advanced main + the pre-rebase feature tip. Learner starts on
+# Squad remote gets advanced main + the pre-rebase feature tip. Learner starts on
 # main with no local feature — must fetch and check out origin/$BR first.
 attach_remote
 git push "$REMOTE" "main:refs/heads/main"
@@ -118,9 +122,9 @@ seed_finish
 EOF
 } | box_script
 
-box_ok "test -d /home/learner/sprint-service/.git" \
-  || { fail "setup did not plant ~/sprint-service"; exit 1; }
-box_ok "test -d /srv/git/sprint-service.git" \
+box_ok "test -d /home/learner/taskbuddy/.git" \
+  || { fail "setup did not plant ~/taskbuddy"; exit 1; }
+box_ok "test -d /srv/git/taskbuddy.git" \
   || { fail "setup did not plant the team remote"; exit 1; }
 
-ok "sprint-service planted: fetch $BR from origin, rebase onto main (README conflict), force-with-lease push"
+ok "taskbuddy planted: fetch $BR from origin, rebase onto main (README conflict), force-with-lease push"

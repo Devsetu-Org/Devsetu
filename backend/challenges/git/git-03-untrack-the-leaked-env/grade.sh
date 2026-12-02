@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# On fix/agentic-default: .env.local untracked+ignored, .cache ignored, cleanup pushed; main untouched.
+# On fix/max-tasks: .env.local untracked+ignored, .cache ignored, cleanup pushed; main untouched.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-BR=fix/agentic-default
+BR=fix/max-tasks
 main_seed="$(seed_value main-sha)"
 base="$(seed_value branch-base)"
 tip_before="$(seed_value tip-before)"
@@ -16,10 +16,10 @@ ok "on $BR"
 local_main="$(in_repo rev-parse main 2>/dev/null || true)"
 [[ "$local_main" == "$main_seed" ]] \
   || fail "leave main alone (main is ${local_main:0:7}, expected ${main_seed:0:7})"
-# main should still have the bad full default
+# main should still have the bad max_tasks
 main_conf="$(in_repo show main:config/app.conf 2>/dev/null || true)"
-echo "$main_conf" | grep -q '^agentic_sprints_default = full$' \
-  || fail "main should still have agentic_sprints_default = full — do not fix main in this lab"
+echo "$main_conf" | grep -q '^max_tasks = 0$' \
+  || fail "main should still have max_tasks = 0 — do not fix main in this lab"
 ok "local main untouched"
 
 box_ok "test -f $REPO/.env.local" \
@@ -37,15 +37,15 @@ repo_ok "git check-ignore -q .env.local" \
   || fail ".env.local is not ignored — add it to .gitignore"
 ok ".env.local is ignored"
 
-repo_ok "git check-ignore -q .cache/board.json" \
+repo_ok "git check-ignore -q .cache/tasks.json" \
   || fail ".cache/ is not ignored — add .cache/ (or .cache) to .gitignore so local cache files stay out of commits"
 ok ".cache is ignored"
 
-# Flag-fix story still on the branch
+# Max-tasks fix still on the branch
 feat_conf="$(in_repo show HEAD:config/app.conf 2>/dev/null || true)"
-echo "$feat_conf" | grep -q '^agentic_sprints_default = beta$' \
-  || fail "$BR should still keep agentic_sprints_default = beta from the flag fix"
-ok "agentic flag fix still on $BR"
+echo "$feat_conf" | grep -q '^max_tasks = 100$' \
+  || fail "$BR should still keep max_tasks = 100 from the earlier fix"
+ok "max-tasks fix still on $BR"
 
 after="$(in_repo rev-list --count "$tip_before..HEAD" 2>/dev/null || echo 0)"
 [[ "$after" -ge 1 ]] || fail "expected a cleanup commit on $BR after the leaked .env.local tip"
@@ -67,4 +67,4 @@ remote_br="$(in_remote rev-parse "refs/heads/$BR" 2>/dev/null || true)"
   || fail "push your fix branch: remote $BR is ${remote_br:0:7}, local is ${head:0:7}"
 ok "pushed $BR to origin"
 
-pass ".env.local untracked and ignored on $BR, pushed; agentic flag fix kept; main untouched"
+pass ".env.local untracked and ignored on $BR, pushed; max-tasks fix kept; main untouched"

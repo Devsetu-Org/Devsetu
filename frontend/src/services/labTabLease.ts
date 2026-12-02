@@ -102,7 +102,7 @@ export function labConflictFromError(e: unknown): LabConflict | null {
   };
 }
 
-export type HeartbeatResult = 'ok' | 'taken' | 'ended' | 'idle' | 'error';
+export type HeartbeatResult = 'ok' | 'taken' | 'ended' | 'abandoned' | 'idle' | 'error';
 
 export async function sendLabHeartbeat(sessionId: string, force = false): Promise<HeartbeatResult> {
   try {
@@ -121,8 +121,11 @@ export async function sendLabHeartbeat(sessionId: string, force = false): Promis
   } catch (e) {
     const res = (e as { response?: { status?: number; data?: { code?: string } } })?.response;
     const status = res?.status;
+    const code = res?.data?.code;
     if (status === 409) return 'taken';
-    if (status === 410 && res?.data?.code === 'SESSION_IDLE') return 'idle';
+    if (status === 410 && code === 'SESSION_IDLE') return 'idle';
+    // Tab went quiet (reload / closed / no heartbeat) — not "another lab".
+    if (status === 410 && code === 'SESSION_ABANDONED') return 'abandoned';
     if (status === 410 || status === 404) return 'ended';
     return 'error';
   }

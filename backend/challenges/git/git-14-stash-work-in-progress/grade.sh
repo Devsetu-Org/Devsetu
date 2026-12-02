@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Stash WIP, land TTL on fix/invite-ttl-72, push, pop WIP on feature; main untouched.
+# Stash WIP, land TTL on fix/share-ttl-72, push, pop WIP on feature; main untouched.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-F=feature/workspace-invites
-FIX=fix/invite-ttl-72
-expected="$(seed_value invite-ttl-hours)"
+F=feature/share-list
+FIX=fix/share-ttl-72
+expected="$(seed_value share-ttl-hours)"
 main_seed="$(seed_value main-sha)"
 main_entry="$(seed_value main-entry-hash)"
 feature_seed="$(seed_value feature-sha)"
@@ -27,18 +27,18 @@ ok "main untouched"
   || fail "missing $FIX — create it from main after stashing"
 fix_count="$(in_repo rev-list --count "$main_seed..$FIX" 2>/dev/null || echo 0)"
 [[ "$fix_count" == "1" ]] || fail "$FIX should have exactly one commit beyond main (found $fix_count)"
-got="$(in_repo show "$FIX:config/app.conf" 2>/dev/null | awk -F' *= *' '/^invite_link_ttl_hours/ {print $2; exit}' || true)"
-[[ "$got" == "$expected" ]] || fail "$FIX:config/app.conf should have invite_link_ttl_hours = $expected (found '${got:-missing}')"
+got="$(in_repo show "$FIX:config/app.conf" 2>/dev/null | awk -F' *= *' '/^share_link_ttl_hours/ {print $2; exit}' || true)"
+[[ "$got" == "$expected" ]] || fail "$FIX:config/app.conf should have share_link_ttl_hours = $expected (found '${got:-missing}')"
 files="$(in_repo diff --name-only "$main_seed" "$FIX" 2>/dev/null || true)"
 [[ "$files" == "config/app.conf" ]] || fail "$FIX commit must touch only config/app.conf (changed: $(echo $files))"
 ae="$(in_repo log -1 --format=%ae "$FIX" 2>/dev/null || true)"
-[[ "$ae" == "ada@forgeboard.internal" ]] || fail "hotfix should be authored by ada@forgeboard.internal (got: $ae)"
+[[ "$ae" == "ada@taskbuddy.local" ]] || fail "hotfix should be authored by ada@taskbuddy.local (got: $ae)"
 ok "hotfix committed on $FIX"
 
 [[ "$(in_repo rev-parse "refs/heads/$F")" == "$feature_seed" ]] \
   || fail "$F gained or lost commits — the WIP must stay uncommitted"
 cur="$(in_repo hash-object src/main.py 2>/dev/null || true)"
-[[ "$cur" == "$wip_hash" ]] || fail "src/main.py does not have your original uncommitted invite edit — pop the stash"
+[[ "$cur" == "$wip_hash" ]] || fail "src/main.py does not have your original uncommitted share-list edit — pop the stash"
 ok "WIP restored on $F"
 
 stash="$(in_repo stash list 2>/dev/null || true)"
