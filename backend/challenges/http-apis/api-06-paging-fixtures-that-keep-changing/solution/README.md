@@ -1,1 +1,1 @@
-Replace page/limit offset with opaque cursors over (scheduled_at,id). Return next_cursor; reject bad cursors.
+Replace `?page=` / `?limit=` offset paging with opaque cursors over a stable sort (for example `created_at`, then `id`). Return `next_cursor`; omit it on the last page. Reject bad cursors and cursor/filter mismatches as Problem Details.

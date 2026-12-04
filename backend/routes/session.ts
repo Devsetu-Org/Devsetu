@@ -377,7 +377,7 @@ async function claimLabSlot(
 /** Conflicts carry a machine-readable code the client uses to offer "end it" / "use here". */
 function sendStartError(e: unknown, res: ExpressResponse, next: ExpressNextFunction): void {
   const err = e as Error & { status?: number; code?: string; details?: Record<string, unknown> };
-  if (err && (err.status === 402 || err.status === 409 || err.status === 503) && err.code) {
+  if (err && (err.status === 402 || err.status === 403 || err.status === 409 || err.status === 503) && err.code) {
     res.status(err.status).json({ error: err.message, code: err.code, ...(err.details || {}) });
     return;
   }
@@ -385,6 +385,13 @@ function sendStartError(e: unknown, res: ExpressResponse, next: ExpressNextFunct
 }
 
 async function assertChallengeAccess(req: ExpressRequest, challengeId: string | null | undefined): Promise<void> {
+  const { PILOT_LABS_ADMIN_ONLY, PILOT_LABS_MESSAGE, viewerIsAdmin } = require('../billing/labAccess');
+  if (PILOT_LABS_ADMIN_ONLY && !viewerIsAdmin(req.user)) {
+    const err = new Error(PILOT_LABS_MESSAGE) as Error & { status?: number; code?: string };
+    err.status = 403;
+    err.code = 'ACCESS_LOCKED';
+    throw err;
+  }
   // Spark playground stays open to any signed-in user. The blog playground does not:
   // it falls through and must pass the same paid-track check as a Linux lab.
   if (!challengeId || challengeId === 'spark-playground') return;

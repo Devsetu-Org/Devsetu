@@ -7,15 +7,15 @@ Docs: `man tar` · `man ln` · `man stat`
 ## Look
 
 ```bash
-ls -l /opt/order-processor /opt/order-processor/releases
-readlink /opt/order-processor/current
+ls -l /opt/order-svc /opt/order-svc/releases
+readlink /opt/order-svc/current
 ```
 
 ## Roll back first (outage first, housekeeping later)
 
 ```bash
-sudo ln -sfn releases/v1.1 /opt/order-processor/current
-/opt/order-processor/current/bin/order-processor      # v1.1
+sudo ln -sfn releases/v1.1 /opt/order-svc/current
+/opt/order-svc/current/bin/order-svc      # v1.1
 ```
 
 `-s` makes a symlink, `-f` replaces the existing link, and `-n` treats the existing link as a file rather than descending into the directory it points to.
@@ -25,9 +25,9 @@ sudo ln -sfn releases/v1.1 /opt/order-processor/current
 `-C` changes into a directory first, so the paths inside the archive start at `v1.2/`:
 
 ```bash
-sudo tar -C /opt/order-processor/releases -czf /var/backups/order-processor-v1.2.tar.gz v1.2
-tar -tzf /var/backups/order-processor-v1.2.tar.gz          # list without extracting
-sudo rm -rf /opt/order-processor/releases/v1.2
+sudo tar -C /opt/order-svc/releases -czf /var/backups/order-svc-v1.2.tar.gz v1.2
+tar -tzf /var/backups/order-svc-v1.2.tar.gz          # list without extracting
+sudo rm -rf /opt/order-svc/releases/v1.2
 ```
 
 The flags: `c` create, `x` extract, `t` list, `z` gzip, `f` the archive file.
@@ -35,18 +35,18 @@ The flags: `c` create, `x` extract, `t` list, `z` gzip, `f` the archive file.
 ## Restore v1.0
 
 ```bash
-sudo tar -C /opt/order-processor/releases -xzf /var/backups/order-processor-v1.0.tar.gz
-ls -l /opt/order-processor/releases/v1.0/bin      # modes preserved
+sudo tar -C /opt/order-svc/releases -xzf /var/backups/order-svc-v1.0.tar.gz
+ls -l /opt/order-svc/releases/v1.0/bin      # modes preserved
 ```
 
 ## Config symlink and hard-link backup
 
 ```bash
-sudo ln -sfn /opt/order-processor/current/app.conf /etc/order-processor/app.conf
-cat /etc/order-processor/app.conf                  # v1.1 config
+sudo ln -sfn /opt/order-svc/current/app.conf /etc/order-svc/app.conf
+cat /etc/order-svc/app.conf                  # v1.1 config
 
-sudo ln /opt/order-processor/releases/v1.1/app.conf /var/backups/app.conf.v1.1
-ls -li /opt/order-processor/releases/v1.1/app.conf /var/backups/app.conf.v1.1   # same inode, link count 2
+sudo ln /opt/order-svc/releases/v1.1/app.conf /var/backups/app.conf.v1.1
+ls -li /opt/order-svc/releases/v1.1/app.conf /var/backups/app.conf.v1.1   # same inode, link count 2
 ```
 
 Deleting the release folder later wouldn't touch the backup: the data survives while any hard link points at it. Hard links can't cross filesystems or point at directories.

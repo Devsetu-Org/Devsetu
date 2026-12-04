@@ -14,6 +14,7 @@ import { WHITEBOARD_PATH } from '../constants/whiteboard';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
 import NavIcon from '../components/NavIcons';
 import PlatformFooter from '../components/PlatformFooter';
+import PilotBanner from '../components/PilotBanner';
 import { FEEDBACK_SIGN_IN } from '../pages/FeedbackPage';
 
 const PAPERS_PATH = '/track/papers';
@@ -265,6 +266,7 @@ function AppLayoutInner(): React.JSX.Element {
 
   return (
     <div className={`app${challengeOpen ? ' app--challenge' : ''}${usePlayChrome ? ' app--play' : ''}`}>
+      <PilotBanner />
       {challengeOpen ? (
         <ChallengeTopBar />
       ) : (

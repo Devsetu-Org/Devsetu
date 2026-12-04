@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
-
-n="$(seed_value orphans)"
-[[ -n "$n" ]] || fail "lab seed missing (orphans); reset the lab"
-bail_if_failed
-
-box_ok 'pg_isready -q' || fail "PostgreSQL is not running on this machine"
-bail_if_failed
+use_showspot_db
 
 if need_sql query.sql; then
-  sql_mentions query.sql 'left[[:space:]]+(outer[[:space:]]+)?join' "a LEFT JOIN" || true
-  sql_mentions query.sql 'is[[:space:]]+null' "an IS NULL test on the customer side" || true
-  grade_rows query.sql ordered "the $n orphan orders (id, customer_id, total)" <<SQL || true
-SELECT o.id, o.customer_id, o.total
-FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-WHERE c.id IS NULL
-ORDER BY o.id;
+  sql_mentions query.sql 'group[[:space:]]+by' "GROUP BY" || true
+  grade_rows query.sql ordered "daily revenue per venue 24–30 Nov" <<'SQL' || true
+SELECT
+  v.name AS venue_name,
+  date(b.created_at) AS day,
+  COUNT(*) AS booking_count,
+  SUM(b.total_cents) AS revenue_cents
+FROM bookings b
+JOIN shows s ON s.id = b.show_id
+JOIN venues v ON v.id = s.venue_id
+WHERE b.status = 'confirmed'
+  AND b.created_at >= '2026-11-24 00:00:00'
+  AND b.created_at <  '2026-12-01 00:00:00'
+GROUP BY v.name, date(b.created_at)
+ORDER BY day, venue_name;
 SQL
 fi
 
-pass "orphan orders found with LEFT JOIN"
+pass "daily revenue report matches"

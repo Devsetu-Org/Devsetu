@@ -1,0 +1,52 @@
+{
+  "id": "data-07-index-opening-day-queries",
+  "number": 669,
+  "finalized": false,
+  "title": "Index the Queries Opening Day Will Hit",
+  "description": "**SITUATION:**\n\nLoad tests for opening day still show sequential scans on the hot paths: support lookup by phone, seat map for a show, and \"my bookings.\" Those queries need **indexes** so Postgres can find rows without reading entire tables.\n\nPrefer **non-blocking** builds (`CREATE INDEX CONCURRENTLY`) when the ticket forbids locking writers for the whole build. Concurrent index builds cannot run inside a transaction block \u2014 plan the admin path accordingly.\n\nWire `/admin/ensure-indexes` to create what EXPLAIN says you need. Result sets stay identical; only plans change.\n\n**YOUR TASK:**\n\n1. Identify the hot queries (phone, seat map, my bookings) and what they filter/join on.\n2. Add indexes that make those plans selective \u2014 prefer CONCURRENTLY where required.\n3. Keep result sets identical.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-ready-for-the-big-release",
+    "hot-path-indexes"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Likely: customers(phone), bookings(customer_id), bookings(show_id), booking_seats(seat_id).",
+      "CREATE INDEX CONCURRENTLY cannot run inside a transaction block.",
+      "Submit calls /admin/ensure-indexes and checks pg_indexes."
+    ],
+    "overview": "Index phone, seat-map, and my-bookings paths; prefer non-blocking builds.",
+    "brief": "Opening-day hot-path indexes via ensure-indexes.",
+    "solution": "# Solution \u2014 Index the Queries Opening Day Will Hit\n\n```sql\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_customers_phone ON customers (phone);\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_bookings_customer ON bookings (customer_id);\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_bookings_show ON bookings (show_id);\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_booking_seats_seat ON booking_seats (seat_id);\n```\n\nRe-EXPLAIN to confirm index scans.\n",
+    "idLabel": "07",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

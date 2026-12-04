@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade k8s-03-roll-forward-with-a-deployment — Order Processor Deployment.
+# Grade k8s-03-roll-forward-with-a-deployment — Order-svc Deployment.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -15,12 +15,12 @@ pass() {
   exit 0
 }
 
-DEPLOY="order-processor-deploy"
+DEPLOY="order-svc-deploy"
 WANT_REPLICAS="3"
-WANT_IMAGE="devsetu/order-processor:v1.1"
-WANT_CONTAINER="order-processor"
+WANT_IMAGE="devsetu/order-svc:v1.1"
+WANT_CONTAINER="order-svc"
 WANT_PORT="8000"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 WANT_VERSION="v1.1"
 
 if kubectl -n "$LEARNER_NS" get rs "$DEPLOY" >/dev/null 2>&1 && ! kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" >/dev/null 2>&1; then

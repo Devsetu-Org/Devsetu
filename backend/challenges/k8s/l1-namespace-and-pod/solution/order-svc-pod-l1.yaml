@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: order-svc-pod
+spec:
+  containers:
+    - name: order-svc
+      image: devsetu/order-svc:v1.0
+      ports:
+        - containerPort: 8000

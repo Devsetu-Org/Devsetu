@@ -21,11 +21,11 @@ const BUCKET = process.env.MINIO_BUCKET || process.env.S3_BUCKET || 'devlabs-dat
 
 /** Per user+challenge object-store retention (jobs/ + results/). Postgres rows stay. */
 const KEEP_RUN_ARTIFACTS = 1;
-const KEEP_SUBMIT_ARTIFACTS = 5;
-const PLATFORM_API =
-  process.env.SPARK_PLATFORM_API_URL || 'http://192.168.1.2:30088';
+const KEEP_SUBMIT_ARTIFACTS = 3;
+/** Optional History Server base (browser link). Jobs themselves use kubeconfig. */
 const HISTORY_UI_FALLBACK =
   (process.env.SPARK_HISTORY_UI_URL || '').replace(/\/$/, '') || null;
+const sparkPlatformK8s = require('./sparkPlatformK8s');
 
 /** Lazily filled from SPARK_HISTORY_UI_URL or Platform /api/config. */
 let historyBaseCache: string | null = HISTORY_UI_FALLBACK;
@@ -112,6 +112,8 @@ export interface StartSparkJobOpts {
   sparkKnobs?: Record<string, string>;
   /** Override session entrypoint for this job (workspace-relative .py). */
   entrypoint?: string;
+  /** Spark DE concept Checks answers (Submit). */
+  checkAnswers?: Record<string, string>;
 }
 
 /**
@@ -265,12 +267,17 @@ function clampInt(n: unknown, min: number, max: number, fallback: number): numbe
   return Math.min(max, Math.max(min, Math.trunc(v)));
 }
 
+/** Run is a cheap functional sample — hard-killed after this many seconds. */
+const RUN_HARD_TIMEOUT_SECONDS = 45;
+
 function resolveHardTimeoutSeconds(
-  playgroundTrail: boolean,
+  mode: SparkJobMode,
   limits?: SparkJobLimits | null,
 ): number {
-  const fallback = playgroundTrail ? 900 : 600;
-  return clampInt(limits?.hardTimeoutSeconds, 30, 7200, fallback);
+  // Run always hard-caps at 45s (lab pack limits do not apply).
+  if (mode === 'run') return RUN_HARD_TIMEOUT_SECONDS;
+  // Submit: lab packs may override; default 300s.
+  return clampInt(limits?.hardTimeoutSeconds, 30, 7200, 300);
 }
 
 function parseSparkConfMap(raw: unknown): Record<string, string> {
@@ -405,45 +412,6 @@ async function writeManifest(
   await store.putObject(key, JSON.stringify(manifest, null, 2), 'application/json');
 }
 
-function formatFetchError(err: unknown): string {
-  const top = err instanceof Error ? err.message : String(err);
-  const cause = err instanceof Error ? (err as Error & { cause?: unknown }).cause : undefined;
-  const nested =
-    cause instanceof Error
-      ? cause.message
-      : cause && typeof cause === 'object' && 'code' in cause
-        ? String((cause as { code?: unknown }).code)
-        : cause
-          ? String(cause)
-          : '';
-  if (nested && nested !== top) return `${top} (${nested})`;
-  return top;
-}
-
-async function platformFetch(
-  path: string,
-  init?: RequestInit,
-): Promise<{ status: number; json?: unknown; text?: string }> {
-  const url = `${PLATFORM_API.replace(/\/$/, '')}${path}`;
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init?.headers || {}),
-      },
-    });
-  } catch (err: unknown) {
-    throw new Error(`Spark Platform unreachable at ${url}: ${formatFetchError(err)}`);
-  }
-  const ct = res.headers.get('content-type') || '';
-  if (ct.includes('application/json')) {
-    return { status: res.status, json: await res.json() };
-  }
-  return { status: res.status, text: await res.text() };
-}
-
 function mapPlatformStatus(status: string | undefined): string {
   const s = (status || '').toUpperCase();
   if (s === 'SUCCEEDED' || s === 'COMPLETED') return 'succeeded';
@@ -553,15 +521,9 @@ function sparkDebugLinks(
 
 async function resolveHistoryBase(): Promise<string | null> {
   if (historyBaseCache) return historyBaseCache;
-  try {
-    const res = await platformFetch('/api/config');
-    const url = String(
-      (res.json as { historyUiUrl?: string } | undefined)?.historyUiUrl || '',
-    ).replace(/\/$/, '');
-    if (url) historyBaseCache = url;
-  } catch {
-    // ignore — leave null until env or job payload provides it
-  }
+  const fromK8s = String(sparkPlatformK8s.historyUiUrl?.() || '').replace(/\/$/, '');
+  if (fromK8s) historyBaseCache = fromK8s;
+  else if (HISTORY_UI_FALLBACK) historyBaseCache = HISTORY_UI_FALLBACK;
   return historyBaseCache;
 }
 
@@ -572,6 +534,28 @@ export interface SparkRunMetrics {
   sparkAppDurationMs: number | null;
   sparkJobCount: number;
   fetchedAt: number;
+}
+
+/** Absolute epoch-ms marks for Progress tiles. Frozen once the job (and grade) settles. */
+export interface SparkProgressTiming {
+  submittedAt: number;
+  waitAt: number | null;
+  preExecAt: number | null;
+  execAt: number | null;
+  postExecAt: number | null;
+  sparkDoneAt: number | null;
+  checkAt: number | null;
+  doneAt: number | null;
+  frozen: boolean;
+  durations: {
+    submitMs: number;
+    waitMs: number;
+    preExecMs: number;
+    execMs: number;
+    postExecMs: number;
+    checkMs: number | null;
+    totalMs: number;
+  } | null;
 }
 
 function parseRunMetrics(raw: unknown): SparkRunMetrics | null {
@@ -590,6 +574,275 @@ function parseRunMetrics(raw: unknown): SparkRunMetrics | null {
     sparkJobCount: typeof m.sparkJobCount === 'number' ? m.sparkJobCount : 0,
     fetchedAt: typeof m.fetchedAt === 'number' ? m.fetchedAt : 0,
   };
+}
+
+function numOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function parseProgressTiming(raw: unknown): SparkProgressTiming | null {
+  if (!raw) return null;
+  let obj: unknown = raw;
+  if (typeof raw === 'string') {
+    try { obj = JSON.parse(raw); } catch { return null; }
+  }
+  if (!obj || typeof obj !== 'object') return null;
+  const m = obj as Record<string, unknown>;
+  const submittedAt = numOrNull(m.submittedAt);
+  if (submittedAt == null) return null;
+  let durations: SparkProgressTiming['durations'] = null;
+  if (m.durations && typeof m.durations === 'object') {
+    const d = m.durations as Record<string, unknown>;
+    durations = {
+      submitMs: Number(d.submitMs) || 0,
+      waitMs: Number(d.waitMs) || 0,
+      preExecMs: Number(d.preExecMs) || 0,
+      execMs: Number(d.execMs) || 0,
+      postExecMs: Number(d.postExecMs) || 0,
+      checkMs: numOrNull(d.checkMs),
+      totalMs: Number(d.totalMs) || 0,
+    };
+  }
+  return {
+    submittedAt,
+    waitAt: numOrNull(m.waitAt),
+    preExecAt: numOrNull(m.preExecAt),
+    execAt: numOrNull(m.execAt),
+    postExecAt: numOrNull(m.postExecAt),
+    sparkDoneAt: numOrNull(m.sparkDoneAt),
+    checkAt: numOrNull(m.checkAt),
+    doneAt: numOrNull(m.doneAt),
+    frozen: m.frozen === true,
+    durations,
+  };
+}
+
+function emptyProgressTiming(submittedAt: number): SparkProgressTiming {
+  return {
+    submittedAt,
+    waitAt: null,
+    preExecAt: null,
+    execAt: null,
+    postExecAt: null,
+    sparkDoneAt: null,
+    checkAt: null,
+    doneAt: null,
+    frozen: false,
+    durations: null,
+  };
+}
+
+function computeProgressDurations(t: SparkProgressTiming): NonNullable<SparkProgressTiming['durations']> {
+  const t0 = t.submittedAt;
+  const wait = t.waitAt ?? t.preExecAt ?? t.sparkDoneAt ?? t0;
+  const pre = t.preExecAt ?? t.execAt ?? t.sparkDoneAt ?? wait;
+  const exec = t.execAt ?? t.postExecAt ?? t.sparkDoneAt ?? pre;
+  const post = t.postExecAt ?? t.sparkDoneAt ?? exec;
+  const sparkDone = t.sparkDoneAt ?? post;
+  const done = t.doneAt ?? sparkDone;
+  const checkStart = t.checkAt ?? sparkDone;
+  return {
+    submitMs: Math.max(0, wait - t0),
+    waitMs: Math.max(0, pre - wait),
+    preExecMs: Math.max(0, exec - pre),
+    execMs: Math.max(0, post - exec),
+    postExecMs: Math.max(0, sparkDone - post),
+    checkMs: t.checkAt != null || (t.doneAt != null && t.doneAt > sparkDone)
+      ? Math.max(0, done - checkStart)
+      : null,
+    totalMs: Math.max(0, done - t0),
+  };
+}
+
+/**
+ * Deterministic Progress marks from wall clocks + History metrics.
+ * Never uses Spark driver log wall-clock stamps (timezone skew made Post exec huge).
+ */
+function deriveSettledProgressTiming(
+  row: Record<string, unknown>,
+  metrics: SparkRunMetrics | null,
+): SparkProgressTiming {
+  const t0 = Number(row.submitted_at) || Date.now();
+  const sparkDone = Number(row.finished_at) || t0;
+  const willGrade = row.grade_status != null;
+  const gradedAt = row.graded_at != null ? Number(row.graded_at) : null;
+  const doneAt = willGrade ? (gradedAt ?? sparkDone) : sparkDone;
+  const jobsMs = metrics?.sparkJobsDurationMs ?? null;
+  const appMs = metrics?.sparkAppDurationMs ?? null;
+  const wall = Math.max(0, sparkDone - t0);
+
+  let preExecAt: number;
+  if (appMs != null && appMs > 0 && appMs <= wall + 5_000) {
+    preExecAt = Math.max(t0, sparkDone - appMs);
+  } else if (jobsMs != null && jobsMs > 0 && jobsMs < wall) {
+    const pad = wall - jobsMs;
+    preExecAt = t0 + Math.min(Math.floor(pad * 0.55), Math.floor(wall * 0.5));
+  } else {
+    preExecAt = t0 + Math.floor(wall * 0.35);
+  }
+
+  // Waiting owns the queue clock from submit; Submitted has no separate slice.
+  const waitAt = t0;
+  const sparkSpan = Math.max(0, sparkDone - preExecAt);
+
+  let execAt: number;
+  let postExecAt: number;
+  if (jobsMs != null && jobsMs > 0 && jobsMs < sparkSpan) {
+    const leftover = sparkSpan - jobsMs;
+    execAt = preExecAt + leftover * 0.7;
+    postExecAt = execAt + jobsMs;
+  } else if (jobsMs != null && jobsMs > 0) {
+    execAt = preExecAt;
+    postExecAt = sparkDone;
+  } else {
+    execAt = preExecAt + sparkSpan * 0.2;
+    postExecAt = preExecAt + sparkSpan * 0.9;
+  }
+
+  const timing: SparkProgressTiming = {
+    submittedAt: t0,
+    waitAt,
+    preExecAt,
+    execAt,
+    postExecAt,
+    sparkDoneAt: sparkDone,
+    checkAt: willGrade ? sparkDone : null,
+    doneAt,
+    frozen: true,
+    durations: null,
+  };
+  timing.durations = computeProgressDurations(timing);
+  return timing;
+}
+
+function marksLookSane(t: SparkProgressTiming, sparkDone: number): boolean {
+  const seq = [t.submittedAt, t.waitAt, t.preExecAt, t.execAt, t.postExecAt, t.sparkDoneAt ?? sparkDone]
+    .filter((x): x is number => x != null);
+  for (let i = 1; i < seq.length; i++) {
+    if (seq[i] < seq[i - 1] - 50) return false;
+  }
+  if (t.sparkDoneAt != null && Math.abs(t.sparkDoneAt - sparkDone) > 30_000) return false;
+  const wall = Math.max(0, sparkDone - t.submittedAt);
+  const post = (t.sparkDoneAt ?? sparkDone) - (t.postExecAt ?? sparkDone);
+  // Post exec should not dominate a short run (classic log-clock bug).
+  if (wall > 0 && post > wall * 0.6 && post > 60_000) return false;
+  return true;
+}
+
+async function saveProgressTiming(jobId: string, timing: SparkProgressTiming): Promise<void> {
+  await pool.query(
+    `UPDATE submissions SET progress_timing=$2, updated_at=$3 WHERE id=$1`,
+    [jobId, JSON.stringify(timing), Date.now()],
+  ).catch(() => {});
+}
+
+/**
+ * Merge live phase stamps (server Date.now() on transitions). Never overwrite
+ * an already-set mark, and never touch a frozen record.
+ */
+async function stampProgressTiming(
+  jobId: string,
+  patch: Partial<Pick<
+    SparkProgressTiming,
+    'waitAt' | 'preExecAt' | 'execAt' | 'postExecAt' | 'sparkDoneAt' | 'checkAt' | 'doneAt'
+  >>,
+): Promise<SparkProgressTiming | null> {
+  const row = await getJobRow(jobId);
+  if (!row) return null;
+  const existing = parseProgressTiming(row.progress_timing)
+    || emptyProgressTiming(Number(row.submitted_at) || Date.now());
+  if (existing.frozen) return existing;
+
+  let changed = false;
+  const next: SparkProgressTiming = { ...existing };
+  const apply = (key: keyof typeof patch, val: number | null | undefined): void => {
+    if (val == null || next[key] != null) return;
+    next[key] = val;
+    changed = true;
+  };
+  apply('waitAt', patch.waitAt);
+  apply('preExecAt', patch.preExecAt);
+  apply('execAt', patch.execAt);
+  apply('postExecAt', patch.postExecAt);
+  apply('sparkDoneAt', patch.sparkDoneAt);
+  apply('checkAt', patch.checkAt);
+  apply('doneAt', patch.doneAt);
+  if (!changed) return next;
+  next.durations = null;
+  next.frozen = false;
+  await saveProgressTiming(jobId, next);
+  return next;
+}
+
+/**
+ * Freeze Progress timings once Spark (+ grade, if any) has settled.
+ * Prefer sane live stamps; otherwise derive from wall + History metrics.
+ */
+async function ensureProgressTiming(jobId: string): Promise<SparkProgressTiming | null> {
+  const row = await getJobRow(jobId);
+  if (!row) return null;
+  const existing = parseProgressTiming(row.progress_timing);
+  if (existing?.frozen && existing.durations) return existing;
+
+  const status = String(row.status || '');
+  const isSparkTerminal = status === 'succeeded' || status === 'failed';
+  if (!isSparkTerminal) return existing;
+
+  const gradeStatus = row.grade_status != null ? String(row.grade_status) : null;
+  const gradePending = gradeStatus === 'pending' || gradeStatus === 'grading';
+  if (gradePending) {
+    // Grade still running — keep marks live; stamp check/done later.
+    if (existing && existing.sparkDoneAt == null && row.finished_at) {
+      return stampProgressTiming(jobId, {
+        sparkDoneAt: Number(row.finished_at),
+        checkAt: Number(row.finished_at),
+      });
+    }
+    return existing;
+  }
+
+  const metrics = parseRunMetrics(row.run_metrics);
+  const sparkDone = Number(row.finished_at) || Number(row.submitted_at) || Date.now();
+  let timing: SparkProgressTiming;
+
+  if (existing && marksLookSane({
+    ...existing,
+    sparkDoneAt: existing.sparkDoneAt ?? sparkDone,
+    doneAt: existing.doneAt
+      ?? (row.graded_at != null ? Number(row.graded_at) : sparkDone),
+  }, sparkDone)) {
+    timing = {
+      ...existing,
+      sparkDoneAt: existing.sparkDoneAt ?? sparkDone,
+      checkAt: gradeStatus != null
+        ? (existing.checkAt ?? existing.sparkDoneAt ?? sparkDone)
+        : null,
+      doneAt: existing.doneAt
+        ?? (row.graded_at != null ? Number(row.graded_at) : sparkDone),
+      frozen: true,
+      durations: null,
+    };
+    // Fill any missing mid marks from derive so durations partition cleanly.
+    if (
+      timing.waitAt == null
+      || timing.preExecAt == null
+      || timing.execAt == null
+      || timing.postExecAt == null
+    ) {
+      const derived = deriveSettledProgressTiming(row, metrics);
+      timing.waitAt = timing.waitAt ?? derived.waitAt;
+      timing.preExecAt = timing.preExecAt ?? derived.preExecAt;
+      timing.execAt = timing.execAt ?? derived.execAt;
+      timing.postExecAt = timing.postExecAt ?? derived.postExecAt;
+    }
+  } else {
+    timing = deriveSettledProgressTiming(row, metrics);
+  }
+
+  timing.durations = computeProgressDurations(timing);
+  timing.frozen = true;
+  await saveProgressTiming(jobId, timing);
+  return timing;
 }
 
 function parseHistoryTime(v: unknown): number | null {
@@ -737,7 +990,7 @@ async function ensureRunMetrics(jobId: string): Promise<SparkRunMetrics | null> 
   return merged;
 }
 
-/** Pull applicationId / history links from Platform + driver logs. */
+/** Pull applicationId / history links from SparkApplication + driver logs. */
 async function enrichJobDebug(jobId: string): Promise<Record<string, unknown>> {
   await resolveHistoryBase();
   const row = await getJobRow(jobId);
@@ -747,10 +1000,7 @@ async function enrichJobDebug(jobId: string): Promise<Record<string, unknown>> {
   const k8sName = String(row.k8s_name || '');
   if (k8sName) {
     try {
-      const statusRes = await platformFetch(`/api/jobs/${encodeURIComponent(k8sName)}`);
-      if (statusRes.status === 200 && statusRes.json) {
-        platformJob = parsePlatformJob(statusRes.json);
-      }
+      platformJob = parsePlatformJob(await sparkPlatformK8s.getJob(k8sName));
     } catch {
       // keep last-known row
     }
@@ -956,17 +1206,53 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
   // Playground is an experiment bench — allow a wider trail than scored labs.
   // Scored labs lock driver/executor size and fixed spark_conf from the challenge spec;
   // only declared knobs may overlay.
+  //
+  // Run vs Submit capacity (EKS spark-de):
+  //   run    → warm t4g.small base (tier=base), tiny shape so it fits ~2 GiB
+  //   submit → 1 driver + 2 executors on one Karpenter t4g.medium (tier=elastic).
+  //            Spec shows Spark cores=1; K8s coreRequest is 500m so all 3 pods fit
+  //            with DaemonSets (~1930m − ~180m DS ≥ 3×500m).
   const clientLimits = opts.limits;
   const lockedLimits = playgroundTrail ? clientLimits : (labSpec?.limits || clientLimits);
   const maxDriverCores = playgroundTrail ? 4 : 2;
   const maxExecutors = playgroundTrail ? 8 : 4;
   const maxExecutorCores = playgroundTrail ? 4 : 2;
-  const driverCores = clampInt(lockedLimits?.driver, 1, maxDriverCores, 1);
-  const driverMemory = String(lockedLimits?.driverMemory || '1g');
-  const executors = clampInt(lockedLimits?.executors, 1, maxExecutors, 2);
-  const executorCores = clampInt(lockedLimits?.executorCores, 1, maxExecutorCores, 1);
-  const executorMemory = String(lockedLimits?.executorMemory || '1g');
-  const hardTimeoutSeconds = resolveHardTimeoutSeconds(playgroundTrail, lockedLimits);
+  const runOnSmallBase = mode === 'run';
+  const nodeTier = runOnSmallBase ? 'base' : 'elastic';
+  let driverCores = clampInt(lockedLimits?.driver, 1, maxDriverCores, 1);
+  let driverMemory = String(lockedLimits?.driverMemory || '1g');
+  let executors = clampInt(lockedLimits?.executors, 1, maxExecutors, 2);
+  let executorCores = clampInt(lockedLimits?.executorCores, 1, maxExecutorCores, 1);
+  let executorMemory = String(lockedLimits?.executorMemory || '1g');
+  /** K8s CPU request; Spark parallelism still uses *Cores above. */
+  let driverCoreRequest: string | undefined;
+  let executorCoreRequest: string | undefined;
+  if (runOnSmallBase) {
+    // Warm t4g.small base (~1.37 GiB allocatable). Spark UnifiedMemoryManager
+    // requires heap ≥ ~450MB for *both* driver and executor (INVALID_*_MEMORY).
+    // Floor both at 512m + 64m overhead ≈ 1.1 GiB total — one Run per small node.
+    driverCores = 1;
+    driverMemory = '512m';
+    executors = 1;
+    executorCores = 1;
+    executorMemory = '512m';
+    driverCoreRequest = '700m';
+    executorCoreRequest = '700m';
+  } else if (!playgroundTrail) {
+    // Spec: 1 core × (1 driver + 2 executors). Pack onto one t4g.medium
+    // (~1930m CPU / ~3.3Gi mem after DaemonSets ~180m). Spark cores stay 1.
+    // 3×600m + 180m DS = 1980m > 1930m — that leftover Pending executor is
+    // why Karpenter bought a second node. 500m×3 + DS fits; heap 900m + 64m
+    // overhead ×3 fits memory (Spec still shows 1g).
+    driverCores = 1;
+    executors = 2;
+    executorCores = 1;
+    driverMemory = '900m';
+    executorMemory = '900m';
+    driverCoreRequest = '500m';
+    executorCoreRequest = '500m';
+  }
+  const hardTimeoutSeconds = resolveHardTimeoutSeconds(mode, lockedLimits);
 
   // Do not attach sibling .py files as --py-files. Spark Platform maps those
   // to spark.yarn.dist.pyFiles; the submitter then opens s3a:// before
@@ -1009,6 +1295,19 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
     }
     Object.assign(sparkConf, applyDeclaredKnobs(opts.sparkKnobs, labSpec?.knobs));
   }
+  if (runOnSmallBase) {
+    sparkConf['spark.driver.memoryOverhead'] = '64m';
+    sparkConf['spark.executor.memoryOverhead'] = '64m';
+    // Keep Spark "1 core" semantics but request less so 2 Runs co-schedule.
+    sparkConf['spark.kubernetes.driver.request.cores'] = '250m';
+    sparkConf['spark.kubernetes.executor.request.cores'] = '250m';
+  } else if (!playgroundTrail) {
+    // Default Spark overhead is max(384Mi, 10% heap). With 1g that is ~1.4Gi/pod;
+    // three pods need a second medium. 64m overhead keeps Spec's 1g heap and
+    // packs driver+2 executors on one t4g.medium (~3.3Gi allocatable).
+    sparkConf['spark.driver.memoryOverhead'] = '64m';
+    sparkConf['spark.executor.memoryOverhead'] = '64m';
+  }
 
   const platformBody = {
     name: k8sName,
@@ -1021,6 +1320,7 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
     executor_memory: executorMemory,
     driver_cores: driverCores,
     driver_memory: driverMemory,
+    node_tier: nodeTier,
     deps_py_files: depsPy,
     hard_timeout_seconds: hardTimeoutSeconds,
     ...(Object.keys(sparkConf).length ? { spark_conf: sparkConf } : {}),
@@ -1054,12 +1354,21 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
 
   const submittedAt = Date.now();
   const gradeStatus = playgroundTrail ? null : 'pending';
+  const checkAnswers =
+    opts.checkAnswers && typeof opts.checkAnswers === 'object' && !Array.isArray(opts.checkAnswers)
+      ? Object.fromEntries(
+        Object.entries(opts.checkAnswers)
+          .filter(([, v]) => typeof v === 'string')
+          .map(([k, v]) => [k, String(v).trim()]),
+      )
+      : null;
   await pool.query(
     `INSERT INTO submissions
        (id, session_id, challenge_id, user_id, mode, k8s_name, status,
         entrypoint, input_path, output_path, report_path, results_path, app_prefix,
-        manifest_key, platform_job, error, logs, grade_status, submitted_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+        manifest_key, platform_job, error, logs, grade_status, submitted_at, updated_at,
+        progress_timing, check_answers)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
     [
       jobId,
       session.id,
@@ -1088,7 +1397,7 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
             : 'No INPUT_PATH — job must use paths from code',
         ...(playgroundDumpPath ? [`DUMP_PATH=${playgroundDumpPath}`] : []),
         `CHECKPOINT_PATH=${checkpointPath}`,
-        `Submitting ${k8sName} to Spark Platform…`,
+        `Submitting ${k8sName}…`,
         mode === 'submit'
           ? 'Submit mode — will row-diff against each testcase expected/ when Spark succeeds'
           : 'Run mode — functional check on the Run sample only (not a final submission)',
@@ -1096,6 +1405,8 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
       gradeStatus,
       submittedAt,
       submittedAt,
+      JSON.stringify(emptyProgressTiming(submittedAt)),
+      checkAnswers ? JSON.stringify(checkAnswers) : null,
     ],
   );
 
@@ -1109,31 +1420,79 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
     console.warn('[spark-jobs] artifact prune failed:', err);
   }
 
+  // DE Platform jobs schedule onto pool=spark-de (SPARK_NODE_POOL).
+  // Run → tier=base (warm small); Submit → tier=elastic (Karpenter medium).
+  const jobLogLines: string[] = [
+    'Snapshot written',
+    cases.length
+      ? stagedFiles
+        ? `Staged ${stagedFiles} testcase input file(s): ${cases.join(', ')}`
+        : `INPUT_PATH=${inputPath}`
+      : inputPath
+        ? 'Using provided INPUT_PATH'
+        : 'No INPUT_PATH — job must use paths from code',
+    ...(playgroundDumpPath ? [`DUMP_PATH=${playgroundDumpPath}`] : []),
+    `CHECKPOINT_PATH=${checkpointPath}`,
+  ];
+  const pushJobLog = async (line: string) => {
+    jobLogLines.push(line);
+    try {
+      await pool.query(
+        `UPDATE submissions SET logs=$2, updated_at=$3 WHERE id=$1`,
+        [jobId, JSON.stringify(jobLogLines), Date.now()],
+      );
+    } catch {
+      /* best-effort UI progress */
+    }
+  };
+
+  try {
+    const poolAutoscale = require('./poolAutoscale');
+    await pushJobLog('Waking lab machines…');
+    await poolAutoscale.ensurePoolAwake('spark-de', {
+      onPhase: (msg: string) => {
+        // Keep pool/instance details out of learner-facing Run/Submit logs.
+        const safe = String(msg || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+        if (safe) void pushJobLog(safe.endsWith('…') || safe.endsWith('...') ? safe : `${safe}…`);
+      },
+    });
+    await pushJobLog('Submitting job…');
+  } catch (err: unknown) {
+    const code = (err as { code?: string }).code;
+    const status = (err as { status?: number }).status || 503;
+    const msg =
+      (err as Error).message
+      || 'The machines that run DE Spark labs are offline right now.';
+    await pool.query(
+      `UPDATE submissions SET status='failed', error=$2, logs=$3, updated_at=$4 WHERE id=$1`,
+      [jobId, msg, JSON.stringify([...jobLogLines, msg]), Date.now()],
+    );
+    throw Object.assign(new Error(msg), {
+      status,
+      code: code || 'LAB_ENV_UNAVAILABLE',
+    });
+  }
+
   let platformJob: unknown = null;
   try {
-    const res = await platformFetch('/api/jobs', {
-      method: 'POST',
-      body: JSON.stringify(platformBody),
+    platformJob = await sparkPlatformK8s.submitJob({
+      name: platformBody.name,
+      user: platformBody.user,
+      mainApplicationFile: platformBody.main_application_file,
+      pythonVersion: platformBody.python_version,
+      env: platformBody.env,
+      sparkConf: (platformBody as { spark_conf?: Record<string, string> }).spark_conf,
+      depsPyFiles: platformBody.deps_py_files,
+      executorInstances: platformBody.executor_instances,
+      driverCores: platformBody.driver_cores,
+      driverMemory: platformBody.driver_memory,
+      executorCores: platformBody.executor_cores,
+      executorMemory: platformBody.executor_memory,
+      driverCoreRequest,
+      executorCoreRequest,
+      nodeTier: platformBody.node_tier as 'base' | 'elastic' | null,
+      hardTimeoutSeconds: platformBody.hard_timeout_seconds,
     });
-    if (res.status >= 400) {
-      console.error('[spark-jobs] platform error:', {
-        status: res.status,
-        json: JSON.stringify(res.json, null, 2),
-        text: res.text,
-      });
-      const rawDetail = (res.json as { detail?: unknown } | undefined)?.detail;
-      const detail =
-        (typeof rawDetail === 'string' ? rawDetail : null)
-        || res.text
-        || (res.json ? JSON.stringify(res.json, null, 2) : null)
-        || `Spark Platform error ${res.status}`;
-      await pool.query(
-        `UPDATE submissions SET status='failed', error=$2, updated_at=$3 WHERE id=$1`,
-        [jobId, String(detail), Date.now()],
-      );
-      throw Object.assign(new Error(String(detail)), { status: 502 });
-    }
-    platformJob = (res.json as { job?: unknown })?.job || res.json;
     await pool.query(
       `UPDATE submissions
           SET status=$2, platform_job=$3, logs=$4, updated_at=$5
@@ -1143,9 +1502,8 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
         mapPlatformStatus((platformJob as { status?: string })?.status),
         JSON.stringify(platformJob),
         JSON.stringify([
-          'Snapshot written',
-          `Submitted SparkApplication ${k8sName}`,
-          `mainApplicationFile=${mainFile}`,
+          ...jobLogLines,
+          `Submitted ${k8sName}`,
           mode === 'submit'
             ? 'Submit mode — will evaluate against expected output when Spark succeeds'
             : 'Run mode — functional check on the Run sample only (not a final submission)',
@@ -1155,12 +1513,13 @@ async function startSparkJob(opts: StartSparkJobOpts): Promise<Record<string, un
     );
   } catch (e: unknown) {
     if ((e as { status?: number }).status === 502) throw e;
-    const msg = (e as Error).message || 'Failed to reach Spark Platform API';
+    if ((e as { code?: string }).code === 'LAB_ENV_UNAVAILABLE') throw e;
+    const msg = (e as Error).message || 'Failed to submit SparkApplication';
     await pool.query(
       `UPDATE submissions SET status='failed', error=$2, updated_at=$3 WHERE id=$1`,
       [jobId, msg, Date.now()],
     );
-    throw Object.assign(new Error(msg), { status: 502 });
+    throw Object.assign(new Error(msg), { status: (e as { status?: number }).status || 502 });
   }
 
   return publicJob(await getJobRow(jobId));
@@ -1181,6 +1540,7 @@ function publicJob(row: Record<string, unknown> | null): Record<string, unknown>
   const platformJob = parsePlatformJob(row.platform_job);
   const debug = sparkDebugLinks(platformJob, logs);
   const runMetrics = parseRunMetrics(row.run_metrics);
+  const progressTiming = parseProgressTiming(row.progress_timing);
   const wallMs =
     row.finished_at && row.submitted_at
       ? Math.max(0, Number(row.finished_at) - Number(row.submitted_at))
@@ -1211,6 +1571,8 @@ function publicJob(row: Record<string, unknown> | null): Record<string, unknown>
     sparkAppDurationMs: runMetrics?.sparkAppDurationMs ?? null,
     sparkJobCount: runMetrics?.sparkJobCount ?? null,
     runMetrics,
+    /** Progress tiles — frozen durations once settled; live marks while running. */
+    progressTiming,
     applicationId: debug.applicationId,
     historyUrl: debug.historyUrl,
     historyServerUrl: debug.historyServerUrl,
@@ -1382,6 +1744,49 @@ async function maybeGradeJob(jobId: string): Promise<void> {
 
 const KILLED_BY_USER = 'Killed by user';
 
+/**
+ * Delete the SparkApplication CR (and driver pod) once the job has settled and
+ * we have persisted logs / metrics / grade / progress. Idempotent via
+ * platform_job.clusterCleanedAt. Same for Run and Submit.
+ */
+async function maybeCleanupClusterJob(jobId: string): Promise<void> {
+  const row = await getJobRow(jobId);
+  if (!row) return;
+  const status = String(row.status || '');
+  if (status !== 'succeeded' && status !== 'failed') return;
+
+  const gradeStatus = row.grade_status != null ? String(row.grade_status) : null;
+  if (gradeStatus === 'pending' || gradeStatus === 'grading') return;
+
+  const prev = parsePlatformJob(row.platform_job) || {};
+  if (prev.clusterCleanedAt) return;
+
+  const k8sName = String(row.k8s_name || '').trim();
+  if (!k8sName) {
+    await pool.query(
+      `UPDATE submissions SET platform_job=$2, updated_at=$3 WHERE id=$1`,
+      [jobId, JSON.stringify({ ...prev, clusterCleanedAt: Date.now() }), Date.now()],
+    ).catch(() => {});
+    return;
+  }
+
+  try {
+    await sparkPlatformK8s.deleteJob(k8sName);
+  } catch (err) {
+    console.warn(`[spark-jobs] cluster cleanup ${k8sName}:`, (err as Error).message || err);
+    return;
+  }
+
+  await pool.query(
+    `UPDATE submissions SET platform_job=$2, updated_at=$3 WHERE id=$1`,
+    [
+      jobId,
+      JSON.stringify({ ...prev, clusterCleanedAt: Date.now() }),
+      Date.now(),
+    ],
+  ).catch(() => {});
+}
+
 async function killSparkJob(
   jobId: string,
   sessionId: string,
@@ -1398,9 +1803,9 @@ async function killSparkJob(
   const k8sName = String(row.k8s_name || '').trim();
   if (k8sName) {
     try {
-      await platformFetch(`/api/jobs/${encodeURIComponent(k8sName)}`, { method: 'DELETE' });
+      await sparkPlatformK8s.deleteJob(k8sName);
     } catch {
-      /* Platform down — still settle the row so the UI is not stuck. */
+      /* Cluster unreachable — still settle the row so the UI is not stuck. */
     }
   }
 
@@ -1412,6 +1817,7 @@ async function killSparkJob(
     rawStatus: 'FAILED',
     finish: new Date(now).toISOString(),
     error: KILLED_BY_USER,
+    clusterCleanedAt: k8sName ? now : prev.clusterCleanedAt,
   };
   await pool.query(
     `UPDATE submissions
@@ -1424,6 +1830,8 @@ async function killSparkJob(
     [jobId, KILLED_BY_USER, now, JSON.stringify(merged)],
   );
   await maybeGradeJob(jobId);
+  await ensureProgressTiming(jobId).catch(() => null);
+  await maybeCleanupClusterJob(jobId).catch(() => null);
   return publicJob(await getJobRow(jobId));
 }
 
@@ -1435,50 +1843,126 @@ async function refreshJobFromPlatform(jobId: string): Promise<Record<string, unk
   }
   const k8sName = String(row.k8s_name);
   try {
-    const statusRes = await platformFetch(`/api/jobs/${encodeURIComponent(k8sName)}`);
-    if (statusRes.status === 404) {
-      const current = String(row.status || '');
-      if (current !== 'succeeded' && current !== 'failed') {
+    let pjRaw: Record<string, unknown> | null = null;
+    try {
+      pjRaw = await sparkPlatformK8s.getJob(k8sName);
+    } catch (err: unknown) {
+      if ((err as { status?: number }).status === 404) {
+        const current = String(row.status || '');
+        if (current !== 'succeeded' && current !== 'failed') {
+          await pool.query(
+            `UPDATE submissions
+                SET status='failed',
+                    error=COALESCE(error, $2),
+                    finished_at=COALESCE(finished_at, $3),
+                    updated_at=$3
+              WHERE id=$1`,
+            [jobId, 'Hard threshold has reached so killing this Job', Date.now()],
+          );
+        }
+      } else {
+        throw err;
+      }
+    }
+
+    if (pjRaw) {
+      // App-side hard timeout (replaces Platform API watcher).
+      const timeoutSec = sparkPlatformK8s.hardTimeoutFromJob(pjRaw);
+      const submittedAt = Number(row.submitted_at) || 0;
+      const statusNow = mapPlatformStatus(String(pjRaw.status || ''));
+      let watcherOn = true;
+      try {
+        const adminSettings = require('../admin/settings');
+        watcherOn = await adminSettings.getSparkJobWatcherEnabled();
+      } catch {
+        watcherOn = true;
+      }
+      if (
+        watcherOn
+        && submittedAt
+        && statusNow !== 'succeeded'
+        && statusNow !== 'failed'
+        && Date.now() - submittedAt > timeoutSec * 1000
+      ) {
+        try { await sparkPlatformK8s.deleteJob(k8sName); } catch { /* best-effort */ }
         await pool.query(
           `UPDATE submissions
               SET status='failed',
-                  error=COALESCE(error, $2),
+                  error=$2,
                   finished_at=COALESCE(finished_at, $3),
+                  platform_job=$4,
                   updated_at=$3
             WHERE id=$1`,
-          [jobId, 'Hard threshold has reached so killing this Job', Date.now()],
+          [
+            jobId,
+            'Hard threshold has reached so killing this Job',
+            Date.now(),
+            JSON.stringify({
+              ...pjRaw,
+              status: 'FAILED',
+              rawStatus: 'FAILED',
+              error: 'Hard threshold has reached so killing this Job',
+              killedByWatcher: true,
+              clusterCleanedAt: Date.now(),
+            }),
+          ],
+        );
+      } else {
+        const status = statusNow;
+        const finished =
+          status === 'succeeded' || status === 'failed' ? Date.now() : null;
+        const prev = parsePlatformJob(row.platform_job);
+        const prevId = String(prev?.applicationId || prev?.sparkApplicationId || '').trim() || null;
+        const merged = mergeApplicationIdIntoPlatformJob(pjRaw, prevId);
+        let nextLogs: string[] | null = null;
+        const stampNow = Date.now();
+        // Anchor waitAt to submitted_at (not poll time). Stamping Date.now() on
+        // the first queued poll made the Waiting tile jump backwards after 1–4s.
+        const submittedAt = Number(row.submitted_at) || stampNow;
+        if (status === 'queued') {
+          const existing = parseJobLogs(row.logs);
+          const waitLine = 'Waiting for resources…';
+          if (!existing.some((l) => /^Waiting for resources/i.test(l))) {
+            nextLogs = [...existing, waitLine].slice(-400);
+          }
+          await stampProgressTiming(jobId, { waitAt: submittedAt });
+        } else if (status === 'running') {
+          const existing = parseJobLogs(row.logs);
+          if (!existing.some((l) => /^Running on cluster/i.test(l))) {
+            nextLogs = [...existing, 'Running on cluster…'].slice(-400);
+          }
+          await stampProgressTiming(jobId, {
+            waitAt: submittedAt,
+            preExecAt: stampNow,
+          });
+        } else if (status === 'succeeded' || status === 'failed') {
+          const finishAt = finished || stampNow;
+          await stampProgressTiming(jobId, {
+            sparkDoneAt: finishAt,
+            checkAt: row.grade_status != null ? finishAt : undefined,
+          });
+        }
+        await pool.query(
+          `UPDATE submissions
+              SET status=$2, platform_job=$3, error=COALESCE($4, error),
+                  finished_at=COALESCE($5, finished_at),
+                  logs=COALESCE($7, logs),
+                  updated_at=$6
+            WHERE id=$1`,
+          [
+            jobId,
+            status,
+            JSON.stringify(merged || pjRaw),
+            pjRaw.error ? String(pjRaw.error) : null,
+            finished,
+            Date.now(),
+            nextLogs ? JSON.stringify(nextLogs) : null,
+          ],
         );
       }
-    } else if (statusRes.status === 200 && statusRes.json) {
-      const pjRaw = statusRes.json as { status?: string; error?: string };
-      const status = mapPlatformStatus(pjRaw.status);
-      const finished =
-        status === 'succeeded' || status === 'failed' ? Date.now() : null;
-      // Preserve previously discovered applicationId if Platform omits it.
-      const prev = parsePlatformJob(row.platform_job);
-      const prevId = String(prev?.applicationId || prev?.sparkApplicationId || '').trim() || null;
-      const merged = mergeApplicationIdIntoPlatformJob(
-        parsePlatformJob(pjRaw),
-        prevId,
-      );
-      await pool.query(
-        `UPDATE submissions
-            SET status=$2, platform_job=$3, error=COALESCE($4, error),
-                finished_at=COALESCE($5, finished_at), updated_at=$6
-          WHERE id=$1`,
-        [
-          jobId,
-          status,
-          JSON.stringify(merged || pjRaw),
-          pjRaw.error || null,
-          finished,
-          Date.now(),
-        ],
-      );
     }
-    const logsRes = await platformFetch(
-      `/api/jobs/${encodeURIComponent(k8sName)}/logs?tail=200`,
-    );
+
+    const logsRes = await sparkPlatformK8s.getDriverLogs(k8sName, 200);
     if (logsRes.text != null && logsRes.status < 500) {
       const fresh = await getJobRow(jobId);
       const lines = String(logsRes.text).split(/\r\n|\n|\r/).filter(Boolean);
@@ -1490,6 +1974,10 @@ async function refreshJobFromPlatform(jobId: string): Promise<Record<string, unk
           || l.startsWith('mainApplication')
           || l.startsWith('Submit mode')
           || l.startsWith('Run mode')
+          || l.startsWith('Waking')
+          || l.startsWith('Submitting job')
+          || l.startsWith('Waiting for resources')
+          || l.startsWith('Running on cluster')
           || l.startsWith('── Evaluation')
           || l.startsWith('✓')
           || l.startsWith('✗')
@@ -1514,9 +2002,22 @@ async function refreshJobFromPlatform(jobId: string): Promise<Record<string, unk
           Date.now(),
         ],
       );
+
+      // Live phase marks from log *content* (not log wall-clock timestamps).
+      const joined = nextLogs.join('\n');
+      const stillRunning = String(fresh?.status || '') === 'running';
+      if (stillRunning) {
+        const markNow = Date.now();
+        if (/DAGScheduler:\s*Submitting|Starting job\b/i.test(joined)) {
+          await stampProgressTiming(jobId, { execAt: markNow });
+        }
+        if (/Successfully stopped SparkContext|Shutdown hook called|Stopping SparkContext/i.test(joined)) {
+          await stampProgressTiming(jobId, { postExecAt: markNow });
+        }
+      }
     }
   } catch (_e) {
-    // Platform unreachable — return last known row
+    // Cluster unreachable — return last known row
   }
 
   await ensureRunMetrics(jobId);
@@ -1525,6 +2026,19 @@ async function refreshJobFromPlatform(jobId: string): Promise<Record<string, unk
   if (settled && (String(settled.status) === 'succeeded' || String(settled.status) === 'failed')) {
     await ensureRunMetrics(jobId);
     await maybeRescoreExecution(jobId);
+    // Stamp grade completion marks, then freeze Progress durations.
+    const gs = settled.grade_status != null ? String(settled.grade_status) : null;
+    if (gs === 'passed' || gs === 'failed') {
+      const doneAt = settled.graded_at != null ? Number(settled.graded_at) : Date.now();
+      await stampProgressTiming(jobId, {
+        sparkDoneAt: settled.finished_at != null ? Number(settled.finished_at) : doneAt,
+        checkAt: settled.finished_at != null ? Number(settled.finished_at) : doneAt,
+        doneAt,
+      });
+    }
+    await ensureProgressTiming(jobId);
+    // Drop CR + driver pod once logs/metrics/grade/progress are persisted.
+    await maybeCleanupClusterJob(jobId);
   }
   return publicJob(await getJobRow(jobId));
 }
@@ -1535,16 +2049,23 @@ async function listJobsForSession(sessionId: string): Promise<Record<string, unk
     `SELECT * FROM submissions WHERE session_id = $1 ORDER BY submitted_at DESC LIMIT 50`,
     [sessionId],
   );
-  // Backfill History execution metrics for recent settled jobs (cap to keep list snappy).
+  // Backfill History metrics + freeze Progress timings for recent settled jobs.
   const toEnrich = (rows as Record<string, unknown>[])
     .filter((r) => {
       const st = String(r.status || '');
       if (st !== 'succeeded' && st !== 'failed') return false;
       const m = parseRunMetrics(r.run_metrics);
-      return !(m?.sparkJobsDurationMs != null || m?.sparkAppDurationMs != null);
+      const pt = parseProgressTiming(r.progress_timing);
+      const needsMetrics = !(m?.sparkJobsDurationMs != null || m?.sparkAppDurationMs != null);
+      const needsTiming = !(pt?.frozen && pt.durations);
+      return needsMetrics || needsTiming;
     })
     .slice(0, 8);
-  await Promise.all(toEnrich.map((r) => ensureRunMetrics(String(r.id)).catch(() => null)));
+  await Promise.all(toEnrich.map(async (r) => {
+    const id = String(r.id);
+    await ensureRunMetrics(id).catch(() => null);
+    await ensureProgressTiming(id).catch(() => null);
+  }));
   const fresh = toEnrich.length
     ? (await pool.query(
       `SELECT * FROM submissions WHERE session_id = $1 ORDER BY submitted_at DESC LIMIT 50`,
@@ -1569,6 +2090,7 @@ async function listSubmissionsForSession(sessionId: string): Promise<Record<stri
       if (status === 'succeeded' || status === 'failed') {
         await ensureRunMetrics(id).catch(() => null);
         await maybeRescoreExecution(id).catch(() => null);
+        await ensureProgressTiming(id).catch(() => null);
       }
       const fresh = (await getJobRow(id)) || r;
       const pub = publicJob(fresh);

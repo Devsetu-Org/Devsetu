@@ -23,7 +23,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: order-processor-svc
+                name: order-svc-svc
                 port:
                   number: 8000
           - path: /notify

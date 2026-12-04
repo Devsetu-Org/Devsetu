@@ -7,8 +7,8 @@ read -r count marker <<<"$(in_box 'cat /root/.lab/orders')"
 
 wait_docker
 
-need_answer order-count "how many orders the database holds"
-[[ "$(answer order-count)" == "$count" ]] || fail "~/answers/order-count is not the number of rows in the orders table"
+[[ -n "$(answer order-count)" ]] || fail "Fill every field in the Investigation tab, then Submit"
+[[ "$(answer order-count)" == "$count" ]] || fail "Investigation order-count is not the number of rows in the orders table"
 ok "order count"
 
 dk_ok volume inspect orders-data || fail "no volume named orders-data (docker volume create orders-data)"

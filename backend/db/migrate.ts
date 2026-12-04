@@ -148,6 +148,10 @@ const STATEMENTS: string[] = [
   `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS graded_at BIGINT`,
   // Spark History–derived timings (jobs wall, excludes image pull / pod setup).
   `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS run_metrics JSONB`,
+  // Progress-step wall marks (Submitted → … → Done). Frozen once the job settles.
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS progress_timing JSONB`,
+  // Spark DE concept Checks answers (Submit grade).
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS check_answers JSONB`,
   `CREATE INDEX IF NOT EXISTS idx_submissions_user_solved
      ON submissions (user_id, challenge_id)
      WHERE mode = 'submit' AND grade_status = 'passed'`,

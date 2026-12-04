@@ -20,7 +20,7 @@ spec:
                 topologyKey: kubernetes.io/hostname
                 labelSelector:
                   matchLabels:
-                    app: order-processor
+                    app: order-svc
       containers:
         - name: notification-service
           image: devsetu/notification-service:v1.0

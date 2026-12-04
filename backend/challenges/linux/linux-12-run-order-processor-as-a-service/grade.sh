@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-unit=order-processor.service
+unit=order-svc.service
 prop() { in_box "systemctl show -p $1 --value $unit"; }
 
 box_ok "test -f /etc/systemd/system/$unit" || fail "/etc/systemd/system/$unit does not exist"
 [[ "$(prop LoadState)" == loaded ]] || fail "$unit is not loaded (syntax error? did you run systemctl daemon-reload?)"
 ok "unit file loaded"
 
-[[ "$(prop ExecStart)" == *"path=/opt/order-processor/bin/order-processor "* ]] \
-  || fail "ExecStart must run /opt/order-processor/bin/order-processor"
+[[ "$(prop ExecStart)" == *"path=/opt/order-svc/bin/order-svc "* ]] \
+  || fail "ExecStart must run /opt/order-svc/bin/order-svc"
 [[ "$(prop User)" == orders ]] || fail "the service must run as User=orders"
-[[ "$(prop EnvironmentFiles)" == /etc/order-processor/order-processor.env* ]] \
-  || fail "load settings with EnvironmentFile=/etc/order-processor/order-processor.env (don't copy them into the unit)"
+[[ "$(prop EnvironmentFiles)" == /etc/order-svc/order-svc.env* ]] \
+  || fail "load settings with EnvironmentFile=/etc/order-svc/order-svc.env (don't copy them into the unit)"
 [[ "$(prop Restart)" == on-failure ]] || fail "set Restart=on-failure"
 ok "unit spec"
 
@@ -40,4 +40,4 @@ box_ok "for i in 1 2 3 4 5; do curl -fsS --max-time 2 http://127.0.0.1:8080/heal
   || fail "$unit restarted but /health is not answering"
 ok "systemd restarted it after a crash"
 
-pass "order-processor runs as a systemd service"
+pass "order-svc runs as a systemd service"

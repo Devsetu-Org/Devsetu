@@ -392,65 +392,81 @@ const SEARCH_CHAPTERS: ProjectModule[] = [
   },
 ];
 
-const CONSENSUS_CHAPTERS: ProjectModule[] = [
-  {
-    id: 'overview',
-    label: 'Overview',
-    subtitle: 'What consensus is, where Raft runs, and what you will build',
-    blurb:
-      'Why replicated systems need agreement, how Raft elects a leader and replicates a log, and the five chapters ahead.',
-    status: 'ready',
-    kind: 'reading',
-  },
-  {
-    id: 'election',
-    label: 'Election',
-    subtitle: 'Terms, votes, and becoming leader',
-    blurb:
-      'Followers time out, become candidates, and RequestVote. A majority makes a leader; a higher term makes everyone step down.',
-    status: 'ready',
-  },
-  {
-    id: 'replication',
-    label: 'Replication',
-    subtitle: 'AppendEntries and keeping logs aligned',
-    blurb:
-      'The leader pushes log entries to followers. Matching indices and conflict resolution keep every replica’s log a prefix of the leader’s.',
-    status: 'ready',
-  },
-  {
-    id: 'commit',
-    label: 'Commit',
-    subtitle: 'Majority ack, commitIndex, and apply',
-    blurb:
-      'An entry is committed once a majority has it. Nodes advance commitIndex and apply entries to a state machine in order.',
-    status: 'ready',
-  },
-  {
-    id: 'persistence',
-    label: 'Persistence',
-    subtitle: 'Durable log, term, and votedFor',
-    blurb:
-      'Crash mid-term and come back with the same vote and log. Replay rebuilds in-memory state; nothing acknowledged is lost.',
-    status: 'ready',
-  },
-  {
-    id: 'clients',
-    label: 'Clients',
-    subtitle: 'A replicated key/value API',
-    blurb:
-      'Clients talk to the leader. Puts and deletes become log entries; gets read the applied state. Redirects when you hit a follower.',
-    status: 'ready',
-  },
-  {
-    id: 'benchmark',
-    label: 'Benchmark',
-    subtitle: 'Your cluster against the reference, under partitions',
-    blurb:
-      'Run the same workload and fault schedule against your Raft and ours. Correctness first, then throughput and failover time.',
-    status: 'planned',
-  },
-];
+/** Hidden from Projects for now; add back to MINORS to list it again. */
+export const CONSENSUS_MINOR: MinorEntry = {
+  id: 'consensus',
+  name: 'Consensus',
+  subtitle: 'Building Raft',
+  blurb:
+    'etcd keeps one history by electing a leader and copying its log to a majority. You build the election, the copy step, and a small store that applies the same entries on every node.',
+  about: [
+    'Distributed systems that must not disagree use a consensus protocol. Raft elects one leader per term, replicates a log to a majority, and applies committed entries to a state machine in the same order on every node.',
+    'You build the pieces in order: election, AppendEntries, commit and apply, durable persistence, then a small client API on top. Network partitions and crashes are part of the tests from the start.',
+  ],
+  language: 'Go · Python',
+  facts: ['Raft', 'Election', '6 chapters'],
+  status: 'planned',
+  chapters: [
+    {
+      id: 'overview',
+      label: 'Overview',
+      subtitle: 'What consensus is, where Raft runs, and what you will build',
+      blurb:
+        'Why replicated systems need agreement, how Raft elects a leader and replicates a log, and the five chapters ahead.',
+      status: 'ready',
+      kind: 'reading',
+    },
+    {
+      id: 'election',
+      label: 'Election',
+      subtitle: 'Terms, votes, and becoming leader',
+      blurb:
+        'Followers time out, become candidates, and RequestVote. A majority makes a leader; a higher term makes everyone step down.',
+      status: 'ready',
+    },
+    {
+      id: 'replication',
+      label: 'Replication',
+      subtitle: 'AppendEntries and keeping logs aligned',
+      blurb:
+        'The leader pushes log entries to followers. Matching indices and conflict resolution keep every replica’s log a prefix of the leader’s.',
+      status: 'ready',
+    },
+    {
+      id: 'commit',
+      label: 'Commit',
+      subtitle: 'Majority ack, commitIndex, and apply',
+      blurb:
+        'An entry is committed once a majority has it. Nodes advance commitIndex and apply entries to a state machine in order.',
+      status: 'ready',
+    },
+    {
+      id: 'persistence',
+      label: 'Persistence',
+      subtitle: 'Durable log, term, and votedFor',
+      blurb:
+        'Crash mid-term and come back with the same vote and log. Replay rebuilds in-memory state; nothing acknowledged is lost.',
+      status: 'ready',
+    },
+    {
+      id: 'clients',
+      label: 'Clients',
+      subtitle: 'A replicated key/value API',
+      blurb:
+        'Clients talk to the leader. Puts and deletes become log entries; gets read the applied state. Redirects when you hit a follower.',
+      status: 'ready',
+    },
+    {
+      id: 'benchmark',
+      label: 'Benchmark',
+      subtitle: 'Your cluster against the reference, under partitions',
+      blurb:
+        'Run the same workload and fault schedule against your Raft and ours. Correctness first, then throughput and failover time.',
+      status: 'planned',
+    },
+  ],
+  languages: ['go', 'python'],
+};
 
 export const MINORS: MinorEntry[] = [
   {
@@ -469,7 +485,7 @@ export const MINORS: MinorEntry[] = [
       'SSTables',
       `${LSM_TREE_CHAPTERS.filter((c) => c.kind !== 'reading').length} chapters`,
     ],
-    status: 'planned',
+    status: 'ready',
     chapters: LSM_TREE_CHAPTERS,
     languages: ['go', 'python'],
   },
@@ -491,26 +507,6 @@ export const MINORS: MinorEntry[] = [
     ],
     status: 'planned',
     chapters: B_TREE_CHAPTERS,
-    languages: ['go', 'python'],
-  },
-  {
-    id: 'consensus',
-    name: 'Consensus',
-    subtitle: 'Building Raft',
-    blurb:
-      'etcd keeps one history by electing a leader and copying its log to a majority. You build the election, the copy step, and a small store that applies the same entries on every node.',
-    about: [
-      'Distributed systems that must not disagree use a consensus protocol. Raft elects one leader per term, replicates a log to a majority, and applies committed entries to a state machine in the same order on every node.',
-      'You build the pieces in order: election, AppendEntries, commit and apply, durable persistence, then a small client API on top. Network partitions and crashes are part of the tests from the start.',
-    ],
-    language: 'Go · Python',
-    facts: [
-      'Raft',
-      'Election',
-      `${CONSENSUS_CHAPTERS.filter((c) => c.kind !== 'reading').length} chapters`,
-    ],
-    status: 'planned',
-    chapters: CONSENSUS_CHAPTERS,
     languages: ['go', 'python'],
   },
   {

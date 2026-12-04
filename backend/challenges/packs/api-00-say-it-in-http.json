@@ -1,0 +1,51 @@
+{
+  "id": "api-00-say-it-in-http",
+  "number": 663,
+  "finalized": false,
+  "title": "Talk to a Server by Hand",
+  "description": "**SITUATION:**\n\n**HTTP (Hypertext Transfer Protocol)** is the standard protocol that clients and servers use to exchange requests and responses on the web. An **HTTP server** is a program that listens for those requests and sends back responses containing data, status codes, and headers.\n\nAn HTTP server is already running on **port 8000** in your lab. Use `curl` to talk to it, retrieve its responses, and investigate how it handles different requests. Treat it as a black box; you do not need to open or change its code.\n\n**YOUR TASK:**\n\nCollect what you find below and fill the **Investigation** form. Then **Submit**.\n\n1. Send a `GET` request to `/` on port **8000** using `curl -v` and retrieve the response. Record the request line, the headers sent by your client, the response status line, and the response body.\n2. Send a `POST` request to `/` with a JSON body but no `Content-Type` header. Send it again with `Content-Type: application/json`. Compare the responses and note what changed.\n3. Send `GET` requests to `/hello` and `/HELLO`. Compare the responses. Are the URL paths the same resource? Answer YES or NO in Investigation.\n4. Send a `PUT` request to `/` with any body. Record the response status code and identify the response header that lists the methods the server accepts.\n5. In Investigation, answer the four multiple-choice questions about the request line, a request header, the status line, and Content-Type.\n",
+  "difficulty": "L0",
+  "tags": [
+    "http-apis",
+    "l0",
+    "linux",
+    "chapter-your-first-rest-api",
+    "http",
+    "curl",
+    "investigation"
+  ],
+  "category": "http-apis",
+  "sandboxType": "linux",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "The server listens on port 8000 in this lab \u2014 e.g. `curl -v http://127.0.0.1:8000/` so you see request and response headers, not only the body.",
+      "For POST without Content-Type: `curl -v -X POST -d '{\"a\":1}' http://127.0.0.1:8000/`. Then add `-H 'Content-Type: application/json'`.",
+      "Paths are case-sensitive on this server \u2014 try both `/hello` and `/HELLO`.",
+      "On PUT, look for the `Allow` response header.",
+      "Fill every Investigation field (HTTP parts are four multiple-choice questions) \u2014 Incomplete Investigation fails on Submit."
+    ],
+    "overview": "Send raw HTTP requests with curl to a server already running on port 8000 in your lab and read the method, headers, body, and status for yourself.",
+    "brief": "Send raw HTTP requests with `curl` to a server already running on port 8000 in your lab and read the method, headers, body, and status for yourself.",
+    "solution": "# Solution \u2014 Talk to a Server by Hand\n\nThe server is on port **8000** in your lab. Use `curl -v` (for example against `http://127.0.0.1:8000`).\n\n1. `GET /` \u2192 **200**, body `welcome to the http lab`.\n2. `POST /` with a JSON body but no Content-Type \u2192 **415**. Same body with `Content-Type: application/json` \u2192 **200**.\n3. `GET /hello` \u2192 **200** JSON. `GET /HELLO` \u2192 **404**. Same resource? **NO**.\n4. `PUT /` \u2192 **405**; response header **Allow** lists accepted methods.\n5. Request line \u2192 **method-path-version**; header \u2192 **metadata**; status line \u2192 **outcome**; Content-Type \u2192 **how-to-parse**.\n\nRecord each finding in the **Investigation** tab, then **Submit**.\n",
+    "idLabel": "00",
+    "theory": ""
+  },
+  "platformSpec": {
+    "box": {
+      "unprivileged": true
+    },
+    "setup": {
+      "script": "setup.sh"
+    },
+    "grade": {
+      "script": "grade.sh",
+      "timeoutSeconds": 60
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

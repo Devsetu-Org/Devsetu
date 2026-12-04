@@ -127,11 +127,17 @@ async function startSparkSession({
   if (existing) {
     existing.status = 'active';
     existing.endTime = null;
+    existing.endReason = null;
     existing.runtime = 'spark-platform';
     existing.userId = owner;
     existing.workspacePrefix = workspacePrefix;
     existing.entrypoint = resolvedEntrypoint || existing.entrypoint || 'src/main.py';
     existing.candidateName = candidateName || existing.candidateName;
+    // Always refresh the lab clock on reopen. markLabClockStarted is a no-op when
+    // lastActivityAt is already set, and a prior idle/end left a stale timestamp that
+    // made the next sweep immediately kill the session ("lab session has ended"
+    // before any Run/Submit).
+    existing.lastActivityAt = Date.now();
     sessionStore.set(existing.id, existing);
 
     try {
@@ -146,8 +152,8 @@ async function startSparkSession({
     }
 
     await sessionStore.persistRow(existing);
-    const sessionIdle = require('./sessionIdle');
-    sessionIdle.markLabClockStarted(existing.id);
+    const sessionExclusivity = require('./sessionExclusivity');
+    sessionExclusivity.heartbeat(existing.id, null, true);
     return { session: existing, created: false };
   }
 

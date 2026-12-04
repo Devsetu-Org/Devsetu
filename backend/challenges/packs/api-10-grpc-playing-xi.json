@@ -2,17 +2,17 @@
   "id": "api-10-grpc-playing-xi",
   "number": 649,
   "finalized": false,
-  "title": "gRPC: Ask the Reminder Service",
-  "description": "**SITUATION:**\n\nUntil now everything lived in **one** TaskBuddy server. Reminders are getting chatty, so the squad is splitting them into a small **`reminders/`** process. Today `taskbuddy/` still scrapes reminder JSON and that breaks whenever the shape changes. Define a gRPC contract and implement `GetReminders` — this is the first time the track has two processes.\n\n**YOUR TASK:**\n\n1. Define `RemindersService` with `GetReminders(GetRemindersRequest) returns (Reminders)`.\n2. Request: `list_id` (or `task_id`). Response: reminder rows with id, fire_at, and a note.\n3. Implement the server in `reminders/`; point `taskbuddy/` at it as the client.\n4. Prove with `grpcurl` or a `taskbuddy/` path that uses the client.\n5. **Submit**.\n",
+  "title": "Try gRPC for Trip Notes",
+  "description": "**SITUATION:**\n\nChapters 1–4 stayed on **one** TravelBuddy REST API. This Explore chapter tries other API shapes on a **toy slice** — trip day notes — without replacing the whole product.\n\n**gRPC** is still an API (often over HTTP/2), but you call a named procedure on a service (`GetNotes`) instead of acting on a resource URL. A small `notes/` process will own the notes data. Today `travelbuddy/` still scrapes note JSON from itself and that breaks whenever the shape changes.\n\n**YOUR TASK:**\n\n1. Define `NotesService` with `GetNotes(GetNotesRequest) returns (Notes)`.\n2. Request: `trip_id` (and optionally a date). Response: note rows with id, trip_id, and body text.\n3. Implement the server in `notes/`; point `travelbuddy/` at it as the client.\n4. Prove a `travelbuddy/` path uses the gRPC client (not the fragile scrape).\n",
   "difficulty": "L1",
   "tags": [
     "http-apis",
     "l1",
-    "grpc",
     "rpc",
-    "chapter-service-to-service-rpc",
     "code-lab",
-    "taskbuddy"
+    "travelbuddy",
+    "chapter-explore",
+    "grpc"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -22,27 +22,30 @@
   },
   "problemStatement": {
     "hints": [
-      "Chapters 1–3 stayed on one process on purpose — two folders appear only here.",
+      "This is a toy slice — only notes move to a second process; trips and stops stay on REST.",
       "Use generated stubs from the proto — not a hand-rolled wire format.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Expected proto path is under travelbuddy/protos/ (or notes/protos/) — follow the planted README.",
+      "Submit checks the RPC against seeded notes and that travelbuddy/ uses the client."
     ],
-    "overview": "First two-process lab: split reminders into reminders/ and call GetReminders over gRPC from taskbuddy/.",
-    "brief": "Define RemindersService.GetReminders; implement reminders/; point taskbuddy/ at it.",
-    "solution": "# Solution — gRPC: Who's in the Playing XI?\n\nSee solution/README.md.\n\n**Submit** in the editor.\n",
+    "overview": "Explore chapter: split trip notes into notes/ and call GetNotes over gRPC from travelbuddy/.",
+    "brief": "Define NotesService.GetNotes; implement notes/; point travelbuddy/ at it.",
+    "solution": "# Solution — Try gRPC for Trip Notes\n\n1. Write `NotesService` / `GetNotes` in the planted proto.\n2. Implement `notes/` gRPC server over the seed notes.\n3. Replace the scrape in `travelbuddy/` with a generated client call.\n4. Expose a small HTTP path that returns notes via gRPC for the probe.\n",
     "idLabel": "10",
     "theory": ""
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "match-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",

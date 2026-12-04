@@ -459,9 +459,25 @@ async function startBoxShell(
   { sessionId, ns, challengeId, cols, rows, exitNotice }: ShellTarget,
   flavor: BoxFlavor,
 ): Promise<StartedShell | null> {
+  const challenge = loader.getChallenge(challengeId) as {
+    category?: string | null;
+    k8sPlatform?: { box?: { loginCommand?: string | null } } | null;
+  } | null;
+  const boxLogin = challenge?.k8sPlatform?.box?.loginCommand;
+  // Databases Part A: drop straight into ShowSpot Postgres (psql).
+  const loginCommand = boxLogin
+    || (String(challenge?.category || '').toLowerCase() === 'databases'
+      ? 'psql -h /tmp -p 5433 -U learner -d showspot'
+      : null);
+  const dbExit = loginCommand
+    ? 'Still on this machine — Submit when your query file is ready. Reopening psql.'
+    : exitNotice;
+
   let child: IPty;
   try {
-    const cmd = await k8sCluster.controllerKubectlCommand(linuxBox.shellExecArgs(ns, exitNotice));
+    const cmd = await k8sCluster.controllerKubectlCommand(
+      linuxBox.shellExecArgs(ns, dbExit, loginCommand),
+    );
     child = pty.spawn('kubectl', cmd.args, {
       name: 'xterm-256color',
       cols,
@@ -472,10 +488,15 @@ async function startBoxShell(
     return spawnFailed(ws, sessionId, err);
   }
   console.log(`[k8s-terminal] session=${sessionId} ns=${ns} pod=${linuxBox.BOX_POD} challenge=${challengeId}`);
+  const banner = loginCommand
+    ? `\x1b[1;36m⚡ psql\x1b[0m \x1b[1m— connected to ShowSpot Postgres (showspot).\x1b[0m\r\n`
+      + `\x1b[38;5;245mTry:\x1b[0m  \x1b[1m\\dt\x1b[0m  ·  \x1b[1m\\d bookings\x1b[0m  ·  \x1b[1mSELECT * FROM bookings LIMIT 5;\x1b[0m\r\n`
+      + `\x1b[38;5;245mWrite final SQL in the \x1b[1mSQL\x1b[0m\x1b[38;5;245m tab (beside Terminal) — autosaves under ~/answers/. Then Submit.\x1b[0m\r\n`
+    : BOX_SUBTITLES[flavor];
   return {
     child,
     cleanup: () => undefined,
-    banner: BOX_SUBTITLES[flavor],
+    banner,
   };
 }
 

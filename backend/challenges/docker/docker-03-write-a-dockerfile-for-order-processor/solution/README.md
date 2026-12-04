@@ -1,4 +1,4 @@
-# Solution — Write a Dockerfile for Order Processor
+# Solution — Write a Dockerfile for Order-svc
 
 A **Dockerfile** is the recipe for an image: start from a base image, add files, run setup commands, and record how the app starts. `docker build` follows it top to bottom; every instruction becomes a **layer** stacked on the base.
 
@@ -7,7 +7,7 @@ Docs: [Dockerfile reference](https://docs.docker.com/reference/dockerfile/) · `
 ## Look at what you're packaging
 
 ```bash
-cd ~/order-processor
+cd ~/order-svc
 ls                      # app.py  requirements.txt  wheels/
 cat requirements.txt    # flask, gunicorn
 ls wheels               # pre-downloaded packages: this box has no internet
@@ -16,7 +16,7 @@ ls wheels               # pre-downloaded packages: this box has no internet
 ## The Dockerfile
 
 ```bash
-nano ~/order-processor/Dockerfile
+nano ~/order-svc/Dockerfile
 ```
 
 ```dockerfile
@@ -48,9 +48,9 @@ CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "
 ## Build
 
 ```bash
-docker build -t quickbyte/order-processor:1.3 ~/order-processor
-docker images quickbyte/order-processor
-docker history quickbyte/order-processor:1.3    # one line per layer
+docker build -t quickbyte/order-svc:1.3 ~/order-svc
+docker images quickbyte/order-svc
+docker history quickbyte/order-svc:1.3    # one line per layer
 ```
 
 The last argument is the build context: the folder whose files `COPY` can see.
@@ -58,7 +58,7 @@ The last argument is the build context: the folder whose files `COPY` can see.
 ## Run it
 
 ```bash
-docker run -d --name op-13 -p 8081:8000 quickbyte/order-processor:1.3
+docker run -d --name op-13 -p 8081:8000 quickbyte/order-svc:1.3
 curl http://127.0.0.1:8081/health
 # {"status":"ok","version":"v1.3"}
 docker logs op-13
@@ -69,9 +69,9 @@ docker logs op-13
 An image is immutable and a running container keeps the image it started from. After editing and rebuilding, replace the container:
 
 ```bash
-docker build -t quickbyte/order-processor:1.3 ~/order-processor
+docker build -t quickbyte/order-svc:1.3 ~/order-svc
 docker rm -f op-13
-docker run -d --name op-13 -p 8081:8000 quickbyte/order-processor:1.3
+docker run -d --name op-13 -p 8081:8000 quickbyte/order-svc:1.3
 ```
 
 Then **Submit**. The grader also starts its own container from your image, so the image must work on its own.

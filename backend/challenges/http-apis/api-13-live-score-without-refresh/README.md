@@ -1,13 +1,5 @@
-# Live Score Without Refresh
+# Update the Other Tab Without Refresh
 
-Stop polling. Push each ball on an SSE stream scoped to the match.
+Push stop changes over SSE instead of polling.
 
-## Routes
-
-- `GET /health`
-- `GET /matches/{id}/stream` — `text/event-stream` (SSE)
-- `POST /matches/{id}/balls` — record a ball and notify subscribers
-
-Match: `m_local_t20`. Event data should include `ball` id and a score snapshot.
-
-Edit, then **Submit**.
+In-memory store in `travelbuddy/store.py`. Reset the lab to load this tree.

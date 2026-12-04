@@ -83,7 +83,7 @@
       {
         "id": "reroute-writes",
         "title": "Point clients at the new leader",
-        "blurb": "Update the proxy, DNS record or service discovery entry so order-processor sends writes to the new leader.",
+        "blurb": "Update the proxy, DNS record or service discovery entry so order-svc sends writes to the new leader.",
         "kind": "stage",
         "gold": "required",
         "parent": "fence-old-leader",

@@ -51,6 +51,8 @@ async function gradeK8sSession(
       await sparkBox.writeInvestigationAnswers(ns, investigation);
     } else if (isKafkaLabType(c?.sandboxType)) {
       await kafkaBox.writeInvestigationAnswers(ns, investigation);
+    } else if (isBoxLabType(c?.sandboxType)) {
+      await linuxBox.writeInvestigationAnswers(ns, investigation);
     }
   }
 

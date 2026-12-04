@@ -1,0 +1,52 @@
+{
+  "id": "data-08-stop-requests-hanging",
+  "number": 670,
+  "finalized": false,
+  "title": "Stop Requests Hanging When Bookings Open",
+  "description": "**SITUATION:**\n\nWhen a popular show opens, every request holds a database connection too long. The pool empties; new requests wait forever. Postgres is healthy \u2014 the API looks down.\n\nThe starter uses a tiny pool and holds connections while sleeping. Fix **pool size**, **checkout timeout**, and/or query duration so requests **fail fast** (e.g. 503) or succeed \u2014 never hang past the client's budget.\n\nUnder Submit's concurrent booking burst, every request must return within the time limit.\n\n**YOUR TASK:**\n\n1. Confirm pool wait / exhaustion under the planted load.\n2. Fix pool size, checkout timeout, statement timeout, and/or how long you hold a connection.\n3. Keep correct booking behaviour under the allowed concurrency \u2014 hang is the failure mode.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-ready-for-the-big-release",
+    "pool-timeouts"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Raise pool size within the ticket budget; set a checkout timeout.",
+      "Do not hold a connection across sleeps or external I/O.",
+      "Submit fires concurrent creates with a short curl max-time \u2014 000 means hang."
+    ],
+    "overview": "Fix pool exhaustion \u2014 fail fast or succeed; never hang forever.",
+    "brief": "Pool size and checkout timeouts so opening-day load does not hang.",
+    "solution": "# Solution \u2014 Stop Requests Hanging When Bookings Open\n\n- Raise pool size to the ticket budget.\n- Set checkout timeout (e.g. 1\u20132s) \u2192 return **503** when exhausted.\n- Set `statement_timeout` for slow paths.\n- Avoid holding a connection across external I/O.\n",
+    "idLabel": "08",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

@@ -36,6 +36,10 @@ done
 
 # shellcheck source=../deploy/eks/env.sh
 source "$ROOT/deploy/eks/env.sh"
+# Static env keys beat AWS_PROFILE. Prefer the profile when set (ops SSO admin).
+if [[ -n "${AWS_PROFILE:-${AWS_DEFAULT_PROFILE:-}}" ]]; then
+  unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+fi
 eks_need_aws
 command -v jq >/dev/null 2>&1 || { echo "jq not found" >&2; exit 1; }
 
@@ -52,6 +56,11 @@ trap 'rm -rf "$TMP"' EXIT
 
 echo "==> build profile-free kubeconfig for $EKS_CLUSTER_NAME"
 (
+  # Static env keys (e.g. app-s3 from backend/.env) beat AWS_PROFILE. Drop them
+  # when a profile is set so SSO admin can ssm:SendCommand.
+  if [[ -n "${AWS_PROFILE:-${AWS_DEFAULT_PROFILE:-}}" ]]; then
+    unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+  fi
   eval "$(aws configure export-credentials --format env)"
   unset AWS_PROFILE AWS_DEFAULT_PROFILE
   aws eks update-kubeconfig \

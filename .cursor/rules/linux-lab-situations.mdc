@@ -1,0 +1,73 @@
+---
+description: Situation / YOUR TASK structure and Investigation conventions for Linux labs
+globs: backend/challenges/packs/linux-*.json,frontend/src/components/SparkInvestigationForm.tsx
+alwaysApply: false
+---
+
+# Linux lab situations (DevOps — Linux panel)
+
+Apply when writing or rewriting pack `description`, `overview`, `brief`, hints, or Investigation specs for Linux labs. Reference labs: `linux-00-first-shift-on-the-order-box` (Investigation) and `linux-01-organize-the-release-folder` (machine-only).
+
+Companion: blogs use `.cursor/rules/linux-blogs.mdc` / `linux-blogs-generic-scenarios.mdc`.
+
+## World (constant)
+
+- Product frame: online store ops; machine nicknamed the **host** running **order-svc** (and later payment-handler / notification-service where the lab needs them).
+- Learner account: **`learner`**. Prefer no `sudo` unless the lab is about privileges.
+- Values that the grader checks against the live box must say they **differ every session** — use what is on the machine.
+- Naming **payment-handler** / **notification-service** is enough — do not add a hover tip or an “On this host” callout that only explains they are other programs on this machine.
+
+## Pack `description` shape
+
+```text
+**SITUATION:**
+
+<where we are on the host + what is broken / missing / needed>
+<planted layout or facts the learner must discover or change>
+<constraints: read-only vs edit, no sudo, account>
+
+**YOUR TASK:**
+
+<optional one-line Investigation lead-in — Investigation labs only>
+1. …
+2. …
+```
+
+### Situation rules
+
+- Concrete paths, file names, and owners — not abstract "explore the filesystem."
+- Define a term once, the first time a lab needs it (hidden file, glob, owner, …).
+- No "this lab", "the grader", or "probe" in Situation / tasks.
+
+### YOUR TASK — two lab shapes
+
+**Investigation lab** (facts taken from the machine → Investigation tab only):
+
+1. Lead with one line: *Collect … and fill the **Investigation** form. Then **Submit**.*
+2. Numbered steps list **what to find / do**, not "open the Investigation tab" as its own step.
+3. Investigation fields match the numbered facts (short answers → single-line inputs).
+4. **Do not** ask the learner to write findings under `~/reports`, `~/answers`, or any other answer folder. Submit writes Investigation into `~/answers` for the grader. Solution copy may show terminal commands; the deliverable is the form.
+
+**Machine-only lab** (grader checks **state changes** on the box — layouts, configs, users, services):
+
+1. Numbered outcome steps only.
+2. Do **not** mention Investigation.
+3. Do **not** register an Investigation spec (no empty "Nothing to investigate" tab).
+4. Use this shape when the skill is changing the machine, not recording a discovered value.
+
+Going forward in the Linux module: any note / count / excerpt / path list **read from** the machine belongs in Investigation. File writes under a reports/answers path are not a learner deliverable for those facts.
+
+### Hints
+
+- First hint: account / no sudo / real Ubuntu host when that is the constraint.
+- Investigation labs: remind Incomplete Investigation fails on Submit.
+- Blog links last when useful.
+- No command spoilers in tasks; commands belong in hints / solution.
+
+## Investigation UI conventions
+
+- Register a spec in `LINUX_INVESTIGATIONS` **only** when there is at least one field to fill.
+- Prefer **single-line** `input` fields (Lab 1 style) for short values (version, port, file name, code).
+- Use `multiline` only for true multi-line pastes (path lists, log excerpts). Keep them compact: `rows: 3`–`4`, not a tall blank sheet.
+- Wizard `steps` when there are several pages of fields; one short step is fine for a single field.
+- Intro: what to record + "values differ" + Incomplete Investigation fails on Submit.

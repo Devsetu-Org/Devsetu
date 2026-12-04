@@ -1,3 +1,3 @@
-# Solution — Deadlines & retries
+# Solution — Keep the Trip Notes Call Fast
 
-In `scorecard-service`, call upstream with a short timeout (~300–500ms). On timeout return 503/504. Retry UNAVAILABLE / deadline a few times with backoff. Never retry NOT_FOUND (404).
+In `travelbuddy/`, call `notes/` with a short deadline (~300–500ms). On timeout return **503**/**504**. Retry `UNAVAILABLE` / deadline a few times with backoff. Never retry `NOT_FOUND`.

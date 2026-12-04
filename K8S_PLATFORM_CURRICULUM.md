@@ -258,7 +258,7 @@ This is the moment the cluster comes to life.
 **Setup:** Running cluster at version X, target version X+1.
 
 #### SITUATION
-Kubernetes 1.29 is out. QuickBite is on 1.28. Platform policy requires staying within one minor version of latest. The upgrade must happen without dropping `order-processor` (running on the worker).
+Kubernetes 1.29 is out. QuickBite is on 1.28. Platform policy requires staying within one minor version of latest. The upgrade must happen without dropping `order-svc` (running on the worker).
 
 The upgrade process:
 1. Take an etcd snapshot (disaster recovery)
@@ -266,19 +266,19 @@ The upgrade process:
 3. Drain and upgrade each worker one at a time
 4. Uncordon workers
 
-`order-processor` must stay Running throughout.
+`order-svc` must stay Running throughout.
 
 #### PLANTED SETUP
 - Cluster at Kubernetes 1.28.x.
 - Control plane `cp-01`, worker `worker-01`.
-- `order-processor` Deployment with 2 replicas on `worker-01`.
+- `order-svc` Deployment with 2 replicas on `worker-01`.
 - kubeadm 1.29.x available in apt but not installed.
 - Skeleton `~/lab/upgrade-cluster.sh`.
 
 #### INVESTIGATION (light)
 - Check current version: `kubectl get nodes`, `kubeadm version`.
 - Check available versions: `apt-cache madison kubeadm`.
-- Confirm `order-processor` is running.
+- Confirm `order-svc` is running.
 
 #### TASKS (heavy)
 1. Open the Guide. Understand upgrade order: control plane first, then workers.
@@ -314,7 +314,7 @@ The upgrade process:
    ```
 5. Verify:
    - `kubectl get nodes` shows both at 1.29.x
-   - `order-processor` pods are Running (may have been rescheduled)
+   - `order-svc` pods are Running (may have been rescheduled)
    - etcd backup file exists and is valid: `etcdctl snapshot status /tmp/etcd-backup.db`
 6. Investigation: Why drain before upgrade? What does `kubeadm upgrade apply` actually do?
 7. Submit.
@@ -322,7 +322,7 @@ The upgrade process:
 #### GRADING
 - etcd snapshot exists and is valid.
 - Both nodes at target version.
-- `order-processor` pods Running throughout (downtime < 30s acceptable during reschedule).
+- `order-svc` pods Running throughout (downtime < 30s acceptable during reschedule).
 - Investigation answers cover drain purpose and kubeadm upgrade phases.
 
 #### LEARNING OBJECTIVES
@@ -634,31 +634,31 @@ Install the operator. Create a custom resource. Verify the operator creates the 
 **Setup:** Deployment at v1.0, need to update to v1.1, then rollback.
 
 #### SITUATION
-`order-processor` is at `v1.0`. A new image `v1.1` is ready. Roll forward. But `v1.1` crashloops (bad image). Roll back to `v1.0`. The running image at the end must be `v1.0`.
+`order-svc` is at `v1.0`. A new image `v1.1` is ready. Roll forward. But `v1.1` crashloops (bad image). Roll back to `v1.0`. The running image at the end must be `v1.0`.
 
 #### PLANTED SETUP
-- `order-processor` Deployment at `devsetu/order-processor:v1.0`, 3 replicas, all Running.
-- Image `devsetu/order-processor:v1.1` exists but has a bug (crashes on startup).
+- `order-svc` Deployment at `devsetu/order-svc:v1.0`, 3 replicas, all Running.
+- Image `devsetu/order-svc:v1.1` exists but has a bug (crashes on startup).
 - No rollout history beyond the current revision.
 
 #### INVESTIGATION (light)
-- `kubectl rollout status deployment/order-processor` — shows current status.
-- `kubectl rollout history deployment/order-processor` — shows revisions.
+- `kubectl rollout status deployment/order-svc` — shows current status.
+- `kubectl rollout history deployment/order-svc` — shows revisions.
 
 #### TASKS (heavy)
 1. Open the Guide. Understand rolling update strategy and revision history.
 2. **Roll forward to v1.1**:
    ```bash
-   kubectl set image deployment/order-processor order-processor=devsetu/order-processor:v1.1
+   kubectl set image deployment/order-svc order-svc=devsetu/order-svc:v1.1
    ```
 3. Watch the rollout:
    ```bash
-   kubectl rollout status deployment/order-processor
+   kubectl rollout status deployment/order-svc
    ```
 4. Observe crashlooping pods (v1.1 is broken).
 5. **Roll back to v1.0**:
    ```bash
-   kubectl rollout undo deployment/order-processor
+   kubectl rollout undo deployment/order-svc
    ```
 6. Verify rollback:
    - All pods Running with `v1.0` image.
@@ -828,7 +828,7 @@ Create an HPA. Generate load. Watch it scale up. Remove load. Watch it scale dow
 **Setup:** Deployment missing probes.
 
 #### SITUATION
-`order-processor` has 3 replicas but no probes. When a container hangs (doesn't crash, just stops responding), it stays in the Service and receives traffic → customer errors.
+`order-svc` has 3 replicas but no probes. When a container hangs (doesn't crash, just stops responding), it stays in the Service and receives traffic → customer errors.
 
 Add:
 - Liveness probe: restart the container if it's stuck
@@ -837,7 +837,7 @@ Add:
 Then simulate a failure and verify self-healing.
 
 #### PLANTED SETUP
-- `order-processor` Deployment, 3 replicas, no probes.
+- `order-svc` Deployment, 3 replicas, no probes.
 - The application has `/healthz` (liveness) and `/ready` (readiness) endpoints.
 - A way to make one pod "unhealthy" (e.g., `kubectl exec` to touch a file that breaks the health endpoint).
 
@@ -1009,11 +1009,11 @@ Configure:
 **Setup:** Multi-node cluster with pods on different nodes.
 
 #### SITUATION
-`order-processor` runs on `node-a`. `payment-handler` runs on `node-b`. They need to communicate by pod IP (not through a Service, for this lab). Verify the flat network works.
+`order-svc` runs on `node-a`. `payment-handler` runs on `node-b`. They need to communicate by pod IP (not through a Service, for this lab). Verify the flat network works.
 
 #### PLANTED SETUP
 - Two nodes: `node-a`, `node-b`.
-- `order-processor` pod on `node-a`.
+- `order-svc` pod on `node-a`.
 - `payment-handler` pod on `node-b`.
 - CNI installed and working.
 
@@ -1024,9 +1024,9 @@ Configure:
 #### TASKS (heavy)
 1. Open the Guide. Understand the Kubernetes network model (flat network, every pod can reach every pod).
 2. Get the IP of `payment-handler` pod.
-3. Exec into `order-processor` and ping/curl `payment-handler` by IP:
+3. Exec into `order-svc` and ping/curl `payment-handler` by IP:
    ```bash
-   kubectl exec order-processor -- curl http://<payment-handler-ip>:8000/health
+   kubectl exec order-svc -- curl http://<payment-handler-ip>:8000/health
    ```
 4. Verify it works without any Service or special config.
 5. Now try from the node itself (SSH to `node-a`, curl the pod IP on `node-b`).
@@ -1060,10 +1060,10 @@ Configure:
 **Setup:** All pods can reach all pods (default allow-all).
 
 #### SITUATION
-By default, every pod can reach every pod. Security requires that only `order-processor` can reach `payment-handler`. No other pod (including `notification-service`) should be able to call payments.
+By default, every pod can reach every pod. Security requires that only `order-svc` can reach `payment-handler`. No other pod (including `notification-service`) should be able to call payments.
 
 #### PLANTED SETUP
-- `order-processor`, `payment-handler`, `notification-service` pods.
+- `order-svc`, `payment-handler`, `notification-service` pods.
 - No NetworkPolicies exist.
 - All pods can currently reach all others.
 
@@ -1086,7 +1086,7 @@ By default, every pod can reach every pod. Security requires that only `order-pr
        - Ingress
    ```
 3. Verify: all ingress to payments is now blocked.
-4. Create an allow policy for `order-processor`:
+4. Create an allow policy for `order-svc`:
    ```yaml
    apiVersion: networking.k8s.io/v1
    kind: NetworkPolicy
@@ -1104,19 +1104,19 @@ By default, every pod can reach every pod. Security requires that only `order-pr
                  name: orders
              podSelector:
                matchLabels:
-                 app: order-processor
+                 app: order-svc
          ports:
            - port: 8000
    ```
 5. Verify:
-   - `order-processor` CAN reach `payment-handler` ✓
+   - `order-svc` CAN reach `payment-handler` ✓
    - `notification-service` CANNOT reach `payment-handler` ✗
 6. Investigation: How do NetworkPolicies interact (union vs intersection)? What if CNI doesn't support NetworkPolicy?
 7. Submit.
 
 #### GRADING
 - Default deny in place.
-- `order-processor` can reach `payment-handler`.
+- `order-svc` can reach `payment-handler`.
 - `notification-service` is blocked.
 - Investigation explains policy union and CNI dependency.
 
@@ -1256,12 +1256,12 @@ Gateway API is the modern replacement for Ingress. It's more expressive and role
 
 Create a Gateway and HTTPRoutes so:
 - `/pay` → `payment-handler`
-- `/orders` → `order-processor`
+- `/orders` → `order-svc`
 
 #### PLANTED SETUP
 - Gateway API CRDs installed.
 - Gateway controller (e.g., Envoy Gateway, Istio) installed.
-- `payment-handler` and `order-processor` Services exist.
+- `payment-handler` and `order-svc` Services exist.
 - No Gateway or HTTPRoutes exist.
 
 #### INVESTIGATION (light)
@@ -1305,7 +1305,7 @@ Create a Gateway and HTTPRoutes so:
 5. Get the Gateway's external address.
 6. Test:
    - `curl http://<gateway-ip>/pay` → payment-handler
-   - `curl http://<gateway-ip>/orders` → order-processor
+   - `curl http://<gateway-ip>/orders` → order-svc
 7. Investigation: How is Gateway API different from Ingress? What's the role separation?
 8. Submit.
 
@@ -1336,12 +1336,12 @@ Create a Gateway and HTTPRoutes so:
 #### SITUATION
 (Classic Ingress approach, still widely used)
 
-Install `ingress-nginx`. Create an Ingress for `order-processor` so external traffic on `orders.quickbite.local` reaches the app.
+Install `ingress-nginx`. Create an Ingress for `order-svc` so external traffic on `orders.quickbite.local` reaches the app.
 
 #### PLANTED SETUP
-- `order-processor` Service exists.
+- `order-svc` Service exists.
 - No Ingress controller installed.
-- `orders.quickbite.local` should route to `order-processor`.
+- `orders.quickbite.local` should route to `order-svc`.
 
 #### INVESTIGATION (light)
 - `kubectl get pods -n ingress-nginx` — nothing.
@@ -1362,7 +1362,7 @@ Install `ingress-nginx`. Create an Ingress for `order-processor` so external tra
    apiVersion: networking.k8s.io/v1
    kind: Ingress
    metadata:
-     name: order-processor-ingress
+     name: order-svc-ingress
    spec:
      ingressClassName: nginx
      rules:
@@ -1373,7 +1373,7 @@ Install `ingress-nginx`. Create an Ingress for `order-processor` so external tra
                pathType: Prefix
                backend:
                  service:
-                   name: order-processor
+                   name: order-svc
                    port:
                      number: 80
    ```
@@ -1719,7 +1719,7 @@ This is "static provisioning" — the admin creates the PV; the PVC claims it.
 - Control plane `cp-01` healthy.
 - `node-a` Ready, `node-b` NotReady.
 - kubelet on `node-b` is stopped (or misconfigured).
-- `order-processor` pods Pending because they need node-b.
+- `order-svc` pods Pending because they need node-b.
 
 #### INVESTIGATION (light)
 - `kubectl get nodes` — node-b NotReady.

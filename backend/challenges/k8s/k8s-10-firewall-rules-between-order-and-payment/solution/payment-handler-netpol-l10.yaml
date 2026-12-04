@@ -12,7 +12,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app: order-processor
+              app: order-svc
       ports:
         - protocol: TCP
           port: 8000

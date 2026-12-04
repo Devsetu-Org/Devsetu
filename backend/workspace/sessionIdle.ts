@@ -6,7 +6,14 @@
  *
  * Closing the browser tab only drops the tab lease — it used to leave the lab
  * (and its Karpenter node) running until the 45m clock. After the last heartbeat
- * goes quiet for SESSION_ABANDON_MS (default 2m), the lab is ended so nodes can sleep.
+ * goes quiet for SESSION_ABANDON_MS (default 2m), **node-backed** labs are ended
+ * so Karpenter nodes can sleep.
+ *
+ * spark-platform (Data Engineer Spark) is MinIO workspace only — no dedicated node.
+ * Do not abandon it on quiet heartbeats, and do not end it on the 45m lab clock:
+ * browsers throttle background timers, and DE learners often sit in Spec/editor for
+ * a long time before the first Run/Submit. Those sessions end on explicit Leave /
+ * force-start of another lab only.
  *
  * Kubernetes namespace labs park via endK8sSession. Linux and Docker sandboxes are
  * ephemeral: the pod is deleted and nothing is saved.
@@ -36,7 +43,8 @@ const SWEEP_MS = Math.max(
   Number(process.env.SESSION_IDLE_SWEEP_MS || 60_000),
 );
 
-const CLUSTER_RUNTIMES = new Set(['kubernetes', 'spark-platform']);
+/** Runtimes that hold a billed/dedicated machine — quiet tabs should free them. */
+const ABANDON_RUNTIMES = new Set(['kubernetes']);
 
 let sweepTimer: ReturnType<typeof setInterval> | null = null;
 let ending = new Set<string>();
@@ -102,7 +110,10 @@ async function sweepOnce(): Promise<void> {
     if (session.status !== 'active') continue;
     if (session.runtime === 'kubernetes' && k8sLifecycle.isStartInFlight(session.id)) continue;
 
-    if (CLUSTER_RUNTIMES.has(String(session.runtime || ''))) {
+    // DE Spark workspaces are not node-backed — never auto-end them here.
+    if (session.runtime === 'spark-platform') continue;
+
+    if (ABANDON_RUNTIMES.has(String(session.runtime || ''))) {
       const seen = sessionExclusivity.lastSeenAt(session.id);
       if (seen != null && now - seen >= ABANDON_MS) {
         abandoned.push(session.id);

@@ -15,9 +15,9 @@ pass() {
   exit 0
 }
 
-DEPLOY="order-processor-deploy"
+DEPLOY="order-svc-deploy"
 WANT_REPLICAS="3"
-WANT_IMAGE="devsetu/order-processor:v1.1"
+WANT_IMAGE="devsetu/order-svc:v1.1"
 WANT_SURGE="1"
 WANT_UNAVAIL="0"
 

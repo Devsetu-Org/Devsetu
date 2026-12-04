@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade l1-namespace-and-pod — QuickByte Order Processor Pod.
+# Grade l1-namespace-and-pod — QuickByte Order-svc Pod.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -15,9 +15,9 @@ pass() {
   exit 0
 }
 
-POD_NAME="order-processor-pod"
-WANT_IMAGE="devsetu/order-processor:v1.0"
-WANT_CONTAINER="order-processor"
+POD_NAME="order-svc-pod"
+WANT_IMAGE="devsetu/order-svc:v1.0"
+WANT_CONTAINER="order-svc"
 WANT_PORT="8000"
 
 if ! kubectl -n "$LEARNER_NS" get pod "$POD_NAME" >/dev/null 2>&1; then

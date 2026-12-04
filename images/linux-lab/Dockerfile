@@ -8,6 +8,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # The minimized base image drops man pages and stubs out `man`; labs use `man`.
 # Reinstalling the base packages restores pages for coreutils, bash, passwd, etc.
+# sqlite3: Databases SQL labs (db-01…db-15) use ~/quickbite.db. After package
+# changes, bump the linux-lab tag in images/build-all.sh and rebuild/push:
+#   ./images/build-all.sh linux-lab
 RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes /usr/bin/man \
   && dpkg-divert --quiet --local --rename --remove /usr/bin/man \
   && apt-get update \
@@ -22,6 +25,7 @@ RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes /usr/bin/man \
     openssh-server openssh-client \
     jq gawk sed grep findutils git \
     postgresql postgresql-contrib \
+    sqlite3 \
   && rm -rf /var/lib/apt/lists/*
 
 # Units that need hardware or a real console never start in a pod; masking them keeps

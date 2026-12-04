@@ -8,42 +8,45 @@
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scorecard-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",
   "tokens": 5,
   "id": "api-14-fans-on-the-metro",
   "number": 653,
-  "title": "Tabs on the Metro",
+  "title": "Resume the Stream After a Drop",
   "difficulty": "L2",
   "tags": [
     "http-apis",
     "l2",
     "sse",
     "resume",
-    "chapter-realtime-capstone",
     "code-lab",
-    "taskbuddy"
+    "travelbuddy",
+    "chapter-live-tabs-without-refresh"
   ],
-  "description": "**SITUATION:**\n\nStudents on trains lose connectivity in tunnels and their browser tabs miss shared-list updates. On reconnect the UI should catch up from the last event they saw — not reset the whole list and not duplicate events.\n\n**YOUR TASK:**\n\n1. Server sends periodic heartbeats (SSE comment / WS ping).\n2. Each event has a stable id.\n3. Reconnect with last id resumes **forward only**; no dupes of already-seen events.\n4. If the id is too old / unknown, either replay from a safe snapshot or ask for a full snapshot — document the behaviour.\n5. **Submit**.\n",
+  "description": "**SITUATION:**\n\nThe other-tab stream from the last lab works on a stable connection. On flaky networks the tab drops mid-trip, misses a few stop updates, then reconnects. Today a reconnect either shows nothing new or replays the whole trip and flickers duplicates.\n\nEach SSE event should carry a stable **id**. On reconnect the tab sends the last id it saw (`Last-Event-ID` or `?after=`). The backend resumes **forward only** \u2014 catch up on what was missed, no duplicates of what it already applied. Periodic **heartbeats** keep the connection honest so a half-dead tab notices.\n\n`travelbuddy/clients/metro_tab.py` drops the connection, lets events pile up, then reconnects with the last id.\n\n**YOUR TASK:**\n\n1. Send periodic heartbeats on the stream.\n2. Give every event a stable id.\n3. Reconnect with the last id resumes forward only \u2014 no duplicates of already-seen events.\n4. If the id is too old or unknown, either replay from a safe snapshot or ask for a full snapshot \u2014 pick one behaviour and stick to it.\n",
   "problemStatement": {
     "hints": [
-      "Last-Event-ID / ?after= is how the client tells you where it left off.",
-      "Replaying the entire list on every reconnect fails the grade.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "`Last-Event-ID` / `?after=` is how the tab tells you where it left off.",
+      "Keep a short ring buffer of recent event ids per trip so reconnect can catch up.",
+      "Replaying every stop on every reconnect fails \u2014 that flickers the UI.",
+      "Submit kills the connection, emits events, reconnects, and checks catch-up once."
     ],
-    "overview": "Connections drop in tunnels — heartbeats, reconnect, and resume from Last-Event-ID.",
-    "brief": "Heartbeats + resume from last event id; no duplicate replay of the whole list.",
-    "solution": "# Solution\n\nHeartbeats + forward-only resume from last event id.\n",
+    "overview": "Connections drop \u2014 heartbeats, reconnect, and resume from Last-Event-ID without replaying the whole trip.",
+    "brief": "Heartbeats + forward-only resume from last event id; no full-list duplicate replay.",
+    "solution": "# Solution \u2014 Resume the Stream After a Drop\n\n- Heartbeats: SSE comment lines (`: ping`) or a heartbeat event on an interval.\n- Assign monotonic event ids; include them in the SSE `id:` field.\n- On reconnect with `Last-Event-ID` / `?after=`, send only events after that id.\n- If the id is gone from the buffer, return a defined recovery (snapshot or error asking for full refetch).\n",
     "idLabel": "14",
     "theory": ""
   }

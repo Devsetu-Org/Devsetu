@@ -28,7 +28,7 @@ for _ in $(seq 1 8); do box_ok "ss -Htln 'sport = :9090' | grep -q ." && break; 
 box_ok "ss -Htln 'sport = :9090' | grep -q ." || fail "nothing listens on port 9090 (restart payment-handler after changing its env file)"
 ok "payment-handler on :9090"
 
-box_ok "/opt/order-processor/bin/check-payments" || fail "/opt/order-processor/bin/check-payments still can't reach payment-handler"
-ok "order-processor reaches payment-handler"
+box_ok "/opt/order-svc/bin/check-payments" || fail "/opt/order-svc/bin/check-payments still can't reach payment-handler"
+ok "order-svc reaches payment-handler"
 
 pass "order can reach payment"

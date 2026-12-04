@@ -14,7 +14,7 @@ grep -qE 'hook input priority (filter|0); policy drop;' <<<"$ruleset" \
   || fail "the live ruleset has no input chain with policy drop (did you load it? sudo systemctl restart nftables)"
 ok "default-deny input chain loaded"
 
-for s in order-processor metrics-exporter order-cache; do
+for s in order-svc metrics-exporter order-cache; do
   [[ "$(in_box "systemctl is-active $s 2>/dev/null || true")" == active ]] || fail "$s must keep running — block it with the firewall, don't stop it"
 done
 
@@ -35,7 +35,7 @@ EOF
 probe() { box_ok "nsenter --net=/run/netns/dlprobe nc -z -w 2 10.250.0.1 $1"; }
 
 probe 22 || fail "port 22 (ssh) is blocked from outside — keep it open or you'll lock yourself out"
-probe 8080 || fail "port 8080 (order-processor) is blocked from outside"
+probe 8080 || fail "port 8080 (order-svc) is blocked from outside"
 ! probe 6379 || fail "port 6379 (order-cache) is reachable from outside"
 ! probe 9100 || fail "port 9100 (metrics-exporter) is reachable from outside"
 ok "from outside: 22 and 8080 open, 6379 and 9100 blocked"

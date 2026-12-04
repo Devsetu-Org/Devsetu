@@ -85,10 +85,10 @@ const FLAVORS: Record<BoxFlavor, Flavor> = {
     pool: 'linux',
     // v0.6+ includes git (required for SE Git labs; boxes have no egress for apt).
     // Prefer LINUX_LAB_IMAGE (ECR in prod). Docker Hub push may be unavailable locally.
-    image: process.env.LINUX_LAB_IMAGE || '204098850303.dkr.ecr.ap-south-2.amazonaws.com/devlabs/linux-lab:v0.6',
+    image: process.env.LINUX_LAB_IMAGE || '204098850303.dkr.ecr.ap-south-2.amazonaws.com/devlabs/linux-lab:v0.7',
     resources: {
       requests: { cpu: '25m', memory: '64Mi', ephemeral: '256Mi' },
-      limits: { cpu: '250m', memory: '256Mi', ephemeral: '2Gi' },
+      limits: { cpu: '100m', memory: '200Mi', ephemeral: '2Gi' },
     },
     tmpSize: '512Mi',
     docker: false,
@@ -98,11 +98,15 @@ const FLAVORS: Record<BoxFlavor, Flavor> = {
    * ~12 boxes per t4g.medium (deploy/eks/karpenter/nodepool-docker.yaml). An idle box uses
    * ~46 Mi and a solved lab at most ~232 Mi (three Python services); image pulls take ~1 core
    * for a few seconds. The ephemeral limit covers the 10Gi /var/lib/docker emptyDir.
+   *
+   * Pilot / pre-signoff: DOCKER_LAB_POOL=linux (default) schedules on labs-linux-elastic so we
+   * do not wake a second NodePool. After Docker track signoff, set DOCKER_LAB_POOL=docker and
+   * restore the dedicated 100Gi pool before opening the public pilot.
    */
   docker: {
     nsPrefix: 'dk-',
     component: 'docker-lab',
-    pool: 'docker',
+    pool: (process.env.DOCKER_LAB_POOL || 'linux').trim() === 'docker' ? 'docker' : 'linux',
     image: process.env.DOCKER_LAB_IMAGE || 'devsetu/docker-lab:v0.2',
     resources: {
       requests: { cpu: '100m', memory: '256Mi', ephemeral: '1Gi' },
@@ -135,6 +139,8 @@ function playgroundNamespace(userName: string): string {
 function namespaceYaml(ns: string, flavor: BoxFlavor): string {
   const f = FLAVORS[flavor];
   const mirrorLabel = f.docker ? '\n    devlabs.io/registry-mirror: client' : '';
+  // Hub pull-through (registry-mirror) plus the plain lab-images registry that hosts
+  // DevSetu app images not yet published to Docker Hub.
   const mirrorEgress = f.docker
     ? `
     - to:
@@ -142,8 +148,10 @@ function namespaceYaml(ns: string, flavor: BoxFlavor): string {
             matchLabels:
               kubernetes.io/metadata.name: ${MIRROR_NAMESPACE}
           podSelector:
-            matchLabels:
-              app: registry-mirror
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [registry-mirror, lab-images]
       ports:
         - {protocol: TCP, port: 5000}`
     : '';
@@ -188,6 +196,62 @@ spec:
 
 function labelValue(raw: string): string {
   return raw.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 63).replace(/[^A-Za-z0-9]+$/, '');
+}
+
+/** Default box hostname: EC2-style private DNS under .devsetu. */
+const DEFAULT_BOX_HOSTNAME = 'ip-10-42-3-18.ap-south-1.compute.devsetu';
+
+/**
+ * Pod.spec.hostname must be a DNS label (no dots). Packs may set an AWS-style FQDN
+ * like ip-10-42-3-18.ap-south-1.compute.devsetu; the first label goes on the pod and
+ * applyBoxHostname sets the full name inside the container so `hostname` matches.
+ */
+function podHostnameLabel(hostname: string): string {
+  const first = String(hostname || '').trim().split('.')[0].toLowerCase();
+  const label = first.replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
+  return label || 'lab-box';
+}
+
+function escapeShellSingleQuotes(value: string): string {
+  return value.replace(/'/g, `'\\''`);
+}
+
+/** Make `hostname` print the pack FQDN (k8s only accepts the short label on the pod). */
+async function applyBoxHostname(ns: string, hostname: string): Promise<void> {
+  const fqdn = String(hostname || '').trim();
+  if (!fqdn.includes('.')) return;
+  const short = podHostnameLabel(fqdn);
+  const q = escapeShellSingleQuotes(fqdn);
+  const qs = escapeShellSingleQuotes(short);
+  // Privileged boxes can sethostname; unprivileged free-tier boxes cannot (no CAP_SYS_ADMIN),
+  // so fall back to a /usr/bin/hostname shim that prints the FQDN.
+  const script = `
+set -eu
+FQDN='${q}'
+SHORT='${qs}'
+printf '%s\\n' "$FQDN" > /etc/hostname
+if ! grep -Fq "$FQDN" /etc/hosts 2>/dev/null; then
+  printf '127.0.1.1\\t%s %s\\n' "$FQDN" "$SHORT" >> /etc/hosts
+fi
+if hostname "$FQDN" 2>/dev/null; then
+  exit 0
+fi
+if [ -x /usr/bin/hostname ] && [ ! -e /usr/bin/hostname.devsetu-real ]; then
+  mv /usr/bin/hostname /usr/bin/hostname.devsetu-real
+fi
+cat > /usr/bin/hostname <<'EOF'
+#!/bin/sh
+case "$1" in
+  -f|--fqdn|'') echo '${q}' ;;
+  *) exec /usr/bin/hostname.devsetu-real "$@" ;;
+esac
+EOF
+chmod 755 /usr/bin/hostname
+`;
+  await k8s.kubectlOk(
+    ['exec', '-n', ns, BOX_POD, '-c', BOX_CONTAINER, '--', 'bash', '-lc', script],
+    { timeoutMs: 15_000 },
+  );
 }
 
 /**
@@ -267,7 +331,7 @@ metadata:
     karpenter.sh/do-not-disrupt: "true"${cgroupAnnotation}
 spec:
   hostUsers: false
-  hostname: ${spec.hostname || 'order-box'}
+  hostname: ${podHostnameLabel(spec.hostname || DEFAULT_BOX_HOSTNAME)}
   automountServiceAccountToken: false
   enableServiceLinks: false
   terminationGracePeriodSeconds: ${f.docker ? 20 : 10}
@@ -368,7 +432,7 @@ async function recreateBox(
   spec?: LinuxBoxSpec,
   onPhase?: (message: string) => void,
 ): Promise<void> {
-  onPhase?.('Creating your machine');
+  onPhase?.('Creating your lab machine');
   await ensureNamespace(ns, flavor);
   await k8s.kubectlOk(
     ['delete', 'pod', BOX_POD, '-n', ns, '--ignore-not-found', `--grace-period=${DELETE_GRACE_S}`,
@@ -379,7 +443,7 @@ async function recreateBox(
     input: boxPodYaml(ns, challengeId, flavor, spec),
     timeoutMs: 30_000,
   });
-  onPhase?.('Waiting for your machine to start');
+  onPhase?.('Waiting until your lab machine is ready');
   const ready = await k8s.runKubectl(
     ['wait', '--for=condition=Ready', `pod/${BOX_POD}`, '-n', ns, `--timeout=${READY_TIMEOUT_S}s`],
     { timeoutMs: (READY_TIMEOUT_S + 15) * 1000 },
@@ -387,6 +451,7 @@ async function recreateBox(
   if (ready.code !== 0) {
     throw new Error(`box not ready after ${READY_TIMEOUT_S}s: ${await describeNotReady(ns)}`);
   }
+  await applyBoxHostname(ns, spec?.hostname || DEFAULT_BOX_HOSTNAME);
   if (flavor === 'linux' && !learnerMayUseSudo(challengeId, spec)) {
     await revokeLearnerSudo(ns);
   }
@@ -823,8 +888,8 @@ function poolFor(flavor: BoxFlavor): string {
 }
 
 /** Env for setup.sh / grade.sh (see backend/challenges/linux/_lib/lab.sh). */
-function scriptEnv(): Record<string, string> {
-  return { BOX_POD, BOX_CONTAINER };
+function scriptEnv(extra?: Record<string, string>): Record<string, string> {
+  return { BOX_POD, BOX_CONTAINER, ...(extra || {}) };
 }
 
 /**
@@ -839,10 +904,35 @@ function scriptEnv(): Record<string, string> {
  */
 const EXIT_NOTICE = 'This machine stays — Submit to solve the lab. Here is a fresh shell.';
 
-function shellExecArgs(ns: string, exitNotice?: string): string[] {
+/** Safe login override (e.g. `psql`, `sqlite3 ~/lab.db`) — no shell metacharacters. */
+function sanitizeLoginCommand(raw: string | null | undefined): string | null {
+  const cmd = String(raw || '').trim();
+  if (!cmd) return null;
+  if (!/^[A-Za-z0-9_./~\s-]+$/.test(cmd) || cmd.length > 160) return null;
+  return cmd;
+}
+
+function shellSingleQuote(s: string): string {
+  return `'${String(s).replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Interactive login as learner. Optional loginCommand replaces the bare shell
+ * (Databases labs drop into `psql` / sqlite so the right panel is the DB REPL).
+ * Exit still respawns the same entrypoint.
+ */
+function shellExecArgs(
+  ns: string,
+  exitNotice?: string,
+  loginCommand?: string | null,
+): string[] {
   const notice = String(exitNotice || EXIT_NOTICE).replace(/'/g, '');
+  const login = sanitizeLoginCommand(loginCommand);
+  const inner = login
+    ? `runuser -l ${LEARNER_USER} -c ${shellSingleQuote(login)}`
+    : `runuser -l ${LEARNER_USER}`;
   const relaunch =
-    `while :; do if runuser -l ${LEARNER_USER}; then `
+    `while :; do if ${inner}; then `
     + `printf '\\033[A\\033[2K\\r\\033[38;5;179m${notice}\\033[0m\\n'; `
     + `else sleep 1; fi; done`;
   return ['exec', '-it', '-n', ns, BOX_POD, '-c', BOX_CONTAINER, '--', 'bash', '-c', relaunch];
@@ -916,6 +1006,31 @@ async function writeLearnerFile(
   return { path: relPath };
 }
 
+/** Write Investigation answers into ~/answers for grade.sh (as learner). */
+async function writeInvestigationAnswers(
+  ns: string,
+  answers: Record<string, string>,
+): Promise<void> {
+  const lines = Object.entries(answers || {}).map(([key, value]) => {
+    const safeKey = String(key).replace(/[^A-Za-z0-9._-]/g, '_');
+    // Exact bytes for multi-line pastes; one trailing newline if the field omitted it.
+    let body = String(value ?? '');
+    if (body.length > 0 && !body.endsWith('\n')) body += '\n';
+    const b64 = Buffer.from(body, 'utf8').toString('base64');
+    return `printf '%s' '${b64}' | base64 -d > "/home/${LEARNER_USER}/answers/${safeKey}"`;
+  });
+  const script = [
+    `install -d -o ${LEARNER_USER} -g ${LEARNER_USER} -m 755 /home/${LEARNER_USER}/answers`,
+    `rm -f /home/${LEARNER_USER}/answers/*`,
+    ...lines,
+    `chown -R ${LEARNER_USER}:${LEARNER_USER} /home/${LEARNER_USER}/answers`,
+  ].join('\n');
+  await k8s.kubectlOk(
+    ['exec', '-n', ns, BOX_POD, '-c', BOX_CONTAINER, '--', 'bash', '-c', script],
+    { timeoutMs: 30_000 },
+  );
+}
+
 module.exports = {
   BOX_POD,
   LEARNER_USER,
@@ -935,4 +1050,5 @@ module.exports = {
   PlaygroundFileError,
   readLearnerFile,
   writeLearnerFile,
+  writeInvestigationAnswers,
 };

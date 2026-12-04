@@ -21,7 +21,7 @@ export const LINUX_READINGS: K8sReading[] = [
     showBlogStamp: true,
     gatedByChallengeId: 'linux-00-first-shift-on-the-order-box',
     lede:
-      'The **order box** is a Linux server with no desktop. You get a text prompt. This post is the map of that machine: what Linux is, what the prompt is telling you, and which folder holds config, people, apps, and logs.',
+      'A Linux server has no desktop. You get a text prompt. This post is the map of that machine: what Linux is, what the prompt is telling you, and which folder holds config, people, apps, and logs.',
     sections: [
       {
         id: 'what-is-linux',
@@ -140,7 +140,7 @@ export const LINUX_READINGS: K8sReading[] = [
           flush: true,
         },
         after: [
-          'After you connect, the shell prints a prompt. **`learner@order-box:~$`** is three facts: who you are, which machine this is, and which folder you are in. **`$`** means a normal user. **`#`** means **root**, the account that can change the whole machine.',
+          'After you connect, the shell prints a prompt. **`learner@ops-01:~$`** is three facts: who you are, which machine this is, and which folder you are in. **`$`** means a normal user. **`#`** means **root**, the account that can change the whole machine.',
           'Three commands print the same facts. **`whoami`** is the user. **`hostname`** is the machine. **`pwd`** is the folder, with **`~`** written out in full.',
         ],
         code: {
@@ -148,7 +148,7 @@ export const LINUX_READINGS: K8sReading[] = [
           code: `whoami
 # learner
 hostname
-# order-box
+# ops-01
 pwd
 # /home/learner`,
         },
@@ -156,7 +156,7 @@ pwd
           headers: ['Prompt part', 'Meaning'],
           rows: [
             ['`learner`', 'The user you are logged in as'],
-            ['`@order-box`', 'The machine (hostname)'],
+            ['`@ops-01`', 'The machine (hostname)'],
             ['`~`', 'The current folder. `~` is your home, here `/home/learner`'],
             ['`$`', 'A normal user. `#` would mean root'],
           ],
@@ -262,9 +262,9 @@ pwd
       'An **absolute** path starts at **`/`** and works from any folder. A **relative** path starts where you stand.',
     ],
     relatedLabsIntro:
-      'The first lab asks you to read this map on the order box. The next post is how you list, copy, and find files.',
+      'The first lab asks you to read this map on the host. The next post is how you list, copy, and find files.',
     relatedLabs: [
-      { challengeId: 'linux-00-first-shift-on-the-order-box', label: 'First Shift on the Order Box' },
+      { challengeId: 'linux-00-first-shift-on-the-order-box', label: 'First Shift on the Host' },
     ],
   },
   {

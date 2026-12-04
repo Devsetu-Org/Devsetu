@@ -31,7 +31,7 @@
   },
   "platformSpec": {
     "box": {
-      "hostname": "notification-box"
+      "hostname": "ip-10-42-7-41.ap-south-1.compute.devsetu"
     },
     "setup": {
       "script": "setup.sh"

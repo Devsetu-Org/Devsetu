@@ -1,9 +1,12 @@
-# The Linux module's NRI plugin (deploy/eks/linux/nri-cgroup-rw.yaml), on labs-docker nodes.
+# The Linux module's NRI plugin (deploy/eks/linux/nri-cgroup-rw.yaml), for Docker boxes.
 # Docker boxes need the writable cgroupfs twice over: systemd boots from it, and dockerd
 # creates a cgroup per learner container under the box's own cgroup.
 #
 # A separate DaemonSet so `eks-linux.sh down` and `eks-docker.sh down` each remove only
-# their own.
+# their own. Schedules on pool=docker and pool=linux (pilot: Docker boxes may land on
+# labs-linux while DOCKER_LAB_POOL=linux). Do not run this DS on a node that already has
+# nri-cgroup-rw (linux) if both would conflict — for linux-pool Docker, prefer relying on
+# nri-linux and leave this DS for the dedicated docker pool.
 apiVersion: v1
 kind: Namespace
 metadata:

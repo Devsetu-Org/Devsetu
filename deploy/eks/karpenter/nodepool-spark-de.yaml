@@ -1,15 +1,15 @@
-# Elastic Data Engineer Spark capacity on top of the labs-spark-de managed node
-# group (always-on base, env.sh). Same shape as labs-spark-elastic / t4g.medium,
-# but labeled and tainted spark-de so Platforms Spark and DE Spark do not share
-# nodes. Karpenter buys a node when a DE Spark pod is Pending and removes it
-# when empty.
+# Data Engineer Spark Submit capacity (tier=elastic, t4g.medium).
+# Managed base labs-spark-de is 1× t4g.small (tier=base) for functional Runs.
+# Submit pods select tier=elastic so they never land on the small base; Karpenter
+# buys this medium when those pods are Pending and removes it when empty.
+# Labeled/tainted spark-de so Platforms Spark (pool=spark) does not share nodes.
 #
-# t4g.medium is 2 vCPU / 4 GiB. Perf labs (skew / spill) use fat Parquet and
-# local shuffle spill — disk matches platforms Spark (50 GiB). maxPods 8 =
-# 4 DaemonSets + 4 slots; memory is the real cap.
-# Keep maxPods / kubeReserved / podPidsLimit / disk in sync with EKS_SPARK_DE_* in env.sh.
+# t4g.medium is 2 vCPU / 4 GiB. Perf / Submit shapes need the headroom; disk 50 GiB
+# for shuffle spill + image layers. maxPods 8 = 4 DaemonSets + 4 slots.
+# Keep maxPods / kubeReserved / podPidsLimit / disk in sync with submit needs
+# (base small shape is EKS_SPARK_DE_* in env.sh for the managed NG only).
 #
-# Pods must select and tolerate devlabs.io/pool=spark-de or they stay Pending.
+# Pods must select and tolerate devlabs.io/pool=spark-de (+ tier) or stay Pending.
 apiVersion: karpenter.k8s.aws/v1
 kind: EC2NodeClass
 metadata:
@@ -97,9 +97,10 @@ spec:
           operator: In
           values: ["t4g.medium"]
       expireAfter: 720h
-  # Up to 1 extra t4g.medium (2 vCPU) on top of the base (lean launch cap).
+  # Each Submit packs 1 driver + 2 executors onto one t4g.medium via fractional
+  # coreRequest (~0.6 CPU each). Cap at 3 mediums (6 vCPU) for concurrent Submits.
   limits:
-    cpu: "2"
+    cpu: "6"
   disruption:
     consolidationPolicy: WhenEmpty
     consolidateAfter: 5m

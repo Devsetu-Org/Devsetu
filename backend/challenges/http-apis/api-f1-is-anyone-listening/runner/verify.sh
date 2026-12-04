@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -u
-PORT="${TASKBUDDY_PORT:-8080}"
+PORT="${TRAVELBUDDY_PORT:-8080}"
 BASE="http://127.0.0.1:${PORT}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-SVC="$ROOT/taskbuddy"
-export TASKBUDDY_PORT="$PORT"
+SVC="$ROOT/travelbuddy"
+export TRAVELBUDDY_PORT="$PORT"
 fail_case(){ echo "FAIL $1"; FAILED=1; }
 pass_case(){ echo "PASS $1"; }
 echo "PHASE wait"; echo "Waiting for resources… (runner ready)"
-echo "PHASE preexec"; echo "Starting the TaskBuddy server…"
+echo "PHASE preexec"; echo "Starting the TravelBuddy server…"
 [[ -f "$SVC/main.py" || -f "$SVC/main.go" ]] || { echo "FAIL service_present"; exit 1; }
 fuser -k "${PORT}/tcp" 2>/dev/null || true; sleep 0.2
 LANG="$(tr -d '[:space:]' < "$ROOT/LANGUAGE" 2>/dev/null || true)"

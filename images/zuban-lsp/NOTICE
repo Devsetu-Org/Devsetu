@@ -1,0 +1,13 @@
+Zuban Language Server
+=====================
+
+This image includes Zuban (https://zubanls.com / https://docs.zubanls.com),
+a Python language server and type checker.
+
+Zuban is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+Source: https://github.com/zubanls/zuban
+
+If you use DevSetu language intelligence in a lab, you are interacting with
+Zuban over the network. Corresponding source for the Zuban version packaged
+here is available at the upstream repository above. Any DevSetu modifications
+to Zuban itself (if any) will be published alongside this NOTICE.

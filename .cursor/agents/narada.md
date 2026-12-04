@@ -15,7 +15,7 @@ Current understanding (re-verify, the product moves fast):
 - **Core idea:** engineers learn by doing: solving *real production incidents* and building systems in live workspaces instead of toy puzzles, quizzes, or videos.
 - **Tracks shipped so far:**
   - **Spark:** data-engineering incidents on a real Spark platform with MinIO-backed workspaces, graded by Run/Submit against golden outputs. Includes a Spark primer and a playground.
-  - **Kubernetes:** 40+ progressive labs on a realistic payments/orders microservice system (order-processor, payment-handler, notification-service). They cover kubectl basics, rollouts, canary and blue-green, Helm, storage, scheduling, security, and zero-downtime drains.
+  - **Kubernetes:** 40+ progressive labs on a realistic payments/orders microservice system (order-svc, payment-handler, notification-service). They cover kubectl basics, rollouts, canary and blue-green, Helm, storage, scheduling, security, and zero-downtime drains.
   - **Project modules:** build-it-yourself systems projects (for example a TCP server or an event loop).
 - **Engagement:** profiles, progress tracking, per-track leaderboards.
 - **Audience:** engineers who want to level up with hands-on, production-grade practice. This includes students and early-career devs bridging the gap to their first real job, and working engineers picking up Spark, Kubernetes, or systems skills. Do not target hiring teams or position DevSetu as an interview/assessment tool.

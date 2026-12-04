@@ -2,8 +2,8 @@
   "id": "api-11-slow-service-hangs-scorecard",
   "number": 650,
   "finalized": false,
-  "title": "One Slow Service Hangs Every List",
-  "description": "**SITUATION:**\n\nWhen `reminders/` slows down, every list screen in `taskbuddy/` hangs until the gateway times out. Add client deadlines and retry **only** retryable failures. Do not retry a clean `NOT_FOUND`.\n\n**YOUR TASK:**\n\n1. Client deadline budget (e.g. 200–500ms) on `GetReminders`.\n2. On deadline exceeded, fail fast with a clear error on the list HTTP path (504/503) — do not hang.\n3. Retry `UNAVAILABLE` / `DEADLINE_EXCEEDED` with capped attempts + jitter; **never** retry `NOT_FOUND`.\n4. **Submit**.\n",
+  "title": "Keep the Trip Notes Call Fast",
+  "description": "**SITUATION:**\n\nWhen `notes/` slows down, every trip screen that loads notes hangs until something upstream times out. Add a client **deadline** on `GetNotes` and retry **only** retryable failures. Do not retry a clean `NOT_FOUND`.\n\n**YOUR TASK:**\n\n1. Put a short deadline budget on `GetNotes` from `travelbuddy/`.\n2. On deadline exceeded, fail fast on the HTTP path that loads notes — do not hang.\n3. Retry `UNAVAILABLE` / `DEADLINE_EXCEEDED` with a capped attempt count; never retry `NOT_FOUND`.\n",
   "difficulty": "L2",
   "tags": [
     "http-apis",
@@ -11,9 +11,10 @@
     "deadlines",
     "retries",
     "grpc",
-    "chapter-service-to-service-rpc",
     "code-lab",
-    "taskbuddy"
+    "travelbuddy",
+    "chapter-explore",
+    "grpc"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -23,27 +24,29 @@
   },
   "problemStatement": {
     "hints": [
-      "Deadlines are contagious — an unbounded wait poisons the whole list path.",
-      "Not every error is retryable; NOT_FOUND should be a single attempt.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "A deadline is a budget the client sets; without one, a slow notes/ owns your trip page.",
+      "NOT_FOUND is a final answer — retrying it just wastes attempts.",
+      "Submit runs slow-once, not-found, and unavailable-then-ok scenarios."
     ],
-    "overview": "A slow reminders/ process hangs every list screen — add deadlines on the taskbuddy/ client and retry only safe codes.",
-    "brief": "Client deadline on GetReminders in taskbuddy/; retry UNAVAILABLE; never retry NOT_FOUND.",
-    "solution": "# Solution — One Slow Service Hangs Every Scorecard\n\nSee solution/README.md.\n\n**Submit** in the editor.\n",
+    "overview": "Slow notes/ hangs every trip screen — client deadlines and retry only what is safe.",
+    "brief": "Deadline on GetNotes; fail fast; retry UNAVAILABLE only; never NOT_FOUND.",
+    "solution": "# Solution — Keep the Trip Notes Call Fast\n\n- Set a short deadline (e.g. 200–500ms) on the gRPC call.\n- Map deadline exceeded to a clear HTTP 503/504 on the notes path.\n- Retry policy: UNAVAILABLE / DEADLINE_EXCEEDED only, capped attempts; NOT_FOUND → one attempt.\n",
     "idLabel": "11",
     "theory": ""
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scorecard-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",

@@ -1,0 +1,97 @@
+# System-pool overflow: one t4g.small when the managed system-k8s medium is full.
+# Same label (devlabs.io/pool=system) and CriticalAddonsOnly taint as the managed
+# base, so add-ons / Karpenter / Spark Platform / Kyverno can land here.
+# Managed NG stays max=1 (t4g.medium); this NodePool is the only path to a 2nd system node.
+#
+# Apply from eks-karpenter.sh (always — even when EKS_KARPENTER_LABS_POOL=0).
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: system-elastic
+spec:
+  role: KarpenterNodeRole-devlabs
+  amiSelectorTerms:
+    - alias: al2023@latest
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: devlabs
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: devlabs
+  kubelet:
+    maxPods: 21
+    kubeReserved:
+      cpu: 70m
+      memory: 486Mi
+      ephemeral-storage: 1Gi
+  userData: |
+    MIME-Version: 1.0
+    Content-Type: multipart/mixed; boundary="BOUNDARY"
+
+    --BOUNDARY
+    Content-Type: application/node.eks.aws
+
+    apiVersion: node.eks.aws/v1alpha1
+    kind: NodeConfig
+    spec:
+      kubelet:
+        config:
+          podPidsLimit: 1024
+    --BOUNDARY
+    Content-Type: text/x-shellscript; charset="us-ascii"
+
+    #!/bin/bash
+    printf 'kernel.io_uring_disabled = 2\n' > /etc/sysctl.d/90-devlabs-learner.conf
+    sysctl -p /etc/sysctl.d/90-devlabs-learner.conf
+    --BOUNDARY--
+  metadataOptions:
+    httpEndpoint: enabled
+    httpProtocolIPv6: disabled
+    httpPutResponseHopLimit: 1
+    httpTokens: required
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 25Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
+  tags:
+    devlabs.io/pool: system
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: system-elastic
+spec:
+  template:
+    metadata:
+      labels:
+        devlabs.io/pool: system
+        devlabs.io/tier: elastic
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: system-elastic
+      taints:
+        - key: CriticalAddonsOnly
+          value: "true"
+          effect: NoSchedule
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["arm64"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["t4g.small"]
+      expireAfter: 720h
+  # One t4g.small (2 vCPU) — the only overflow beside the managed medium.
+  limits:
+    cpu: "2"
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 5m

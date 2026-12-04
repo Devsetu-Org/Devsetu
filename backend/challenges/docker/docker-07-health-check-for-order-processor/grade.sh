@@ -2,18 +2,18 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 trap grade_cleanup EXIT
 
-image=quickbyte/order-processor:1.4
+image=quickbyte/order-svc:1.4
 run=op-14
 
 wait_docker
 
-image_exists "$image" || fail "no image $image (docker build -t $image ~/order-processor)"
+image_exists "$image" || fail "no image $image (docker build -t $image ~/order-svc)"
 [[ "$(container_env "$image" APP_VERSION)" == v1.4 ]] || fail "set ENV APP_VERSION=v1.4"
 ok "image $image built"
 
 label() { inspect "$image" "{{index .Config.Labels \"$1\"}}"; }
-[[ "$(label org.opencontainers.image.title)" == order-processor ]] \
-  || fail "label org.opencontainers.image.title must be order-processor"
+[[ "$(label org.opencontainers.image.title)" == order-svc ]] \
+  || fail "label org.opencontainers.image.title must be order-svc"
 [[ "$(label org.opencontainers.image.version)" == 1.4 ]] || fail "label org.opencontainers.image.version must be 1.4"
 [[ "$(label com.quickbyte.team)" == orders ]] || fail "label com.quickbyte.team must be orders"
 ok "labels"
@@ -48,4 +48,4 @@ container_exists "$run" || fail "no container named $run"
 wait_health "$run" healthy 45 || fail "$run is not healthy (docker ps; docker inspect --format '{{json .State.Health}}' $run)"
 ok "$run is healthy"
 
-pass "order-processor reports its own health"
+pass "order-svc reports its own health"

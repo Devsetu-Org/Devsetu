@@ -663,20 +663,26 @@ function SystemdUnitAnim({ animate }: { animate: boolean }): JSX.Element {
       <p className="git-motion-thesis">
         A <strong>unit file</strong> tells systemd what to start, restart, and watch.
       </p>
-      <div className="linux-motion-systemd">
-        <div className="linux-motion-systemd-card" data-s="1">
+      <div className="linux-motion-flow linux-motion-flow--systemd">
+        <div className="linux-motion-flow-step" data-step="1">
           <span className="git-motion-kicker">Unit</span>
-          <code>app.service</code>
+          <code className="linux-motion-path-code">app.service</code>
           <em>ExecStart · Restart</em>
         </div>
-        <div className="linux-motion-flow-arrow">→</div>
-        <div className="linux-motion-systemd-card" data-s="2">
+        <div className="linux-motion-flow-arrow">
+          <i />
+          <span>defines</span>
+        </div>
+        <div className="linux-motion-flow-step" data-step="2">
           <span className="git-motion-kicker">systemd</span>
           <strong>supervisor</strong>
           <em>start · stop · enable</em>
         </div>
-        <div className="linux-motion-flow-arrow">→</div>
-        <div className="linux-motion-systemd-card" data-s="3">
+        <div className="linux-motion-flow-arrow">
+          <i />
+          <span>runs</span>
+        </div>
+        <div className="linux-motion-flow-step" data-step="3">
           <span className="git-motion-kicker">Process</span>
           <strong>your app</strong>
           <em>PID under the unit</em>
@@ -693,21 +699,37 @@ function JournalFlowAnim({ animate }: { animate: boolean }): JSX.Element {
     animate,
     <>
       <p className="git-motion-thesis">
-        <strong>journalctl</strong> reads the unit’s log stream — not a random text file you hunt for.
+        <strong>journalctl</strong> reads the unit&apos;s log stream — not a random text file you hunt for.
       </p>
-      <div className="linux-motion-journal">
-        <div className="linux-motion-journal-unit">
+      <div className="linux-motion-flow linux-motion-flow--journal">
+        <div className="linux-motion-flow-step" data-step="1">
           <span className="git-motion-kicker">Unit</span>
-          <code>app.service</code>
+          <code className="linux-motion-path-code">app.service</code>
+          <em>prints to stdout / stderr</em>
         </div>
-        <div className="linux-motion-flow-arrow">→</div>
-        <div className="linux-motion-journal-stream">
+        <div className="linux-motion-flow-arrow">
+          <i />
+          <span>streams into</span>
+        </div>
+        <div className="linux-motion-flow-step linux-motion-flow-step--journal" data-step="2">
           <span className="git-motion-kicker">Journal</span>
           <div className="linux-motion-journal-lines">
-            <i>started</i>
-            <i>listening :8080</i>
-            <i className="is-err">failed health check</i>
+            <span data-line="1">started</span>
+            <span data-line="2">listening :8080</span>
+            <span data-line="3" className="is-err">
+              failed health check
+            </span>
           </div>
+          <em>one stream per unit</em>
+        </div>
+        <div className="linux-motion-flow-arrow">
+          <i />
+          <span>read with</span>
+        </div>
+        <div className="linux-motion-flow-step" data-step="3">
+          <span className="git-motion-kicker">journalctl</span>
+          <code className="linux-motion-path-code">-u app.service</code>
+          <em>status · -f · --since</em>
         </div>
       </div>
       <p className="git-motion-footnote">journalctl -u app.service -f follows new lines as they appear.</p>

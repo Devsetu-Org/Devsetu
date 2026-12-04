@@ -1,0 +1,64 @@
+---
+description: Structuring and voice rules for Software Engineer Databases blogs (B0+)
+globs: frontend/src/constants/databasesReadings.ts,frontend/src/components/DatabasesReadingAnims.tsx
+alwaysApply: false
+---
+
+# Databases blogs (Software Engineer track)
+
+Apply when editing Databases reading copy or blog figures. Audience is beginners who may know HTTP basics; scope stays teaching-complete, language stays plain. Curriculum and lab clubbing live in `docs/databases-blogs-curriculum.md`. Mirror Docker (`.cursor/rules/docker-blogs.mdc`) and HTTP (`.cursor/rules/http-apis-blogs.mdc`).
+
+## Voice
+
+- Prefer everyday words over jargon. Introduce the idea first, then the SQL/DB term (`shared durable memory` → later `database`; `keep only the matching rows` → later `WHERE`; `link between tables` → later `foreign key` / `JOIN`).
+- Lede under the title sets *why / what this post covers* — never open with a full graded `SELECT` or ShowSpot ticket filters.
+- When a code sample introduces an opaque keyword (`JOIN`, `HAVING`, `BEGIN`, `EXPLAIN`), explain it in plain language next to the sample.
+- **Code blocks: max 3–4 statements** (short SQL). Blank line between statements when showing a sequence. Comment each non-obvious line.
+- Link back to HTTP ideas the reader may know (request → response, status codes) when teaching API → database, without re-teaching HTTP.
+
+## Structure
+
+- **Concept blogs, never lab mirrors.** A blog teaches an idea in depth (how it works, why it exists, what goes wrong). It never walks a specific lab, planted bug, or graded task, and never has a capstone/incident write-up of its own.
+- One blog per topic, clubbing adjacent labs — never one blog per lab.
+- One job per `h2`: one question, one answer.
+- **Free-flowing narrative.** Each section opens from the question the previous one left. Start from the problem, then the idea, then the SQL/DB term (B0 is the model: database = data on disk → DBMS = installed software → instance = running process → SQL → relational table/row/column).
+- **Explain → figure → practice takeaway.**
+- **Figures: exactly 2 animations per blog** (`db-*` in `DatabasesReadingAnims.tsx`). **B0 opener may use up to 4.**
+- **Callout boxes: max 2 per blog**, body 2–3 sentences (rule + why + what to do).
+- Takeaways: 3–4 concrete bullets in beginner language.
+- Next-step sections are a short bridge paragraph only.
+
+## Chapter split (B0–B9)
+
+- **B0 (`what-is-a-database`)** — foundations: database vs DBMS, **psql client → Postgres server** for Part A labs, SQL intro, relational table/row/column, light FK tease. No GROUP BY, transactions, indexes, or JOIN.
+- **B0b (`sql-and-psql-basics`)** — cheat-sheet companion after B0: SQL keywords before JOIN, psql meta-commands, lab shell basics. Reference tone, not a long narrative.
+- **B1** — related tables, INNER/LEFT JOIN, orphans.
+- **B2** — GROUP BY, aggregates, HAVING.
+- **B3** — windows + CTEs.
+- **B4** — careful DML + transactions.
+- **B5** — indexes, EXPLAIN, N+1, small DDL.
+- **B6–B7** — Part B: API → DB, constraints, counters.
+- **B8–B9** — live schema change / pools; concurrency correctness.
+- **No Capstone blog** — Chapter 6 is labs only.
+
+## Diagrams (`DatabasesReadingAnims`)
+
+- Same dark primer / brand-green language as Git, Linux, Docker, HTTP.
+- Labels match the reader’s world: `App`, `Database`, `customers`, `orders`, `Primary key` — not opaque OIDs or lab pack ids.
+- Every animation teaches one idea as a visible **asymmetry** (bad vs good, before vs after) or a **journey** (numbered steps).
+- Caption restates the idea in one skimmable sentence; the thesis line above the figure says it in plain words.
+- Motion only when it teaches; still mode must remain readable.
+- Animate only under `.db-motion:not(.git-motion--still)` (same pattern as `.http-motion`).
+
+## Examples
+
+```text
+❌ Lede: SELECT b.id FROM bookings b JOIN customers c WHERE c.phone = '9876543210'…
+✅ Lede: Before SQL labs, get three words straight — database (data on disk), DBMS (installed software), instance (running process).
+
+❌ One blog per lab: "INNER JOIN", then "LEFT JOIN orphans"
+✅ One blog: "Related tables and joins" covering both
+
+❌ Figure shows ShowSpot `show_galaxy_fri_1930` and grader columns
+✅ Figure shows generic `orders` / `customers` with a clear INNER vs LEFT asymmetry
+```

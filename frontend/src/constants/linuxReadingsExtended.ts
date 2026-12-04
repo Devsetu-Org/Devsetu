@@ -1776,7 +1776,7 @@ curl http://127.0.0.1:8085/health`,
     ],
     relatedLabsIntro: '',
     relatedLabs: [
-      { challengeId: 'linux-12-run-order-processor-as-a-service', label: 'Run Order Processor as a Service' },
+      { challengeId: 'linux-12-run-order-processor-as-a-service', label: 'Run Order-svc as a Service' },
       { challengeId: 'linux-13-restart-on-crash-start-in-order', label: 'Restart on Crash, Start in Order' },
       { challengeId: 'linux-14-debug-a-failing-unit', label: 'Debug a Failing Unit' },
     ],

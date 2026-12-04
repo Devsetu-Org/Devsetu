@@ -49,17 +49,17 @@ docker rm -f debug-nginx
 
 `docker stop` alone isn't enough: it has `--restart always`, so it would come back on the next Docker restart.
 
-## 5. order-processor can't reach payments
+## 5. order-svc can't reach payments
 
 ```bash
 docker compose up -d
-docker compose exec order-processor python -c \
+docker compose exec order-svc python -c \
   "import urllib.request as u; print(u.urlopen('http://payment-handler:8000/health').read())"
 # Name or service not known
 docker network inspect order-stack_orders-net -f '{{range .Containers}}{{.Name}} {{end}}'
 ```
 
-payment-handler sits alone on `payments-net`. Containers only resolve names of containers on a **shared** network. Put payment-handler on `orders-net` too (or add `payments-net` to order-processor).
+payment-handler sits alone on `payments-net`. Containers only resolve names of containers on a **shared** network. Put payment-handler on `orders-net` too (or add `payments-net` to order-svc).
 
 ## The fixed compose.yaml
 
@@ -85,12 +85,12 @@ services:
       timeout: 3s
       retries: 3
 
-  order-processor:
-    image: devsetu/order-processor:v1.2
+  order-svc:
+    image: devsetu/order-svc:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"
-    env_file: order-processor.env
+    env_file: order-svc.env
     networks: [orders-net]
     depends_on:
       payment-handler:

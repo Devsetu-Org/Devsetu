@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Months of Docker leftovers: exited batch containers, dangling images from repeated
 # builds, build cache, unused export volumes (one much bigger than the rest), and the
-# orders-backup volume that must survive. order-processor keeps running.
+# orders-backup volume that must survive. order-svc keeps running.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 big="export-2026-09-$((RANDOM % 9 + 20))"
 
 wait_docker
-prepull alpine:3.20 devsetu/order-processor:v1.2
+prepull alpine:3.20 devsetu/order-svc:v1.2
 
 box_script <<EOF
-docker rm -f order-processor >/dev/null 2>&1 || true
-docker run -d --name order-processor --restart unless-stopped -p 8080:8000 devsetu/order-processor:v1.2 >/dev/null
+docker rm -f order-svc >/dev/null 2>&1 || true
+docker run -d --name order-svc --restart unless-stopped -p 8080:8000 devsetu/order-svc:v1.2 >/dev/null
 for i in 1 2 3 4 5 6 7 8; do docker run --name batch-2026-09-0\$i alpine:3.20 sh -c "echo batch \$i done" >/dev/null; done
 
 rm -rf /tmp/rb && mkdir -p /tmp/rb

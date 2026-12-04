@@ -1,6 +1,6 @@
 # Solution — Memory and CPU Limits
 
-Without limits, a container can use all the memory and CPU of the machine. One runaway report job and order-processor (and the whole box) slows to a crawl, or the kernel starts killing random processes. Limits are the same **cgroups** you met in the Linux track; Docker just sets them for you.
+Without limits, a container can use all the memory and CPU of the machine. One runaway report job and order-svc (and the whole box) slows to a crawl, or the kernel starts killing random processes. Limits are the same **cgroups** you met in the Linux track; Docker just sets them for you.
 
 Docs: [Resource constraints](https://docs.docker.com/engine/containers/resource_constraints/)
 
@@ -33,8 +33,8 @@ docker run --name report-small --memory 128m --cpus 0.5 --pids-limit 64 \
 ## Limit the long-running service too
 
 ```bash
-docker run -d --name order-processor -p 8080:8000 \
-  --memory 256m --cpus 1 --pids-limit 128 devsetu/order-processor:v1.2
+docker run -d --name order-svc -p 8080:8000 \
+  --memory 256m --cpus 1 --pids-limit 128 devsetu/order-svc:v1.2
 docker stats --no-stream             # MEM USAGE / LIMIT, CPU %, PIDS
 ```
 

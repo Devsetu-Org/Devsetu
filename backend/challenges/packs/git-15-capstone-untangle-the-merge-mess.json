@@ -41,9 +41,9 @@
     "boot": {
       "heading": "Starting your Git lab",
       "phases": [
-        "Waking machines…",
-        "Creating your machine",
-        "Waiting for your machine to start",
+        "Checking for available capacity…",
+        "Creating your lab machine",
+        "Waiting until your lab machine is ready",
         "Preparing the lab"
       ]
     },

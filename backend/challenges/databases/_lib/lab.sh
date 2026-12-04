@@ -1,25 +1,39 @@
 # Shared helpers for Databases-lab setup.sh / grade.sh. Sourced, not run.
 #
-# Local-first: Postgres runs on the learner's Linux box (sandboxType linux, dev-box) with
-# the QuickBite schema. The learner writes SQL under ~/answers/ (and may poke around in
-# psql). Graders run on the backend host and reach the box only through in_box / box_*,
-# never through anything the learner controls.
+# Part A: learner-owned Postgres on the Linux box (sandboxType linux, dev-box)
+# with the **ShowSpot** schema. The learner writes SQL under ~/answers/ and works in
+# `psql` (database `showspot`). Graders run on the backend host and reach the box only
+# through in_box / box_*, never through anything the learner controls.
 #
-# Per-session secrets (business date, thresholds, wallet ids, ...) live in /root/.lab,
-# readable only by root, and are echoed into ~/ticket/TASK.md for the learner.
+# Per-session secrets live in /root/.lab, readable only by root, and are echoed into
+# ~/ticket/TASK.md for the learner.
 #
 # Env from the backend: LEARNER_NS, BOX_POD, BOX_CONTAINER, CHALLENGE_ID.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../linux/_lib/lab.sh"
 
-DBNAME=quickbite
+DBNAME=showspot
+PGDATA=/home/learner/pgdata
+PGHOST=/tmp
+# 5433 avoids clashing with the distro postgresql service on 5432 inside linux-lab.
+PGPORT=5433
+PGUSER=learner
+PGDATABASE=showspot
 ANSWERS=/home/learner/answers
 TICKET=/home/learner/ticket
 SEED=/root/.lab
 
-# Learner SQL is graded read-only unless a lab says otherwise (see answer_rows_rw).
-PG_RO_OPTS='-c default_transaction_read_only=on -c statement_timeout=30000 -c lock_timeout=5000'
-PG_RW_OPTS='-c statement_timeout=30000 -c lock_timeout=5000'
+# psql as learner against the ShowSpot database (unaligned CSV tuples).
+_psql_as_learner() {
+  # usage: _psql_as_learner <extra psql args...>
+  # stdin is forwarded when the caller uses box_stdin.
+  local extras=("$@")
+  local q
+  q="$(printf '%q ' "${extras[@]}")"
+  echo "export PATH=\"\$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1):\$PATH\"; \
+cd /tmp && runuser -u learner -- env PGHOST=$PGHOST PGPORT=$PGPORT PGUSER=$PGUSER PGDATABASE=$PGDATABASE \
+psql -h $PGHOST -p $PGPORT -U $PGUSER -d $PGDATABASE -v ON_ERROR_STOP=1 ${q}"
+}
 
 # --------------------------------------------------------------------------------------
 # Plumbing
@@ -30,70 +44,90 @@ box_stdin() {
   kubectl -n "$LEARNER_NS" exec -i "$BOX_POD" -c "$BOX_CONTAINER" -- bash -c "$1"
 }
 
-# ensure_postgres — install (if needed) and start the local cluster. Works with or
-# without systemd: unprivileged boxes run `sleep infinity` as PID 1, so we fall back to
-# pg_ctlcluster. Setup runs as root inside the box.
+# ensure_postgres — require Postgres client/server binaries (baked into linux-lab image).
 ensure_postgres() {
-  box_script <<'EOF'
-export DEBIAN_FRONTEND=noninteractive
-if ! command -v psql >/dev/null 2>&1 || ! ls /usr/lib/postgresql/*/bin/postgres >/dev/null 2>&1; then
-  apt-get update -qq
-  apt-get install -y --no-install-recommends postgresql postgresql-contrib >/dev/null
-fi
-ver=$(ls /usr/lib/postgresql | sort -V | tail -1)
-install -d -o postgres -g postgres -m 2775 /var/run/postgresql
-if ! pg_lsclusters -h 2>/dev/null | grep -q .; then
-  pg_createcluster "$ver" main
-fi
-if ! pg_isready -q; then
-  if [ -d /run/systemd/system ] && systemctl start postgresql 2>/dev/null; then
-    :
-  else
-    pg_ctlcluster "$ver" main start || true
-  fi
-fi
-for _ in $(seq 1 45); do
-  pg_isready -q && break
-  sleep 1
-done
-pg_isready -q
-EOF
-  box_ok 'pg_isready -q' || fail "PostgreSQL is not running on this machine"
+  box_ok 'ls -d /usr/lib/postgresql/*/bin >/dev/null 2>&1 && command -v psql >/dev/null' \
+    || fail "Postgres is not installed on this machine (rebuild linux-lab with postgresql)"
   bail_if_failed
 }
 
-# fresh_db_lab — wipe answers/ticket/seed, recreate the quickbite DB owned by `learner`.
-# The learner connects over the unix socket with peer auth (OS user = DB role), so a bare
-# `psql` works once PGDATABASE is exported (we add it to ~/.bashrc).
+# Compat alias — older setup scripts still call ensure_sqlite.
+ensure_sqlite() { ensure_postgres; }
+
+# fresh_db_lab — wipe answers/ticket/seed and recreate a learner-owned Postgres + empty showspot DB.
 fresh_db_lab() {
   box_script <<EOF
-rm -rf $ANSWERS $TICKET $SEED /home/learner/legacy
+set -euo pipefail
+export PATH="\$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1):\$PATH"
+rm -rf $ANSWERS $TICKET $SEED /home/learner/legacy /home/learner/showspot.db
 install -d -m 700 $SEED
 install -d -o learner -g learner -m 755 $ANSWERS $TICKET
-cd /tmp
-runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d postgres <<'SQL'
-SET client_min_messages = warning;
-DROP DATABASE IF EXISTS $DBNAME WITH (FORCE);
-DROP ROLE IF EXISTS learner;
-CREATE ROLE learner LOGIN;
-CREATE DATABASE $DBNAME OWNER learner;
-SQL
-touch /home/learner/.bashrc
-grep -q '^export PGDATABASE=' /home/learner/.bashrc || echo 'export PGDATABASE=$DBNAME' >> /home/learner/.bashrc
-chown learner:learner /home/learner/.bashrc
+
+# Stop any prior learner cluster, then wipe PGDATA.
+if [[ -d $PGDATA ]]; then
+  runuser -u learner -- env PGDATA=$PGDATA PATH="\$PATH" \
+    pg_ctl -D $PGDATA stop -m fast >/dev/null 2>&1 || true
+fi
+rm -rf $PGDATA
+install -d -o learner -g learner -m 700 $PGDATA
+
+runuser -u learner -- env PATH="\$PATH" \
+  initdb -D $PGDATA -U $PGUSER --auth-local=trust --auth-host=trust >/tmp/initdb.out 2>&1 \
+  || { echo "initdb failed"; tail -n 40 /tmp/initdb.out; exit 1; }
+
+runuser -u learner -- env PATH="\$PATH" \
+  pg_ctl -D $PGDATA -o "-p $PGPORT -k $PGHOST" -l /home/learner/pg.log start >/tmp/pg_ctl.out 2>&1 \
+  || { echo "pg_ctl start failed"; tail -n 40 /tmp/pg_ctl.out /home/learner/pg.log 2>/dev/null; exit 1; }
+
+for _ in \$(seq 1 40); do
+  runuser -u learner -- env PATH="\$PATH" pg_isready -h $PGHOST -p $PGPORT -U $PGUSER >/dev/null 2>&1 && break
+  sleep 0.25
+done
+runuser -u learner -- env PATH="\$PATH" pg_isready -h $PGHOST -p $PGPORT -U $PGUSER >/dev/null 2>&1 \
+  || { echo "pg_isready failed"; exit 1; }
+
+runuser -u learner -- env PATH="\$PATH" \
+  psql -h $PGHOST -p $PGPORT -U $PGUSER -d postgres -v ON_ERROR_STOP=1 \
+  -c "SELECT 1 FROM pg_database WHERE datname='$PGDATABASE'" | grep -q 1 \
+  || runuser -u learner -- env PATH="\$PATH" \
+       psql -h $PGHOST -p $PGPORT -U $PGUSER -d postgres -v ON_ERROR_STOP=1 \
+       -c "CREATE DATABASE $PGDATABASE;"
+
+# Shell env so a plain \`psql\` works from a login shell.
+PG_BIN=\$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)
+printf '%s\n' \
+  'export PGHOST=/tmp' \
+  'export PGPORT=5433' \
+  'export PGUSER=learner' \
+  'export PGDATABASE=showspot' \
+  "export PATH=\$PG_BIN:\$PATH" \
+  "alias db='psql'" \
+  > /home/learner/.showspot_pg.env
+chown learner:learner /home/learner/.showspot_pg.env
+touch /home/learner/.bashrc /home/learner/.profile
+for f in /home/learner/.bashrc /home/learner/.profile; do
+  grep -q 'showspot_pg.env' "\$f" 2>/dev/null \
+    || printf '\n[ -f "\$HOME/.showspot_pg.env" ] && . "\$HOME/.showspot_pg.env"\n' >> "\$f"
+done
+chown learner:learner /home/learner/.bashrc /home/learner/.profile /home/learner/pg.log 2>/dev/null || true
 EOF
 }
 
-# sql_learner  — run SQL from stdin as the learner role (owner of the DB, so seed objects
-#                belong to the learner and ALTER / CREATE INDEX work in labs).
-# sql_root     — run SQL from stdin as the postgres superuser.
-# sql_scalar   — run SQL from stdin as postgres; prints bare tuples (-A -t).
-# ref_rows     — same, comma-separated: the grader's reference result set.
-# (lock_timeout keeps a grader from hanging behind a transaction the learner left open.)
-sql_learner() { box_stdin "cd /tmp && PGOPTIONS='$PG_RW_OPTS' runuser -u learner -- psql -X -q -d $DBNAME -v ON_ERROR_STOP=1"; }
-sql_root()    { box_stdin "cd /tmp && PGOPTIONS='$PG_RW_OPTS' runuser -u postgres -- psql -X -q -d $DBNAME -v ON_ERROR_STOP=1"; }
-sql_scalar()  { box_stdin "cd /tmp && PGOPTIONS='$PG_RW_OPTS' runuser -u postgres -- psql -X -q -d $DBNAME -v ON_ERROR_STOP=1 -A -t"; }
-ref_rows()    { box_stdin "cd /tmp && PGOPTIONS='$PG_RW_OPTS' runuser -u postgres -- psql -X -q -d $DBNAME -v ON_ERROR_STOP=1 -A -t -F','"; }
+# sql_learner / sql_root — run SQL from stdin against ShowSpot Postgres.
+# sql_scalar / ref_rows — bare tuples, comma-separated (for graders).
+sql_learner() {
+  box_stdin "$(_psql_as_learner)"
+}
+sql_root() {
+  # Same cluster ownership — root reaches it via runuser learner.
+  sql_learner
+}
+sql_scalar() {
+  box_stdin "$(_psql_as_learner -A -F',' -t)"
+}
+ref_rows() {
+  box_stdin "$(_psql_as_learner -A -F',' -t)"
+}
 
 # write_ticket — ticket from stdin, owned by learner.
 write_ticket() {
@@ -124,92 +158,227 @@ pick_biz_date() {
   in_box "date -u -d '-$n days' +%F"
 }
 
-# seed_core — QuickBite base schema + data, created as `learner` (so the learner owns it).
-#
-#   customers(id, name, email)
-#   orders(id, customer_id, status, total, created_at, deleted_at)   -- no FK on customer_id
-#   order_items(id, order_id, sku, qty, price)
-#
-# Knobs (env): BIZ_DATE (required, YYYY-MM-DD), SEED_CUSTOMERS (40), SEED_ORDERS (300),
-# SEED_DAYS (12 days of history up to and including BIZ_DATE), SEED_AFTER (3 more days
-# after BIZ_DATE, so "everything from the date onward" is a wrong answer), SEED_ORPHANS (6; legacy rows pointing at a missing
-# customer — half NULL, half dangling ids), SEED_ITEMS (1; 0 skips order_items and makes
-# totals random).
-#
-# created_at is unique per order while SEED_ORDERS <= 86400, so ORDER BY created_at is
-# deterministic. Everything random is driven by a per-session setseed().
-seed_core() {
-  local ncust=${SEED_CUSTOMERS:-40} nord=${SEED_ORDERS:-300} days=${SEED_DAYS:-12}
-  local after=${SEED_AFTER:-3} orph=${SEED_ORPHANS:-6} items=${SEED_ITEMS:-1} biz=${BIZ_DATE:?BIZ_DATE is required}
-  local rs off orph_sql='' items_sql=''
-  rs="0.$(printf '%03d' "$(rand_between 100 899)")"
-  off="$(rand_between 0 86399)"
+# (Legacy orders-schema seed_core removed — Part A is ShowSpot-only.)
 
-  if (( items == 1 )); then
-    items_sql="
-INSERT INTO order_items (order_id, sku, qty, price)
-SELECT o.id,
-       'SKU-' || lpad((1 + floor(random() * 24))::int::text, 3, '0'),
-       1 + floor(random() * 3)::int,
-       round((40 + random() * 260)::numeric, 2)
-FROM orders o, generate_series(1, 1 + (o.id % 4)) k;
-UPDATE orders o SET total = s.t
-FROM (SELECT order_id, sum(qty * price) AS t FROM order_items GROUP BY order_id) s
-WHERE s.order_id = o.id;"
-  else
-    items_sql="
-UPDATE orders SET total = round((80 + random() * 1420)::numeric, 2);"
-  fi
+# use_showspot_db — point helpers at ShowSpot Postgres (default; Part A).
+use_showspot_db() {
+  DBNAME=showspot
+  PGDATABASE=showspot
+}
 
-  if (( orph > 0 )); then
-    orph_sql="
-UPDATE orders SET customer_id = NULL
-WHERE id IN (SELECT id FROM orders ORDER BY random() LIMIT $(( orph / 2 )));
-UPDATE orders SET customer_id = 90000 + id
-WHERE id IN (SELECT id FROM orders WHERE customer_id IS NOT NULL ORDER BY random() LIMIT $(( orph - orph / 2 )));"
-  fi
-
-  sql_learner <<SQL
-SELECT setseed($rs) AS seeded \\gset
-
+# seed_showspot — ShowSpot schema + fixed rows for Part A (db-00…db-14).
+# Simplified for newbies: no cities / screens / show_seat_prices tables.
+# venues.city is plain text; seats + shows hang directly off venues.
+seed_showspot() {
+  use_showspot_db
+  sql_learner <<'SQL'
+CREATE TABLE venues (
+  id   TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  city TEXT NOT NULL
+);
+CREATE TABLE seats (
+  id          TEXT PRIMARY KEY,
+  venue_id    TEXT NOT NULL REFERENCES venues(id),
+  row_label   TEXT NOT NULL,
+  seat_number INTEGER NOT NULL,
+  category    TEXT NOT NULL
+);
+CREATE TABLE movies (
+  id          TEXT PRIMARY KEY,
+  title       TEXT NOT NULL,
+  runtime_min INTEGER NOT NULL
+);
+CREATE TABLE shows (
+  id               TEXT PRIMARY KEY,
+  venue_id         TEXT NOT NULL REFERENCES venues(id),
+  movie_id         TEXT NOT NULL REFERENCES movies(id),
+  starts_at        TEXT NOT NULL,
+  base_price_cents INTEGER NOT NULL,
+  status           TEXT NOT NULL
+);
 CREATE TABLE customers (
-  id    serial PRIMARY KEY,
-  name  text NOT NULL,
-  email text NOT NULL UNIQUE
+  id    TEXT PRIMARY KEY,
+  name  TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT NOT NULL
 );
-CREATE TABLE orders (
-  id          serial PRIMARY KEY,
-  customer_id integer,
-  status      text NOT NULL,
-  total       numeric(10,2) NOT NULL DEFAULT 0,
-  created_at  timestamp NOT NULL DEFAULT now(),
-  deleted_at  timestamp
+CREATE TABLE bookings (
+  id          TEXT PRIMARY KEY,
+  show_id     TEXT NOT NULL REFERENCES shows(id),
+  customer_id TEXT NOT NULL REFERENCES customers(id),
+  status      TEXT NOT NULL,
+  total_cents INTEGER NOT NULL,
+  created_at  TEXT NOT NULL
 );
-CREATE TABLE order_items (
-  id       serial PRIMARY KEY,
-  order_id integer NOT NULL REFERENCES orders(id),
-  sku      text NOT NULL,
-  qty      integer NOT NULL,
-  price    numeric(10,2) NOT NULL
+CREATE TABLE booking_seats (
+  booking_id TEXT NOT NULL REFERENCES bookings(id),
+  seat_id    TEXT NOT NULL REFERENCES seats(id),
+  PRIMARY KEY (booking_id, seat_id)
+);
+CREATE TABLE payments (
+  id           TEXT PRIMARY KEY,
+  booking_id   TEXT,
+  amount_cents INTEGER NOT NULL,
+  status       TEXT NOT NULL,
+  created_at   TEXT NOT NULL
+);
+CREATE TABLE refunds (
+  id           TEXT PRIMARY KEY,
+  booking_id   TEXT NOT NULL REFERENCES bookings(id),
+  payment_id   TEXT NOT NULL REFERENCES payments(id),
+  amount_cents INTEGER NOT NULL,
+  created_at   TEXT NOT NULL
 );
 
-INSERT INTO customers (name, email)
-SELECT (ARRAY['Aarav','Diya','Kabir','Meera','Rohan','Isha','Vikram','Ananya','Arjun','Sana','Neel','Tara'])[1 + floor(random() * 12)::int]
-       || ' ' ||
-       (ARRAY['Sharma','Iyer','Khan','Patel','Nair','Gupta','Reddy','Menon','Bose','Rao','Das','Kapoor'])[1 + floor(random() * 12)::int],
-       'customer' || g || '@quickbite.test'
-FROM generate_series(1, $ncust) g;
+INSERT INTO venues (id, name, city) VALUES
+  ('venue_galaxy', 'Galaxy Mall Cinema', 'Bengaluru'),
+  ('venue_lake', 'Lakeside Multiplex', 'Bengaluru'),
+  ('venue_forum', 'Forum Screens', 'Hyderabad');
 
-INSERT INTO orders (customer_id, status, created_at)
-SELECT 1 + floor(random() * $ncust)::int,
-       (ARRAY['pending','pending','confirmed','delivered','delivered','delivered','cancelled'])[1 + floor(random() * 7)::int],
-       (date '$biz' + (floor(random() * ($days + $after))::int - ($days - 1))) + ((g::bigint * 7919 + $off) % 86400) * interval '1 second'
-FROM generate_series(1, $nord) g;
-$items_sql
-$orph_sql
-ANALYZE customers;
-ANALYZE orders;
-ANALYZE order_items;
+-- Galaxy: A1–A4, B1–B2 (B2 never sold), vip A1, plus C-row capacity for occupancy labs
+INSERT INTO seats (id, venue_id, row_label, seat_number, category) VALUES
+  ('seat_g1_a1', 'venue_galaxy', 'A', 1, 'standard'),
+  ('seat_g1_a2', 'venue_galaxy', 'A', 2, 'standard'),
+  ('seat_g1_a3', 'venue_galaxy', 'A', 3, 'recliner'),
+  ('seat_g1_a4', 'venue_galaxy', 'A', 4, 'recliner'),
+  ('seat_g1_b1', 'venue_galaxy', 'B', 1, 'standard'),
+  ('seat_g1_b2', 'venue_galaxy', 'B', 2, 'standard'),
+  ('seat_g2_a1', 'venue_galaxy', 'A', 1, 'vip'),
+  ('seat_lake_a1', 'venue_lake', 'A', 1, 'standard'),
+  ('seat_forum_a1', 'venue_forum', 'A', 1, 'standard');
+
+INSERT INTO movies (id, title, runtime_min) VALUES
+  ('movie_neon', 'Neon Express', 128),
+  ('movie_tide', 'Tide Runner', 110),
+  ('movie_orbit', 'Orbit Night', 142);
+
+INSERT INTO shows (id, venue_id, movie_id, starts_at, base_price_cents, status) VALUES
+  ('show_galaxy_fri_1930', 'venue_galaxy', 'movie_neon', '2026-11-28 19:30:00', 35000, 'scheduled'),
+  ('show_galaxy_sat_1430', 'venue_galaxy', 'movie_tide', '2026-11-29 14:30:00', 30000, 'scheduled'),
+  ('show_galaxy_sat_2030', 'venue_galaxy', 'movie_orbit', '2026-11-29 20:30:00', 45000, 'scheduled'),
+  ('show_lake_sun_1800', 'venue_lake', 'movie_neon', '2026-11-30 18:00:00', 32000, 'scheduled'),
+  ('show_forum_mon_1900', 'venue_forum', 'movie_tide', '2026-11-24 19:00:00', 28000, 'scheduled');
+
+INSERT INTO customers (id, name, phone, email) VALUES
+  ('cust_ria', 'Ria Mehta', '9876543210', 'ria@example.com'),
+  ('cust_arjun', 'Arjun Rao', '9988776655', 'arjun@example.com'),
+  ('cust_neha', 'Neha Shah', '9123456780', 'neha@example.com');
+
+-- db-01: cancelled bookings for Ria at Galaxy over weekend 28–29 Nov
+INSERT INTO bookings (id, show_id, customer_id, status, total_cents, created_at) VALUES
+  ('book_ria_cancel_1', 'show_galaxy_fri_1930', 'cust_ria', 'cancelled', 35000, '2026-11-28 10:15:00'),
+  ('book_ria_cancel_2', 'show_galaxy_sat_1430', 'cust_ria', 'cancelled', 30000, '2026-11-29 09:05:00'),
+  ('book_ria_ok', 'show_galaxy_sat_2030', 'cust_ria', 'confirmed', 45000, '2026-11-29 11:00:00'),
+  ('book_arjun_door_1', 'show_galaxy_fri_1930', 'cust_arjun', 'confirmed', 70000, '2026-11-27 18:00:00'),
+  ('book_arjun_door_2', 'show_galaxy_fri_1930', 'cust_arjun', 'confirmed', 35000, '2026-11-27 18:05:00'),
+  ('book_neha_cancel_other', 'show_lake_sun_1800', 'cust_neha', 'cancelled', 32000, '2026-11-28 12:00:00'),
+  ('book_week_galaxy_1', 'show_galaxy_fri_1930', 'cust_neha', 'confirmed', 35000, '2026-11-25 12:00:00'),
+  ('book_week_galaxy_2', 'show_galaxy_sat_1430', 'cust_arjun', 'confirmed', 30000, '2026-11-26 13:00:00'),
+  ('book_week_lake', 'show_lake_sun_1800', 'cust_ria', 'confirmed', 32000, '2026-11-27 14:00:00'),
+  ('book_week_forum', 'show_forum_mon_1900', 'cust_neha', 'confirmed', 28000, '2026-11-24 16:00:00'),
+  ('book_week_refunded', 'show_galaxy_sat_2030', 'cust_arjun', 'refunded', 45000, '2026-11-28 08:00:00');
+
+INSERT INTO booking_seats (booking_id, seat_id) VALUES
+  ('book_ria_cancel_1', 'seat_g1_a1'),
+  ('book_ria_cancel_2', 'seat_g1_a2'),
+  ('book_ria_ok', 'seat_g2_a1'),
+  ('book_arjun_door_1', 'seat_g1_a3'),
+  ('book_arjun_door_1', 'seat_g1_a4'),
+  ('book_arjun_door_2', 'seat_g1_b1'),
+  ('book_neha_cancel_other', 'seat_lake_a1'),
+  ('book_week_galaxy_1', 'seat_g1_a1'),
+  ('book_week_galaxy_2', 'seat_g1_a2'),
+  ('book_week_lake', 'seat_lake_a1'),
+  ('book_week_forum', 'seat_forum_a1');
+
+-- Orphan payments (no booking) + one linked captured payment
+INSERT INTO payments (id, booking_id, amount_cents, status, created_at) VALUES
+  ('pay_orphan_1', NULL, 35000, 'captured', '2026-11-28 11:00:00'),
+  ('pay_orphan_2', 'book_missing_zzz', 30000, 'captured', '2026-11-29 11:30:00'),
+  ('pay_ok_ria', 'book_ria_ok', 45000, 'captured', '2026-11-29 11:01:00'),
+  ('pay_failed', NULL, 10000, 'failed', '2026-11-28 12:00:00'),
+  ('pay_refund_target', 'book_refund_me', 35000, 'captured', '2026-11-28 15:00:00');
+
+-- Extra Galaxy capacity so occupancy labs have mostly-empty shows
+INSERT INTO seats (id, venue_id, row_label, seat_number, category) VALUES
+  ('seat_g1_c1', 'venue_galaxy', 'C', 1, 'standard'),
+  ('seat_g1_c2', 'venue_galaxy', 'C', 2, 'standard'),
+  ('seat_g1_c3', 'venue_galaxy', 'C', 3, 'standard'),
+  ('seat_g1_c4', 'venue_galaxy', 'C', 4, 'standard'),
+  ('seat_g1_c5', 'venue_galaxy', 'C', 5, 'standard'),
+  ('seat_g1_c6', 'venue_galaxy', 'C', 6, 'standard'),
+  ('seat_g1_c7', 'venue_galaxy', 'C', 7, 'standard'),
+  ('seat_g1_c8', 'venue_galaxy', 'C', 8, 'standard'),
+  ('seat_g1_c9', 'venue_galaxy', 'C', 9, 'standard'),
+  ('seat_g1_c10', 'venue_galaxy', 'C', 10, 'standard'),
+  ('seat_g1_c11', 'venue_galaxy', 'C', 11, 'standard'),
+  ('seat_g1_c12', 'venue_galaxy', 'C', 12, 'standard'),
+  ('seat_g1_c13', 'venue_galaxy', 'C', 13, 'standard'),
+  ('seat_g1_c14', 'venue_galaxy', 'C', 14, 'standard');
+
+-- Quiet midweek show (mostly empty) + opening-night dense sales for Neon Express
+INSERT INTO shows (id, venue_id, movie_id, starts_at, base_price_cents, status) VALUES
+  ('show_galaxy_wed_1100', 'venue_galaxy', 'movie_tide', '2026-11-26 11:00:00', 25000, 'scheduled'),
+  ('show_lake_fri_1930', 'venue_lake', 'movie_neon', '2026-11-28 19:30:00', 32000, 'scheduled'),
+  ('show_forum_fri_1930', 'venue_forum', 'movie_orbit', '2026-11-28 19:30:00', 40000, 'scheduled');
+
+INSERT INTO customers (id, name, phone, email) VALUES
+  ('cust_dev', 'Dev Singh', '9000000001', 'dev@example.com'),
+  ('cust_omi', 'Omi Das', '9000000002', 'omi@example.com'),
+  ('cust_lee', 'Lee Park', '9000000003', 'lee@example.com');
+
+INSERT INTO seats (id, venue_id, row_label, seat_number, category) VALUES
+  ('seat_lake_a2', 'venue_lake', 'A', 2, 'standard'),
+  ('seat_lake_a3', 'venue_lake', 'A', 3, 'standard'),
+  ('seat_forum_a2', 'venue_forum', 'A', 2, 'standard'),
+  ('seat_forum_a3', 'venue_forum', 'A', 3, 'standard');
+
+-- Quiet Wednesday: 1 seat → under 20% of venue capacity.
+-- Extra confirmed seats on sat_2030 so it stays above 20% with venue-wide capacity.
+INSERT INTO bookings (id, show_id, customer_id, status, total_cents, created_at) VALUES
+  ('book_quiet_1', 'show_galaxy_wed_1100', 'cust_dev', 'confirmed', 25000, '2026-11-26 09:00:00'),
+  ('book_refund_me', 'show_galaxy_fri_1930', 'cust_omi', 'confirmed', 35000, '2026-11-28 14:00:00'),
+  ('book_neon_lake_1', 'show_lake_fri_1930', 'cust_ria', 'confirmed', 32000, '2026-11-28 17:05:00'),
+  ('book_neon_lake_2', 'show_lake_fri_1930', 'cust_arjun', 'confirmed', 32000, '2026-11-28 17:20:00'),
+  ('book_neon_lake_3', 'show_lake_fri_1930', 'cust_neha', 'confirmed', 32000, '2026-11-28 18:10:00'),
+  ('book_orbit_forum_1', 'show_forum_fri_1930', 'cust_dev', 'confirmed', 40000, '2026-11-28 17:00:00'),
+  ('book_orbit_forum_2', 'show_forum_fri_1930', 'cust_lee', 'confirmed', 80000, '2026-11-28 17:30:00'),
+  ('book_sat_fill_1', 'show_galaxy_sat_2030', 'cust_dev', 'confirmed', 45000, '2026-11-29 12:00:00'),
+  ('book_sat_fill_2', 'show_galaxy_sat_2030', 'cust_omi', 'confirmed', 90000, '2026-11-29 12:30:00');
+
+INSERT INTO booking_seats (booking_id, seat_id) VALUES
+  ('book_quiet_1', 'seat_g1_c1'),
+  ('book_refund_me', 'seat_g1_c2'),
+  ('book_neon_lake_1', 'seat_lake_a1'),
+  ('book_neon_lake_2', 'seat_lake_a2'),
+  ('book_neon_lake_3', 'seat_lake_a3'),
+  ('book_orbit_forum_1', 'seat_forum_a1'),
+  ('book_orbit_forum_2', 'seat_forum_a2'),
+  ('book_orbit_forum_2', 'seat_forum_a3'),
+  ('book_sat_fill_1', 'seat_g1_c3'),
+  ('book_sat_fill_2', 'seat_g1_c4'),
+  ('book_sat_fill_2', 'seat_g1_c5'),
+  ('book_sat_fill_2', 'seat_g1_c6');
+
+ANALYZE;
+SQL
+}
+
+
+# seed_showspot_phone_bulk — many customers for index / EXPLAIN labs (db-11+).
+seed_showspot_phone_bulk() {
+  local n=${1:-2000}
+  sql_learner <<SQL
+WITH RECURSIVE g(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM g WHERE i < $n)
+INSERT INTO customers (id, name, phone, email)
+SELECT
+  'cust_bulk_' || i,
+  'Bulk ' || i,
+  '98' || lpad(i::text, 8, '0'),
+  'bulk' || i || '@example.com'
+FROM g;
+ANALYZE;
 SQL
 }
 
@@ -260,17 +429,15 @@ sql_stmt_count() {
   in_box "sed -e 's/--.*\$//' $ANSWERS/$1 | tr -s '[:space:]' ' ' | awk -v RS=';' 'NF{n++} END{print n+0}'" || echo 0
 }
 
-# run_answer <name> — learner SQL as the learner role, read-only, rows on stdout.
-# (kept for labs that just want the raw rows; non-zero on a SQL error)
+# run_answer <name> — learner SQL, rows on stdout.
 run_answer() {
   answer_rows "$1"
 }
 
-# answer_rows <name> — execute ~/answers/<name> as the learner in a read-only session and
-# print tuples (psql -A -t -F','). Non-zero on SQL error; see answer_err.
+# answer_rows <name> — execute ~/answers/<name> and print CSV tuples.
 answer_rows() {
   local out
-  if out="$(in_box "cd /tmp && PGOPTIONS='$PG_RO_OPTS' timeout 60 runuser -u learner -- psql -X -q -d $DBNAME -v ON_ERROR_STOP=1 -A -t -F',' -f $ANSWERS/$1 2>/tmp/.answer.err")"; then
+  if out="$(in_box "timeout 60 bash -c $(printf '%q' "$(_psql_as_learner -A -F',' -t -f "$ANSWERS/$1")") 2>/tmp/.answer.err")"; then
     printf '%s\n' "$out"
     return 0
   fi
@@ -282,34 +449,30 @@ answer_err() {
   in_box 'head -c 300 /tmp/.answer.err | tr "\n" " "' 2>/dev/null || true
 }
 
-# run_script <name> — run ~/answers/<name> as the learner with write access and psql's
-# default behaviour (keeps going after an error, exactly like `psql -f` at a terminal).
-# Output is discarded; graders judge the resulting database state.
+# run_script <name> — run ~/answers/<name> with write access; discard output.
 run_script() {
-  in_box "cd /tmp && PGOPTIONS='$PG_RW_OPTS' timeout 60 runuser -u learner -- psql -X -q -d $DBNAME -f $ANSWERS/$1 >/dev/null 2>/tmp/.script.err" || true
+  in_box "timeout 60 bash -c $(printf '%q' "$(_psql_as_learner -f "$ANSWERS/$1")") >/dev/null 2>/tmp/.script.err" || true
 }
 
-# run_script_strict <name> — like run_script but with ON_ERROR_STOP: returns psql's exit
-# status (non-zero = some statement failed). First error line via script_err.
+# run_script_strict <name> — stop on first error (ON_ERROR_STOP already set).
 run_script_strict() {
-  in_box "cd /tmp && PGOPTIONS='$PG_RW_OPTS' timeout 60 runuser -u learner -- psql -X -q -d $DBNAME -v ON_ERROR_STOP=1 -f $ANSWERS/$1 >/dev/null 2>/tmp/.script.err"
+  in_box "timeout 60 bash -c $(printf '%q' "$(_psql_as_learner -f "$ANSWERS/$1")") >/dev/null 2>/tmp/.script.err"
 }
 script_err() {
   in_box 'head -c 300 /tmp/.script.err | tr "\n" " "' 2>/dev/null || true
 }
 
-# answer_ms <name> — wall-clock milliseconds to run ~/answers/<name> (read-only session).
+# answer_ms <name> — wall-clock milliseconds to run ~/answers/<name>.
 answer_ms() {
-  in_box "cd /tmp && s=\$(date +%s%N) && PGOPTIONS='$PG_RO_OPTS' timeout 120 runuser -u learner -- psql -X -q -d $DBNAME -f $ANSWERS/$1 >/dev/null 2>&1; e=\$(date +%s%N); echo \$(( (e - s) / 1000000 ))" || echo 999999
+  in_box "s=\$(date +%s%N); timeout 120 bash -c $(printf '%q' "$(_psql_as_learner -f "$ANSWERS/$1")") >/dev/null 2>&1; e=\$(date +%s%N); echo \$(( (e - s) / 1000000 ))" || echo 999999
 }
 
-# run_ref '<sql>' — reference query as postgres (single statement, passed as an argument).
+# run_ref '<sql>' — reference query (single statement / script on stdin via printf).
 run_ref() {
   printf '%s\n' "$1" | ref_rows
 }
 
-# _norm_rows — stdin -> stdout: strip CR, trim fields, drop blank lines, canonical numerics
-# (so 1234.50 == 1234.5 == 1234.500 and 12.00 == 12).
+# _norm_rows — stdin -> stdout: strip CR, trim fields, drop blank lines, canonical numerics.
 _norm_rows() {
   awk -F',' 'BEGIN { OFS = "," }
     { sub(/\r$/, "") }
@@ -353,7 +516,6 @@ compare_results() {
 }
 
 # grade_rows <answer-file> <ordered|set> <label> — reference SQL on stdin (must end in `;`).
-# Runs the learner's file read-only and compares the result sets.
 grade_rows() {
   local name=$1 mode=$2 label=$3 ref got
   if ! ref="$(ref_rows | _norm_rows)"; then
@@ -368,7 +530,7 @@ grade_rows() {
   compare_results "$label" "$mode" "$ref" "$got"
 }
 
-# plan_of '<sql>' — EXPLAIN text for a query as postgres (ANALYZE first for fair stats).
+# plan_of '<sql>' — EXPLAIN text (Postgres).
 plan_of() {
-  printf 'EXPLAIN %s\n' "$1" | box_stdin "cd /tmp && runuser -u postgres -- psql -X -q -d $DBNAME -v ON_ERROR_STOP=1 -A -t"
+  printf 'EXPLAIN %s\n' "$1" | box_stdin "$(_psql_as_learner -A -t)"
 }

@@ -1,51 +1,32 @@
 #!/usr/bin/env bash
-# Settlement-style per-customer summary that needs three derived tables; learner writes it
-# with WITH clauses.
+# ShowSpot: fix show base price + cancel a quiet show safely.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-ensure_postgres
+ensure_sqlite
+use_showspot_db
 fresh_db_lab
+seed_showspot
 
-BIZ_DATE="$(pick_biz_date 2 30)"
-FROM_DATE="$(in_box "date -u -d '$BIZ_DATE -$(rand_between 5 9) days' +%F")"
-write_seed biz-date "$BIZ_DATE"
-write_seed from-date "$FROM_DATE"
-SEED_ORDERS=360 SEED_DAYS=16 seed_core
+sql_learner <<'SQL'
+UPDATE shows SET base_price_cents = 99999
+WHERE id = 'show_galaxy_fri_1930';
+SQL
 
-write_ticket <<TICKET
-# Ticket: Settlement summary, readable this time
+write_seed price-show show_galaxy_fri_1930
+write_seed price-cents 52000
+write_seed cancel-show show_galaxy_wed_1100
 
-The old settlement query is one 60-line nest of subqueries nobody dares touch. Rewrite it
-the readable way, with \`WITH\` (common table expressions).
+box_script <<EOF
+install -o learner -g learner -m 664 /dev/null $ANSWERS/writes.sql
+EOF
 
-## Task
+write_ticket <<'TICKET'
+# Ticket: Price fix + cancel show
 
-For orders created from **$FROM_DATE** through **$BIZ_DATE** (inclusive) that are
-**delivered** (\`status = 'delivered'\`) and not soft-deleted (\`deleted_at IS NULL\`),
-produce one row per customer:
+1. Base price for show **show_galaxy_fri_1930** is wrong (`99999`). Set `base_price_cents` to **52000**. Touch only that show.
+2. Cancel show **show_galaxy_wed_1100** (`shows.status = 'cancelled'`) and set its **confirmed** bookings to `cancelled`.
 
-| column | meaning |
-| --- | --- |
-| \`customer_id\` | \`customers.id\` |
-| \`name\` | \`customers.name\` |
-| \`delivered_orders\` | number of those orders |
-| \`item_units\` | total \`qty\` across the items of those orders |
-| \`gross\` | sum of \`orders.total\` for those orders |
-
-Sort by \`gross\` descending, then \`customer_id\` ascending.
-
-Rules:
-
-- Build it from **at least two named CTEs** (\`WITH a AS (...), b AS (...) SELECT ...\`),
-  for example delivered orders, units per order, and the per-customer rollup.
-- Customers only: orders pointing at a missing customer are not part of the report.
-- Careful: joining \`orders\` to \`order_items\` **before** summing multiplies each order's
-  \`total\` by its item count. Aggregate items per order first.
-- Do not change any data.
-
-Save the SQL to:
-
-    ~/answers/query.sql
+Save SQL to `~/answers/writes.sql` and apply it (`psql -f ~/answers/writes.sql`).
 TICKET
 
-ok "QuickBite seeded (window $FROM_DATE .. $BIZ_DATE)"
+ok "ShowSpot seeded (db-09 price + cancel)"

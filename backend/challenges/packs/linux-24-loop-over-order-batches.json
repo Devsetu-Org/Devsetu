@@ -31,7 +31,7 @@
   },
   "platformSpec": {
     "box": {
-      "hostname": "order-box"
+      "hostname": "ip-10-42-3-24.ap-south-1.compute.devsetu"
     },
     "setup": {
       "script": "setup.sh"

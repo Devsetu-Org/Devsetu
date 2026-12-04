@@ -1,9 +1,5 @@
-# Capstone: FantasyXI API Review
+# Capstone: Pass the Friend App Checklist
 
-Partner checklist is red. Fix `partner-api` until Submit is green.
+Fix the planted TravelBuddy surface until `clients/friend_app_checklist.py` exits 0.
 
-## Surface
-
-Single `partner-api` service covering matches + balls + score encoding.
-
-Edit, then **Submit** (the runner runs the FantasyXI checklist).
+In-memory store in `travelbuddy/store.py`. Reset the lab to load this tree.

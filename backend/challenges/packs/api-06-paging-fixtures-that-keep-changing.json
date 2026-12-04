@@ -2,16 +2,17 @@
   "id": "api-06-paging-fixtures-that-keep-changing",
   "number": 645,
   "finalized": false,
-  "title": "Paging a List That Keeps Growing",
-  "description": "**SITUATION:**\n\nMeera's \"Everything\" view uses `?page=2&limit=20`. While she scrolls, friends add tasks to the shared list — she sees duplicates and skips. Switch list tasks to **cursor** pagination.\n\n**YOUR TASK:**\n\n1. `GET /lists/{id}/tasks?limit=&cursor=` returns `{ items, next_cursor }`.\n2. Omit `next_cursor` (or null) on the last page.\n3. Stable order; no duplicates across pages when rows are inserted behind the cursor.\n4. Invalid cursor → **400** or **422** with Problem Details.\n5. **Submit**.\n",
-  "difficulty": "L1",
+  "title": "Fix the Trip Timeline",
+  "description": "**SITUATION:**\n\nThe trip timeline view shows stops on `trip_timeline`, 20 at a time. While you scroll, a seed importer keeps adding stops: you see some twice and never see others. \"Hide visited\" shows visited stops anyway. And asking for `?limit=100000` made the server answer with all of it and stall.\n\nToday `GET /trips/{id}/stops` still pages with `?page=` and `?limit=` (offset paging). `travelbuddy/clients/timeline_view.py` scrolls while `travelbuddy/clients/seed_importer.py` inserts, so you can watch the duplicates and skips happen.\n\n**YOUR TASK:**\n\n1. Page with an opaque cursor: `{ \"items\": [...], \"next_cursor\": ... }`, and omit `next_cursor` on the last page.\n2. Keep a stable order so inserts during scrolling cause no duplicates and no skips.\n3. Make `visited` and `date_before` filters work together with paging.\n4. Default and cap `limit`; reject bad cursors, bad filters, and a cursor reused with different filters \u2014 as Problem Details.\n",
+  "difficulty": "L2",
   "tags": [
     "http-apis",
-    "l1",
-    "pagination",
-    "chapter-rest-resource-design",
+    "l2",
     "code-lab",
-    "taskbuddy"
+    "chapter-local-chaos-while-developing",
+    "pagination",
+    "filtering",
+    "travelbuddy"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -21,27 +22,31 @@
   },
   "problemStatement": {
     "hints": [
-      "Offset pages drift under writes; cursors key off a sort position.",
-      "Return an opaque cursor — not a raw SQL offset.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Offset pages drift under writes. A cursor is a sort position (for example `created_at` + `id`), not a row number.",
+      "Return an opaque `next_cursor` \u2014 the client should not need to know how you encode it.",
+      "Parse `visited=false` as a boolean, not a truthy string. Apply filters before you slice the page.",
+      "Reuse of a cursor with different filters is `cursor_filter_mismatch`. A limit above the cap is `limit_too_large`.",
+      "Submit starts your server, runs the timeline view against the seed importer, and checks filters and limit errors."
     ],
-    "overview": "Offset paging duplicates and skips while friends add tasks — switch to cursor pagination.",
-    "brief": "GET /lists/{id}/tasks with cursor paging; stable under concurrent inserts.",
-    "solution": "# Solution — Paging Fixtures That Keep Changing\n\nSee solution/README.md.\n\n**Submit** in the editor.\n",
+    "overview": "Offset paging duplicates and skips while a seed importer adds stops \u2014 switch to cursor pagination with working filters and a limit cap.",
+    "brief": "Cursor-page `GET /trips/{id}/stops` under inserts; filters and limit validation included.",
+    "solution": "# Solution \u2014 Fix the Trip Timeline\n\nReplace `?page=` offset paging with cursor paging on `GET /trips/{id}/stops`.\n\n- Sort stably (for example `created_at`, then `id`).\n- Encode the last item's sort key as an opaque `next_cursor`. Omit it on the last page.\n- Apply `visited` and `date_before` before slicing. Bake the active filters into the cursor (or reject a cursor reused with different filters as **400** `cursor_filter_mismatch`).\n- Default `limit` (for example 20) and cap it (for example 100). Above the cap \u2192 **422** `limit_too_large`. Garbage cursor \u2192 **400** `cursor_invalid`.\n\nOffset-only solutions fail when the importer inserts during a scroll. Problem Details error shape carries over from Chapter 1.\n",
     "idLabel": "06",
     "theory": ""
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "match-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",

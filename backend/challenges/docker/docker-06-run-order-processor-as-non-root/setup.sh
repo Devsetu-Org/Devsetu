@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# ~/order-processor with lab 04's clean Dockerfile, which still runs the app as root.
+# ~/order-svc with lab 04's clean Dockerfile, which still runs the app as root.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
 prepull python:3.12-slim
 
-in_box 'rm -rf /home/learner/order-processor'
-box_copy_dir "$DOCKER_ASSETS/order-processor" /home/learner/order-processor
+in_box 'rm -rf /home/learner/order-svc'
+box_copy_dir "$DOCKER_ASSETS/order-svc" /home/learner/order-svc
 box_script <<'EOF'
-cd /home/learner/order-processor
+cd /home/learner/order-svc
 cp -r /opt/devsetu/wheelhouse wheels
 printf 'Dockerfile\n.dockerignore\n' > .dockerignore
 cat > Dockerfile <<'DOCKERFILE'
@@ -28,7 +28,7 @@ EXPOSE 8000
 
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "app:app"]
 DOCKERFILE
-chown -R learner:learner /home/learner/order-processor
+chown -R learner:learner /home/learner/order-svc
 EOF
 fresh_answers
-ok "~/order-processor ready"
+ok "~/order-svc ready"

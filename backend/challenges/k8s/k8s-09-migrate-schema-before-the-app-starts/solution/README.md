@@ -1,28 +1,28 @@
 # Solution — Migrate Schema Before the App Starts
 
-Stay in your lab namespace. Postgres is already running as Deployment/Service **`orders-db`** (database `orders`, user `postgres`, password `quickbyte`). Update Deployment `order-processor-deploy` with Init Container **`schema-migrate`** that waits for Postgres, applies idempotent DDL, then exits `0` so Order Processor can start.
+Stay in your lab namespace. Postgres is already running as Deployment/Service **`orders-db`** (database `orders`, user `postgres`, password `quickbyte`). Update Deployment `order-svc-deploy` with Init Container **`schema-migrate`** that waits for Postgres, applies idempotent DDL, then exits `0` so Order-svc can start.
 
 Docs: [DevSetu Blog — Multi-Container Pods](/play/devops-engineer/kubernetes/read/multi-container-pods) · [Init Containers](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/)
 
 ## Solution YAML
 
-Save as `order-processor-init-l9.yaml`:
+Save as `order-svc-init-l9.yaml`:
 
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
       tier: app
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
         tier: app
     spec:
       initContainers:
@@ -55,8 +55,8 @@ spec:
                  );"
               echo "Migrations OK"
       containers:
-        - name: order-processor
-          image: devsetu/order-processor:v1.2
+        - name: order-svc
+          image: devsetu/order-svc:v1.2
           ports:
             - containerPort: 8000
 ```
@@ -65,10 +65,10 @@ spec:
 
 ```bash
 kubectl get deploy,svc orders-db
-kubectl apply -f order-processor-init-l9.yaml
-kubectl rollout status deploy/order-processor-deploy
-kubectl get pods -l app=order-processor,tier=app
-kubectl logs deploy/order-processor-deploy -c schema-migrate
+kubectl apply -f order-svc-init-l9.yaml
+kubectl rollout status deploy/order-svc-deploy
+kubectl get pods -l app=order-svc,tier=app
+kubectl logs deploy/order-svc-deploy -c schema-migrate
 ```
 
 Confirm tables (optional):

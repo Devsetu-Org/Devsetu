@@ -1,3 +1,21 @@
-# Solution — Start the TaskBuddy Server
+# Solution — Start the TravelBuddy Server
 
-In `taskbuddy/main.py`, add `@app.get("/health")` returning `{"ok": True}`, then replace `raise SystemExit(...)` in `main()` with `uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")`.
+## 1. Add the health check
+
+In `travelbuddy/main.py`:
+
+```python
+@app.get("/health")
+def health():
+    return {"ok": True}
+```
+
+## 2. Listen instead of quitting
+
+Replace `raise SystemExit("not listening yet")` in `main()`:
+
+```python
+uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+```
+
+`PORT` already reads `TRAVELBUDDY_PORT` with a default of `8080`.

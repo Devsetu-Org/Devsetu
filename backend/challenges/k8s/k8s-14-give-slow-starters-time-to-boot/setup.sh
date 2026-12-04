@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seed slow-warming Order Processor: /health is 503 for ~25s.
+# Seed slow-warming Order-svc: /health is 503 for ~25s.
 # Liveness 3/3/3 (~9s kill) with no startup probe → CrashLoopBackOff mid-warmup.
 set -euo pipefail
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -8,20 +8,20 @@ kubectl -n "$LEARNER_NS" apply -f - <<'EOF'
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
     spec:
       containers:
-        - name: order-processor
-          image: devsetu/slow-order-processor:1.0
+        - name: order-svc
+          image: devsetu/slow-order-svc:1.0
           imagePullPolicy: Always
           ports:
             - containerPort: 8000
@@ -48,4 +48,4 @@ spec:
             periodSeconds: 3
             failureThreshold: 3
 EOF
-echo "setup ok: order-processor-deploy (slow-order-processor:1.0, live/ready, no startup) in ${LEARNER_NS}"
+echo "setup ok: order-svc-deploy (slow-order-svc:1.0, live/ready, no startup) in ${LEARNER_NS}"

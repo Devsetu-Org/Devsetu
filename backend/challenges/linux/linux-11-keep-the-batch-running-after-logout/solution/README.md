@@ -7,7 +7,7 @@ Docs: `man nohup` · `man bash` (JOB CONTROL) · `man 7 signal`
 ## Job control first
 
 ```bash
-/opt/order-processor/bin/batch-export      # runs in the foreground, holding your prompt
+/opt/order-svc/bin/batch-export      # runs in the foreground, holding your prompt
 # Ctrl+Z   → stops (suspends) it
 jobs        # [1]+  Stopped
 bg          # resume it in the background
@@ -21,7 +21,7 @@ A background job started this way still dies when the terminal closes.
 
 ```bash
 cd ~
-nohup /opt/order-processor/bin/batch-export > ~/batch-export.log 2>&1 &
+nohup /opt/order-svc/bin/batch-export > ~/batch-export.log 2>&1 &
 jobs -l
 tail -f ~/batch-export.log      # Ctrl+C stops tail, not the batch
 ```

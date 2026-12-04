@@ -1,6 +1,4 @@
 import type { ChapterReading } from './types';
-import btreeUpdateInPlaceImg from '../../assets/project-readings/lsm-tree/btree-update-in-place.jpg';
-import lsmAppendThenMergeImg from '../../assets/project-readings/lsm-tree/lsm-append-then-merge.jpg';
 
 /** LSM tree minor, chapter 00: what an LSM tree is, where it runs, and the plan. */
 export const LSM_TREE_OVERVIEW: ChapterReading = {
@@ -53,9 +51,9 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
         'Each page holds hundreds of pointers, so the tree is very wide and very shallow: three or four levels cover billions of keys. The top levels stay in memory, so a lookup usually costs one or two disk reads.',
       ],
       figure: {
-        image: btreeUpdateInPlaceImg,
+        animation: 'lsm-btree-in-place',
         imageAlt:
-          'Hand-drawn B-tree: a root with separators g and p pointing to three sorted leaf pages; get follows one root-to-leaf path, put changes that same leaf in place',
+          'B-tree: a root with separators g and p pointing to three sorted leaf pages. Get follows one root-to-leaf path. Put changes that same leaf in place.',
         caption: 'One path, one place. A write finds the leaf and changes it.',
         flush: true,
       },
@@ -77,9 +75,9 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
         'That sounds like a small implementation detail. It is actually a different answer to the most basic question a database has to answer: *what happens when I change a key?* The rest of this reading, and the whole minor, follows that answer through.',
       ],
       figure: {
-        image: lsmAppendThenMergeImg,
+        animation: 'lsm-append-merge',
         imageAlt:
-          'Hand-drawn LSM tree: put goes into an in-memory memtable, flush writes immutable SSTables newest on top, get checks memtable then SSTables newest first, compaction merges files in the background',
+          'LSM tree: put goes into an in-memory memtable, flush writes immutable SSTables newest on top, get checks the memtable then SSTables newest first, and compaction merges files in the background.',
         caption: 'Append to memory, flush sorted files, merge later. First answer on a read wins.',
         flush: true,
       },

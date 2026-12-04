@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Track header action previews</title>
+  <style>
+    :root {
+      --bg: #000;
+      --text: #eef0ff;
+      --text-muted: #98a2c2;
+      --text-dim: #6c7595;
+      --brand: #10b981;
+      --brand-bright: #34d399;
+      --border: rgba(255, 255, 255, 0.08);
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --display: Satoshi, Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 24px 64px;
+      background: #050505;
+      color: var(--text);
+      font-family: var(--sans);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-family: var(--display);
+      font-size: 22px;
+      letter-spacing: -0.03em;
+    }
+    .page-lead {
+      margin: 0 0 28px;
+      color: var(--text-muted);
+      font-size: 14px;
+      max-width: 62ch;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+      max-width: 980px;
+    }
+    .option {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: #0a0a0a;
+      overflow: hidden;
+    }
+    .option-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #0f0f0f;
+    }
+    .option-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .option-id span {
+      display: inline-flex;
+      width: 24px;
+      height: 24px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--brand-bright);
+      font-size: 12px;
+    }
+    .option-note {
+      color: var(--text-dim);
+      font-size: 12px;
+      text-align: right;
+    }
+    .frame {
+      padding: 22px 24px 20px;
+      background:
+        radial-gradient(ellipse 50% 80% at 100% 0%, rgba(16, 185, 129, 0.08), transparent 55%),
+        #000;
+    }
+    .crumb {
+      margin: 0 0 10px;
+      color: var(--brand);
+      font-size: 12px;
+    }
+    .title {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #fff;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--brand-bright);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .lead {
+      margin: 8px 0 0;
+      max-width: 56ch;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .search {
+      margin-top: 18px;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #0a0a0a;
+      color: var(--text-dim);
+      font-size: 13px;
+    }
+    .ico {
+      width: 14px;
+      height: 14px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* Shared controls */
+    .toggle {
+      display: inline-flex;
+      padding: 3px;
+      gap: 2px;
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 999px;
+      background: rgba(0,0,0,0.45);
+    }
+    .toggle b,
+    .toggle i {
+      font-style: normal;
+      font-weight: 650;
+      font-size: 12.5px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      color: var(--text-muted);
+    }
+    .toggle b {
+      background: linear-gradient(180deg, rgba(16,185,129,0.32), rgba(16,185,129,0.16));
+      border: 1px solid rgba(52,211,153,0.45);
+      color: var(--brand-bright);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      background: linear-gradient(180deg, rgba(16,185,129,0.16), rgba(16,185,129,0.06));
+      color: #a7f3d0;
+      font-size: 12.5px;
+      font-weight: 650;
+    }
+    .chip.gold {
+      border-color: rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.1);
+      color: #fde68a;
+    }
+    .chip.blue {
+      border-color: rgba(96, 165, 250, 0.35);
+      background: rgba(96, 165, 250, 0.1);
+      color: #bfdbfe;
+    }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.1);
+      color: #fde68a;
+    }
+    .ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+    .ghost:hover { color: #fff; }
+    .sep { color: rgba(255,255,255,0.18); margin: 0 2px; font-weight: 400; }
+
+    /* A: Stacked rail (current-ish) */
+    .a-body { display: flex; justify-content: space-between; gap: 28px; }
+    .a-aside { display: flex; flex-direction: column; gap: 8px; min-width: 156px; }
+    .a-aside .toggle { width: 100%; }
+    .a-aside .toggle b, .a-aside .toggle i { flex: 1; text-align: center; }
+
+    /* B: Title-row chips */
+    .b-title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .b-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* C: Quiet text links */
+    .c-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .c-links { display: flex; align-items: center; gap: 4px; padding-top: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    /* D: Meta strip under copy */
+    .d-strip {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .d-left { display: flex; align-items: center; gap: 8px; }
+
+    /* E: Search-toolbar merge */
+    .e-toolbar {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .e-toolbar .search { margin-top: 0; flex: 1; }
+    .e-toolbar--mobile {
+      flex-wrap: wrap;
+    }
+    .e-toolbar--mobile .search {
+      flex: 1 1 100%;
+      width: 100%;
+    }
+    .e-toolbar--mobile .toggle,
+    .e-toolbar--mobile .chip,
+    .e-toolbar--mobile .icon-btn {
+      flex: 0 0 auto;
+    }
+    .phone-frame {
+      width: 390px;
+      max-width: 100%;
+      margin: 0 auto;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 28px;
+      overflow: hidden;
+      background: #000;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+    }
+    .phone-frame .frame {
+      padding: 18px 16px 16px;
+    }
+    .phone-frame .title { font-size: 24px; }
+    .phone-frame .lead { font-size: 13px; }
+    .phone-frame .chip { height: 32px; padding: 0 10px; font-size: 12px; }
+    .phone-frame .toggle b,
+    .phone-frame .toggle i { padding: 6px 11px; font-size: 12px; }
+
+    /* F: Soft tray card */
+    .f-body { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
+    .f-tray {
+      min-width: 180px;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .f-tray-label {
+      margin: 0 2px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+    .f-tray .toggle { width: 100%; }
+    .f-tray .toggle b, .f-tray .toggle i { flex: 1; text-align: center; }
+    .f-row { display: flex; gap: 8px; }
+    .f-row .chip { flex: 1; justify-content: center; }
+
+    /* G: Icon cluster + labeled primary */
+    .g-body { display: flex; justify-content: space-between; gap: 24px; }
+    .g-aside { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+    .g-icons { display: flex; gap: 8px; }
+    .g-icons .icon-btn.green {
+      border-color: rgba(52, 211, 153, 0.4);
+      background: rgba(52, 211, 153, 0.12);
+      color: #a7f3d0;
+    }
+  </style>
+</head>
+<body>
+  <h1>Track header action previews</h1>
+  <p class="page-lead">
+    Six ways to place Roadmap, Labs | Blogs, and Leaderboard on a sub-track page.
+    Reply with a letter (A–F) and I’ll implement that one.
+  </p>
+
+  <div class="grid">
+
+    <!-- A -->
+    <section class="option">
+      <div class="option-bar">
+        <div class="option-id"><span>A</span> Stacked rail</div>
+        <div class="option-note">Right column · Roadmap on top · toggle under it</div>
+      </div>
+      <div class="frame">
+        <p class="crumb">Tracks / Software Engineer / Git</p>
+        <div class="a-body">
+          <div>
+            <h2 class="title">Git</h2>
+            <p class="subtitle">A planted repo on your machine</p>
+            <p class="lead">Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover.</p>
+          </div>
+          <aside class="a-aside">
+            <div class="chip">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v14l-6 3-6-3-6 3V6z"/><path d="M9 3v14M15 6v14"/></svg>
+              Roadmap
+            </div>
+            <div class="toggle"><b>Labs</b><i>Blogs</i></div>
+            <div class="chip blue">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg>
+              Leaderboard
+            </div>
+          </aside>
+        </div>
+        <div class="search">Search chapters…</div>
+      </div>
+    </section>
+
+    <!-- B -->
+    <section class="option">
+      <div class="option-bar">
+        <div class="option-id"><span>B</span> Title-row chips</div>
+        <div class="option-note">Single horizontal row beside the title</div>
+      </div>
+      <div class="frame">
+        <p class="crumb">Tracks / Software Engineer / Git</p>
+        <div class="b-title-row">
+          <h2 class="title">Git</h2>
+          <div class="b-actions">
+            <div class="chip">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v14l-6 3-6-3-6 3V6z"/></svg>
+              Roadmap
+            </div>
+            <div class="toggle"><b>Labs</b><i>Blogs</i></div>
+            <div class="icon-btn" title="Leaderboard">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg>
+            </div>
+          </div>
+        </div>
+        <p class="subtitle">A planted repo on your machine</p>
+        <p class="lead">Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover.</p>
+        <div class="search">Search chapters…</div>
+      </div>
+    </section>
+
+    <!-- C -->
+    <section class="option">
+      <div class="option-bar">
+        <div class="option-id"><span>C</span> Quiet text links</div>
+        <div class="option-note">No boxes · minimal chrome · editorial feel</div>
+      </div>
+      <div class="frame">
+        <p class="crumb">Tracks / Software Engineer / Git</p>
+        <div class="c-title-row">
+          <div>
+            <h2 class="title">Git</h2>
+            <p class="subtitle">A planted repo on your machine</p>
+          </div>
+          <div class="c-links">
+            <span class="ghost">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v14l-6 3-6-3-6 3V6z"/></svg>
+              Roadmap
+            </span>
+            <span class="sep">·</span>
+            <span class="ghost" style="color: var(--brand-bright)">Labs</span>
+            <span class="sep">/</span>
+            <span class="ghost">Blogs</span>
+            <span class="sep">·</span>
+            <span class="ghost">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg>
+              Leaderboard
+            </span>
+          </div>
+        </div>
+        <p class="lead">Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover.</p>
+        <div class="search">Search chapters…</div>
+      </div>
+    </section>
+
+    <!-- D -->
+    <section class="option">
+      <div class="option-bar">
+        <div class="option-id"><span>D</span> Meta strip</div>
+        <div class="option-note">Actions live under the blurb on a hairline rule</div>
+      </div>
+      <div class="frame">
+        <p class="crumb">Tracks / Software Engineer / Git</p>
+        <h2 class="title">Git</h2>
+        <p class="subtitle">A planted repo on your machine</p>
+        <p class="lead">Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover.</p>
+        <div class="d-strip">
+          <div class="d-left">
+            <div class="toggle"><b>Labs</b><i>Blogs</i></div>
+            <div class="chip">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v14l-6 3-6-3-6 3V6z"/></svg>
+              Roadmap
+            </div>
+          </div>
+          <div class="chip blue">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg>
+            Leaderboard
+          </div>
+        </div>
+        <div class="search">Search chapters…</div>
+      </div>
+    </section>
+
+    <!-- E -->
+    <section class="option">
+      <div class="option-bar">
+        <div class="option-id"><span>E</span> Toolbar merge</div>
+        <div class="option-note">Header stays clean · controls sit with search</div>
+      </div>
+      <div class="frame">
+        <p class="crumb">Tracks / Software Engineer / Git</p>
+        <h2 class="title">Git</h2>
+        <p class="subtitle">A planted repo on your machine</p>
+        <p class="lead">Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover.</p>
+        <div class="e-toolbar">
+          <div class="search">Search chapters…</div>
+          <div class="toggle"><b>Labs</b><i>Blogs</i></div>
+          <div class="chip">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v14l-6 3-6-3-6 3V6z"/></svg>
+            Roadmap
+          </div>
+          <div class="icon-btn">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- E mobile -->
+    <section class="option" id="option-e-mobile">
+      <div class="option-bar">
+        <div class="option-id"><span>E</span> Toolbar merge · mobile</div>
+        <div class="option-note">~390px · search full-width, controls wrap below</div>
+      </div>
+      <div class="frame" style="background:#050505; display:flex; justify-content:center;">
+        <div class="phone-frame">
+          <div class="frame">
+            <p class="crumb">Tracks / Software Engineer / Git</p>
+            <h2 class="title">Git</h2>
+            <p class="subtitle">A planted repo on your machine</p>
+            <p class="lead">Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover.</p>
+            <div class="e-toolbar e-toolbar--mobile">
+              <div class="search">Search chapters…</div>
+              <div class="toggle"><b>Labs</b><i>Blogs</i></div>
+              <div class="chip">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v14l-6 3-6-3-6 3V6z"/></svg>
+                Roadmap
+              </div>
+              <div class="icon-btn">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- F -->
+    <section class="option">
+      <div class="option-bar">
+        <div class="option-id"><span>F</span> Soft tray</div>
+        <div class="option-note">Grouped in a subtle panel · clear “tools” affordance</div>
+      </div>
+      <div class="frame">
+        <p class="crumb">Tracks / Software Engineer / Git</p>
+        <div class="f-body">
+          <div>
+            <h2 class="title">Git</h2>
+            <p class="subtitle">A planted repo on your machine</p>
+            <p class="lead">Git on a Linux dev box. Clone TaskBuddy from git.taskbuddy.local over SSH, then commit, push, branch, merge, rebase, and recover.</p>
+          </div>
+          <aside class="f-tray">
+            <p class="f-tray-label">Explore</p>
+            <div class="toggle"><b>Labs</b><i>Blogs</i></div>
+            <div class="f-row">
+              <div class="chip">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v14l-6 3-6-3-6 3V6z"/></svg>
+                Roadmap
+              </div>
+              <div class="chip blue">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg>
+              </div>
+            </div>
+          </aside>
+        </div>
+        <div class="search">Search chapters…</div>
+      </div>
+    </section>
+
+  </div>
+</body>
+</html>

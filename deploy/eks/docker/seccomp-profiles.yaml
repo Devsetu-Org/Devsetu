@@ -36,11 +36,22 @@ spec:
       priorityClassName: system-node-critical
       automountServiceAccountToken: false
       enableServiceLinks: false
-      nodeSelector:
-        devlabs.io/pool: docker
+      # Pilot: Docker boxes may schedule on labs-linux (DOCKER_LAB_POOL=linux). Install
+      # docker-box.json on both pools so CreateContainerError does not appear on either.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: devlabs.io/pool
+                    operator: In
+                    values: ['docker', 'linux']
       tolerations:
         - key: devlabs.io/pool
           value: docker
+          effect: NoSchedule
+        - key: devlabs.io/pool
+          value: linux
           effect: NoSchedule
       containers:
         - name: installer

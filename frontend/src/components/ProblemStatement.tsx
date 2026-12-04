@@ -1,5 +1,6 @@
 import React from 'react';
 import MarkdownProse from './MarkdownProse';
+import { ShowspotErmDiagram } from './ShowspotErmDiagram';
 import type { ChallengePublic, ChallengeFull } from '../types/domain';
 
 export type ProblemStatementTab =
@@ -7,6 +8,8 @@ export type ProblemStatementTab =
   | 'guide'
   | 'theory'
   | 'data'
+  | 'schema'
+  | 'erm'
   | 'spec'
   | 'cluster'
   | 'knobs'
@@ -16,14 +19,37 @@ export type ProblemStatementTab =
   | 'resources'
   | 'runs';
 
+export type SchemaColumn = {
+  name?: string;
+  column?: string;
+  type: string;
+  notes?: string;
+};
+
+export type SchemaTable = {
+  name: string;
+  blurb?: string;
+  columns: SchemaColumn[];
+};
+
+export type ChallengeSchema = {
+  overview?: string;
+  tables?: SchemaTable[];
+  relationships?: Array<{ from: string; to: string; notes?: string }>;
+};
+
 interface ProblemStatementProps {
   challenge: ChallengePublic | ChallengeFull | null | undefined;
   /** When set, render only that tab's content (TensorTonic-style brief). */
   tab?: ProblemStatementTab;
+  /** Switch brief tab from in-content controls (e.g. Schema → ER Diagram). */
+  onSelectTab?: (tab: ProblemStatementTab) => void;
   /** Extra Spec-tab content (paths, grade checks) rendered after schema. */
   specExtra?: React.ReactNode;
   /** Submissions tab body (owned by workspace). */
   submissionsSlot?: React.ReactNode;
+  /** Heading for the submissions tab (default: Submissions). */
+  submissionsHeading?: string;
   /** MinIO solution/ files (path → content). Prefer over problemStatement.solution write-up. */
   solutionFiles?: Record<string, string> | null;
   solutionEntrypoint?: string | null;
@@ -49,6 +75,8 @@ interface ProblemStatementData {
   dbAccess?: string[];
   inputSchema?: Array<{ column: string; type: string }>;
   expectedOutput?: Array<{ column: string; description: string }>;
+  /** Schema tab — relational tables as column/type grids (Databases labs). */
+  schema?: ChallengeSchema;
   /** Data tab — schemas + a glance at distribution. */
   data?: {
     overview?: string;
@@ -81,6 +109,50 @@ export function challengeGuideText(
   if (!challenge) return '';
   const guide = getPs(challenge).guide;
   return typeof guide === 'string' ? guide.trim() : '';
+}
+
+function columnLabel(col: SchemaColumn): string {
+  return (col.name || col.column || '').trim();
+}
+
+function schemaLooksLikeShowspot(tables: SchemaTable[]): boolean {
+  const names = new Set(tables.map((t) => t.name));
+  return names.has('bookings') && names.has('shows') && names.has('customers');
+}
+
+export function getChallengeSchema(
+  challenge: ChallengePublic | ChallengeFull | null | undefined,
+): ChallengeSchema | null {
+  if (!challenge) return null;
+  const raw = getPs(challenge).schema;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const tables = Array.isArray(raw.tables) ? raw.tables : [];
+  const usable = tables.filter(
+    (t) => t && typeof t.name === 'string' && Array.isArray(t.columns) && t.columns.length > 0,
+  );
+  if (usable.length === 0) return null;
+  return {
+    overview: typeof raw.overview === 'string' ? raw.overview.trim() : undefined,
+    tables: usable,
+    relationships: Array.isArray(raw.relationships) ? raw.relationships : undefined,
+  };
+}
+
+/** True when the brief should show a Schema tab. */
+export function challengeHasSchemaTab(
+  challenge: ChallengePublic | ChallengeFull | null | undefined,
+): boolean {
+  return getChallengeSchema(challenge) != null;
+}
+
+/** True when the brief should show an ER Diagram tab (ShowSpot Part A). */
+export function challengeHasErmTab(
+  challenge: ChallengePublic | ChallengeFull | null | undefined,
+): boolean {
+  const schema = getChallengeSchema(challenge);
+  if (!schema?.tables?.length) return false;
+  const relationships = Array.isArray(schema.relationships) ? schema.relationships : [];
+  return relationships.length > 0 && schemaLooksLikeShowspot(schema.tables);
 }
 
 function getPs(challenge: ChallengePublic | ChallengeFull): ProblemStatementData {
@@ -238,8 +310,10 @@ function formatDatasetBytes(bytes: number): string {
 export default function ProblemStatement({
   challenge,
   tab,
+  onSelectTab,
   specExtra,
   submissionsSlot,
+  submissionsHeading = 'Submissions',
   solutionFiles,
   solutionEntrypoint,
   solutionLoading,
@@ -389,10 +463,133 @@ export default function ProblemStatement({
   if (tab === 'submissions') {
     return (
       <div className="statement statement--tab">
-        <h2>Submissions</h2>
+        <h2>{submissionsHeading}</h2>
         <hr className="statement-rule" aria-hidden="true" />
         {submissionsSlot || (
           <p className="dim" style={{ fontSize: 13 }}>No submissions yet.</p>
+        )}
+      </div>
+    );
+  }
+
+  if (tab === 'erm') {
+    return (
+      <div className="statement statement--tab">
+        <h2>ER Diagram</h2>
+        <hr className="statement-rule" aria-hidden="true" />
+        <ShowspotErmDiagram embedded />
+      </div>
+    );
+  }
+
+  if (tab === 'schema') {
+    const schemaDoc = getChallengeSchema(challenge);
+    const tables = schemaDoc?.tables ?? [];
+    const relationships = Array.isArray(schemaDoc?.relationships)
+      ? schemaDoc!.relationships!.filter(
+          (r) => r && typeof r.from === 'string' && typeof r.to === 'string',
+        )
+      : [];
+    const showErmLink =
+      relationships.length > 0 && schemaLooksLikeShowspot(tables) && Boolean(onSelectTab);
+    return (
+      <div className="statement statement--tab">
+        <h2>Schema</h2>
+        <hr className="statement-rule" aria-hidden="true" />
+        {schemaDoc?.overview && (
+          <p className="statement-overview" style={{ marginBottom: 16 }}>
+            {schemaDoc.overview}
+          </p>
+        )}
+        {showErmLink ? (
+          <p className="schema-erm-link-wrap">
+            <button
+              type="button"
+              className="schema-erm-link"
+              onClick={() => onSelectTab?.('erm')}
+            >
+              Open ER diagram
+            </button>
+            <span className="schema-erm-link-hint">
+              Opens the ER Diagram tab — how these tables connect
+            </span>
+          </p>
+        ) : null}
+        {tables.length === 0 ? (
+          <div className="statement-empty">
+            <p>No schema published for this lab yet.</p>
+          </div>
+        ) : (
+          tables.map((table) => {
+            const blurb = typeof table.blurb === 'string' ? table.blurb.trim() : '';
+            const cols = table.columns
+              .map((c) => ({
+                label: columnLabel(c),
+                type: (c.type || '').trim(),
+                notes: typeof c.notes === 'string' ? c.notes.trim() : '',
+              }))
+              .filter((c) => c.label);
+            const showNotes = cols.some((c) => c.notes);
+            return (
+              <section key={table.name} className="statement-section">
+                <h4>
+                  <code>{table.name}</code>
+                </h4>
+                {blurb && <p className="statement-caption">{blurb}</p>}
+                {cols.length > 0 && (
+                  <div className="statement-table-wrap">
+                    <table className="statement-table">
+                      <thead>
+                        <tr>
+                          <th>Column</th>
+                          <th>Type</th>
+                          {showNotes && <th>Notes</th>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cols.map((col) => (
+                          <tr key={`${table.name}.${col.label}`}>
+                            <td className="statement-table-col">{col.label}</td>
+                            <td className="statement-table-type">{col.type}</td>
+                            {showNotes && <td>{col.notes}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            );
+          })
+        )}
+        {relationships.length > 0 && (
+          <section className="statement-section">
+            <h4>Relationships</h4>
+            <div className="statement-table-wrap">
+              <table className="statement-table">
+                <thead>
+                  <tr>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {relationships.map((rel) => (
+                    <tr key={`${rel.from}->${rel.to}`}>
+                      <td className="statement-table-col">
+                        <code>{rel.from}</code>
+                      </td>
+                      <td className="statement-table-type">
+                        <code>{rel.to}</code>
+                      </td>
+                      <td>{typeof rel.notes === 'string' ? rel.notes : ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         )}
       </div>
     );
@@ -411,7 +608,6 @@ export default function ProblemStatement({
         {dataOverview && (
           <p className="statement-overview" style={{ marginBottom: 16 }}>{dataOverview}</p>
         )}
-        <TestcasesBlock run={runTestcases} submit={submitTestcases} />
         {fallbackDatasets.length === 0 ? (
           <p className="dim" style={{ fontSize: 13 }}>
             No dataset notes for this lab — see the description for paths and grain.

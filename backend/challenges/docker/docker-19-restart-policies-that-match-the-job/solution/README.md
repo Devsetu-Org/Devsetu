@@ -14,7 +14,7 @@ Docs: [Start containers automatically](https://docs.docker.com/engine/containers
 ## Long-running services
 
 ```bash
-docker run -d --name order-processor --restart unless-stopped -p 8080:8000 devsetu/order-processor:v1.2
+docker run -d --name order-svc --restart unless-stopped -p 8080:8000 devsetu/order-svc:v1.2
 docker run -d --name notification-service --restart unless-stopped devsetu/notification-service:v1.1
 docker stop notification-service          # maintenance: should stay down
 ```
@@ -35,7 +35,7 @@ Docker waits a little longer between each restart (100 ms, doubling) so a crash 
 ```bash
 sudo systemctl restart docker            # what a reboot looks like to containers
 docker ps -a --format 'table {{.Names}}\t{{.Status}}'
-# order-processor        Up 2 seconds
+# order-svc        Up 2 seconds
 # notification-service   Exited (0) ...   <- stopped on purpose, stays stopped
 # order-sync             Exited (1) ...   <- gave up, stays down
 ```

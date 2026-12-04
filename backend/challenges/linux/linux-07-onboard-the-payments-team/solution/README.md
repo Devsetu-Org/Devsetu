@@ -1,4 +1,4 @@
-Priya and Marco need logins on the payment box, and they need to restart **payment-handler** when it dies. That is the only thing they may do as root. Creating accounts and writing a sudo rule both change system files, so these commands use `sudo`.
+Priya and Marco need logins on this **host**, and they need to restart **payment-handler** when it dies. That is the only thing they may do as root. Creating accounts and writing a sudo rule both change system files, so these commands use `sudo`.
 
 A group lets one rule cover the whole team. Offboarding locks an account. It does not delete it.
 

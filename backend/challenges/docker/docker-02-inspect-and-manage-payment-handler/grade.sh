@@ -5,14 +5,14 @@ wait_docker
 
 container_exists payment-handler || fail "payment-handler is gone; it must keep running (Reset to start over)"
 
-need_answer merchant-id "the MERCHANT_ID payment-handler runs with"
+[[ -n "$(answer merchant-id)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer merchant-id)" == "$(container_env payment-handler MERCHANT_ID)" ]] \
-  || fail "~/answers/merchant-id is not payment-handler's MERCHANT_ID (docker inspect, or docker exec ... env)"
+  || fail "Investigation merchant-id is not payment-handler's MERCHANT_ID (docker inspect, or docker exec ... env)"
 ok "merchant ID"
 
-need_answer payment-ip "payment-handler's IP address"
+[[ -n "$(answer payment-ip)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer payment-ip)" == "$(inspect payment-handler '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')" ]] \
-  || fail "~/answers/payment-ip is not payment-handler's IP address (docker inspect payment-handler)"
+  || fail "Investigation payment-ip is not payment-handler's IP address (docker inspect payment-handler)"
 ok "IP address"
 
 box_ok "test -f /home/learner/answers/last-receipt.txt" \
@@ -26,9 +26,9 @@ ok "receipt copied out"
   || fail "payment-handler has not been restarted since the lab started"
 ok "payment-handler restarted and running"
 
-need_answer settlement-exit-code "the exit code settlement-job stopped with"
+[[ -n "$(answer settlement-exit-code)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer settlement-exit-code)" == "$(in_box 'cat /root/.lab/settlement-code 2>/dev/null' || true)" ]] \
-  || fail "~/answers/settlement-exit-code is not the code settlement-job exited with (docker ps -a, or docker inspect)"
+  || fail "Investigation settlement-exit-code is not the code settlement-job exited with (docker ps -a, or docker inspect)"
 ok "exit code"
 
 ! container_exists settlement-job || fail "remove settlement-job once you've recorded its exit code"

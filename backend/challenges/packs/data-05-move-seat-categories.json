@@ -1,0 +1,52 @@
+{
+  "id": "data-05-move-seat-categories",
+  "number": 667,
+  "finalized": false,
+  "title": "Move Seat Categories Without Downtime",
+  "description": "**SITUATION:**\n\nProduct is splitting and renaming seat categories before the big release. A single locking rewrite of the `seats.category` column \u2014 one giant UPDATE under an exclusive lock \u2014 blocks evening `POST /bookings` while customers are still buying.\n\nShip the change the production way: **expand** (add a new representation without dropping the old one), **migrate** / dual-write so old and new stay consistent, then **contract** (drop or rename away the old shape) only when dual-running is safe. Mapping starts with `recliner` \u2192 `premium_recliner`.\n\nThe starter's `/admin/migrate-categories` path is a stub. Replace it with a safe cutover. Submit will create bookings during the window \u2014 those creates must stay green.\n\n**YOUR TASK:**\n\n1. Add the new category representation without removing the old one yet (expand).\n2. Backfill / dual-write so reads and writes stay consistent during cutover.\n3. Keep booking creates succeeding through the migration window.\n4. Finish the contract step only when the ticket says dual-running is safe.\n",
+  "difficulty": "L1",
+  "tags": [
+    "databases",
+    "l1",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-ready-for-the-big-release",
+    "expand-migrate-contract"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Add something additive first (e.g. `category_v2`) before dropping `category`.",
+      "Avoid ACCESS EXCLUSIVE rewrites of the whole seats table during live creates.",
+      "Submit calls migrate and creates bookings in the same window."
+    ],
+    "overview": "Expand / migrate / contract seat categories without locking booking creates.",
+    "brief": "Safe seat-category cutover while POST /bookings stays green.",
+    "solution": "# Solution \u2014 Move Seat Categories Without Downtime\n\n1. **Expand:** `ALTER TABLE seats ADD COLUMN category_v2 TEXT;` (or equivalent additive shape).\n2. **Migrate:** backfill `category_v2` from `category` with the ticket mapping; dual-write on new updates.\n3. **Contract:** switch reads to `category_v2`, then drop/rename when safe.\n\nKeep `POST /bookings` working throughout. Prefer short transactions and batched updates over one locking rewrite.\n",
+    "idLabel": "05",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

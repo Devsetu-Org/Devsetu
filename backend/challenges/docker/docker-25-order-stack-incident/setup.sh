@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The order stack after a bad Friday deploy. compose.yaml has three problems (a payment
-# image tag that doesn't exist, payment-handler on a network order-processor isn't on, a
+# image tag that doesn't exist, payment-handler on a network order-svc isn't on, a
 # notification healthcheck probing the wrong port), and a forgotten debug container holds
 # port 8080.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
@@ -8,14 +8,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 min=$((RANDOM % 31 + 10))
 
 wait_docker
-prepull devsetu/order-processor:v1.2 devsetu/payment-handler:v1.1 devsetu/notification-service:v1.1 nginx:1.27-alpine
+prepull devsetu/order-svc:v1.2 devsetu/payment-handler:v1.1 devsetu/notification-service:v1.1 nginx:1.27-alpine
 
 box_script <<EOF
 docker rm -f debug-nginx >/dev/null 2>&1 || true
 rm -rf /home/learner/order-stack
 install -d -o learner -g learner /home/learner/order-stack
 cd /home/learner/order-stack
-cat > order-processor.env <<'ENV'
+cat > order-svc.env <<'ENV'
 MIN_ORDER_VALUE=$min
 LOG_LEVEL=INFO
 ENV
@@ -41,12 +41,12 @@ services:
       timeout: 3s
       retries: 3
 
-  order-processor:
-    image: devsetu/order-processor:v1.2
+  order-svc:
+    image: devsetu/order-svc:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"
-    env_file: order-processor.env
+    env_file: order-svc.env
     networks: [orders-net]
     depends_on:
       payment-handler:

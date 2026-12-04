@@ -19,7 +19,7 @@ box_write /opt/notification-service/bin/digest 755 <<'SH'
 # Sends the notification digest email.
 echo "digest: sent $(date -u +%FT%TZ)"
 SH
-box_write /opt/order-processor/bin/disk-report 755 <<'SH'
+box_write /opt/order-svc/bin/disk-report 755 <<'SH'
 #!/bin/bash
 # Mails the morning disk usage report.
 df -h / | tail -1

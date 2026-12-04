@@ -1,0 +1,4 @@
+services:
+  order-svc:
+    environment:
+      LOG_LEVEL: DEBUG

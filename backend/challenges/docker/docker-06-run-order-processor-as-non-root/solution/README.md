@@ -1,4 +1,4 @@
-# Solution — Run Order Processor as Non-Root
+# Solution — Run Order-svc as Non-Root
 
 Unless the image says otherwise, the process in a container runs as **root** (UID 0). It's not the host's full root, but it is root over everything in the container, and the first in line if someone finds a container escape. Same rule as the Linux track: services run as a dedicated, unprivileged user.
 
@@ -7,10 +7,10 @@ Docs: [USER](https://docs.docker.com/reference/dockerfile/#user) · [Dockerfile 
 ## See the problem
 
 ```bash
-cd ~/order-processor
-docker build -t quickbyte/order-processor:1.6 .
-docker run --rm quickbyte/order-processor:1.6 id         # uid=0(root)
-docker run --rm --entrypoint sh quickbyte/order-processor:1.6 -c 'echo hacked >> /app/app.py && echo writable'
+cd ~/order-svc
+docker build -t quickbyte/order-svc:1.6 .
+docker run --rm quickbyte/order-svc:1.6 id         # uid=0(root)
+docker run --rm --entrypoint sh quickbyte/order-svc:1.6 -c 'echo hacked >> /app/app.py && echo writable'
 ```
 
 ## The Dockerfile
@@ -46,9 +46,9 @@ CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "
 ## Build and run
 
 ```bash
-docker build -t quickbyte/order-processor:1.6 ~/order-processor
-docker run --rm quickbyte/order-processor:1.6 id              # uid=10001(orders)
-docker run -d --name op-16 -p 8084:8000 quickbyte/order-processor:1.6
+docker build -t quickbyte/order-svc:1.6 ~/order-svc
+docker run --rm quickbyte/order-svc:1.6 id              # uid=10001(orders)
+docker run -d --name op-16 -p 8084:8000 quickbyte/order-svc:1.6
 curl http://127.0.0.1:8084/health
 docker exec op-16 ps -o user,pid,cmd 2>/dev/null || docker top op-16
 ```

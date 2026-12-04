@@ -1,4 +1,4 @@
-You are on the order box the morning after the crash. Every task in this lab is a search: which files match a rule (owner, size, age), and what to do with them. Looking through each folder by hand would be slow and easy to get wrong, so you use `find`.
+You are on the order-svc host the morning after the crash. Every task in this lab is a search: which files match a rule (owner, size, age), and what to do with them. Looking through each folder by hand would be slow and easy to get wrong, so you use `find`.
 
 `find` starts at a directory, walks everything below it, and keeps only the files that pass every test you give it. You can print the matches, delete them, or run a command on each one.
 
@@ -20,7 +20,7 @@ Names, sizes and dates are different on every learner's box, so run the commands
 
 ```bash
 mkdir -p ~/answers
-find /srv -type f -name '*.conf' -user orders > ~/answers/orders-configs
+find /srv -type f -name '*.conf' -user orders # then paste into Investigation → orders-configs
 ```
 
 `-user orders` keeps files owned by the service account. `-name '*.conf'` leaves out the `.txt` notes that `orders` also owns.
@@ -37,7 +37,7 @@ find /var/tmp/order-dumps -type f -size +10M -delete
 
 ```bash
 mkdir -p ~/recent
-find /etc/order-processor -type f -mtime -2 -exec cp {} ~/recent/ \;
+find /etc/order-svc -type f -mtime -2 -exec cp {} ~/recent/ \;
 ```
 
 `-mtime -2` means modified less than 2 days ago. `cp` copies each match and leaves the original in place.

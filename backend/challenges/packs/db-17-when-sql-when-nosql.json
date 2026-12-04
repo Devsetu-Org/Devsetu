@@ -3,25 +3,24 @@
   "number": 636,
   "finalized": true,
   "title": "When SQL, When NoSQL",
-  "description": "**SITUATION:**\n\nArchitecture review is tomorrow. The same QuickBite orders exist as relational rows (`orders`, `order_items`) and as nested documents (`order_docs`). Your ticket gives two query patterns: one favours relational, the other favours a document model. Make the call and explain it.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Explore both models in `psql`.\n2. For Pattern A and Pattern B from your ticket, choose relational or document and justify it.\n3. Write `~/answers/recommendation.md` in the layout the ticket specifies.\n\n**SPEC:**\n\n- Layout lines: `REVIEW CODE`, `PATTERN A`, `WHY A`, `PATTERN B`, `WHY B`, `TRADE-OFFS`\n- The review code from the ticket, exactly\n- Correct model for each pattern (one choice each)\n- Each `WHY` 40+ characters with a concrete modelling term from the ticket's list\n- `TRADE-OFFS` 60+ characters naming a cost of each approach and at least two of the ticket's trade-off terms\n",
+  "description": "**SITUATION:**\n\nArchitecture review is tomorrow. The same ShowSpot orders exist as relational rows (`orders`, `order_items`) and as nested documents (`order_docs`). Your ticket gives two query patterns: one favours relational, the other favours a document model. Make the call and explain it.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `showspot`, role `learner`).\n\n**YOUR TASK:**\n\n1. Explore both models in `psql`.\n2. For Pattern A and Pattern B from your ticket, choose relational or document and justify it.\n3. Write `~/answers/recommendation.md` in the layout the ticket specifies.\n\n**SPEC:**\n\n- Layout lines: `REVIEW CODE`, `PATTERN A`, `WHY A`, `PATTERN B`, `WHY B`, `TRADE-OFFS`\n- The review code from the ticket, exactly\n- Correct model for each pattern (one choice each)\n- Each `WHY` 40+ characters with a concrete modelling term from the ticket's list\n- `TRADE-OFFS` 60+ characters naming a cost of each approach and at least two of the ticket's trade-off terms\n",
   "difficulty": "L2",
   "tags": [
-    "databases",
     "l2",
     "sql",
     "nosql",
     "data-modeling",
     "architecture"
   ],
-  "category": "databases",
+  "category": "sql",
   "sandboxType": "linux",
   "play": {
     "domainId": "software-engineer",
-    "panelId": "databases"
+    "panelId": "sql"
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
+      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `showspot` database (PGDATABASE=showspot is already set).",
       "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
       "Joins, reports and all-or-nothing updates favour relational; one-read aggregates and varying shapes favour documents.",
       "Copy the label lines exactly: `PATTERN A: relational` or `PATTERN A: document`.",
@@ -36,7 +35,8 @@
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

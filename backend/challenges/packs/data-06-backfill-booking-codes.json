@@ -1,0 +1,52 @@
+{
+  "id": "data-06-backfill-booking-codes",
+  "number": 668,
+  "finalized": false,
+  "title": "Backfill Booking Codes Without Blocking Sales",
+  "description": "**SITUATION:**\n\nEvery booking needs a public **booking code** for support and tickets. Historical rows still have `code` NULL. A single giant `UPDATE bookings SET code = \u2026` locks the table while customers buy \u2014 opens will fail or stall.\n\nBackfill in **batches**: take a bounded slice of NULL codes, write unique values, repeat until none remain. Live inserts must keep succeeding during the job. End state: every in-scope booking has a non-null unique code.\n\nThe starter `/admin/backfill-codes` is unimplemented \u2014 replace it with a batched strategy (keyset or id-range loops).\n\n**YOUR TASK:**\n\n1. Backfill `bookings.code` in bounded batches with a clear progress strategy.\n2. Do not block or fail new booking creates during the backfill.\n3. Finish with every in-scope booking holding a non-null unique code.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-ready-for-the-big-release",
+    "batched-backfill"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Loop UPDATE \u2026 WHERE code IS NULL ORDER BY id LIMIT N until drained.",
+      "Codes must be unique (`BK-` || id is fine if unique).",
+      "Submit plants NULL codes, runs backfill, and checks uniqueness."
+    ],
+    "overview": "Batched unique booking-code backfill under live inserts.",
+    "brief": "Backfill bookings.code in batches without blocking sales.",
+    "solution": "# Solution \u2014 Backfill Booking Codes Without Blocking Sales\n\nBatch:\n\n```sql\nUPDATE bookings SET code = 'BK-' || id\nWHERE id IN (\n  SELECT id FROM bookings WHERE code IS NULL ORDER BY id LIMIT 500\n);\n```\n\nRepeat until no NULL codes remain. Ensure uniqueness. Do not lock the whole table for one statement covering every row.\n",
+    "idLabel": "06",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

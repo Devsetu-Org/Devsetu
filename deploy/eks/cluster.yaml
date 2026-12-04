@@ -34,7 +34,8 @@ managedNodeGroups:
     amiFamily: AmazonLinux2023
     desiredCapacity: 0
     minSize: 0
-    maxSize: 2
+    # One medium only; 2nd system node is Karpenter system-elastic (t4g.small).
+    maxSize: 1
     volumeSize: 25
     privateNetworking: false
     labels:

@@ -1,0 +1,54 @@
+{
+  "id": "data-01-open-the-connection",
+  "number": 655,
+  "finalized": false,
+  "title": "Trace a Booking From API to Database",
+  "description": "**SITUATION:**\n\nYou have spent your first weeks answering support and finance from ShowSpot's booking data. Now engineering is rebuilding part of **booking-service**, and you own the path from an HTTP request into Postgres.\n\nA customer books seats in the app. The frontend calls your service. Your job is to open a real database connection, apply the bootstrap migration so the ShowSpot tables exist, answer `/db/ping` from `app_meta`, and persist a booking with its seats when `POST /bookings` succeeds.\n\nUntil the connection and migration work, the API cannot prove it reached the database. Until the insert path works, a 201 response is a lie.\n\nThe starter service is incomplete \u2014 wire `db`, `migrate`, and `repo` so health checks and a sample booking survive Submit.\n\n**YOUR TASK:**\n\n1. Connect to the lab Postgres using the planted env (`PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`).\n2. Apply the bootstrap migration so ShowSpot tables (and `app_meta`) exist.\n3. Make `GET /db/ping` return ok from `app_meta`.\n4. Persist `POST /bookings` with booking + `booking_seats` rows.\n",
+  "difficulty": "L0",
+  "tags": [
+    "databases",
+    "l0",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-booking-service-is-yours",
+    "connection"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Use the planted PG* env vars \u2014 do not hard-code a laptop DSN.",
+      "Run versioned migrations on startup before serving traffic.",
+      "`/db/ping` should read `app_meta.service_name`.",
+      "Submit starts Postgres + the service and hits health, ping, and booking create."
+    ],
+    "overview": "Connect Postgres, migrate ShowSpot schema, ping app_meta, persist booking+seats.",
+    "brief": "Trace API \u2192 database: connect, migrate, ping, write booking.",
+    "solution": "# Solution \u2014 Trace a Booking From API to Database\n\n1. Admin-connect \u2192 create app DB if missing \u2192 reconnect.\n2. Run migrations for the established ShowSpot tables (do not invent a new model).\n3. In the repository: BEGIN \u2192 INSERT booking \u2192 INSERT booking_seats \u2192 COMMIT.\n4. `/db/ping` runs a SELECT and returns 200.\n\nThen **Submit**.\n",
+    "idLabel": "01",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/db.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

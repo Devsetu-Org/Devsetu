@@ -1,6 +1,20 @@
 import React from 'react';
 import type { ReadingFigureAnimation } from '../constants/k8sReadings';
+import { DOCKER_ANIM_MAP } from './DockerReadingAnims';
+import { HTTP_APIS_ANIM_MAP } from './HttpApisReadingAnims';
+import { DATABASES_ANIM_MAP } from './DatabasesReadingAnims';
 import { LINUX_ANIM_MAP } from './LinuxReadingAnims';
+import { SPARK_DE_ANIM_MAP } from './SparkDeReadingAnims';
+import { LSM_ANIM_MAP } from './LsmReadingAnims';
+import { READING_ANIM_BY_ID, registerReadingAnims, type ReadingAnimComp } from './readingAnimRegistry';
+
+// Ensure track maps register even if Vite HMR skips re-running those modules' side effects.
+registerReadingAnims(DOCKER_ANIM_MAP as Record<string, ReadingAnimComp>);
+registerReadingAnims(HTTP_APIS_ANIM_MAP as Record<string, ReadingAnimComp>);
+registerReadingAnims(DATABASES_ANIM_MAP as Record<string, ReadingAnimComp>);
+registerReadingAnims(LINUX_ANIM_MAP as Record<string, ReadingAnimComp>);
+registerReadingAnims(SPARK_DE_ANIM_MAP as Record<string, ReadingAnimComp>);
+registerReadingAnims(LSM_ANIM_MAP as Record<string, ReadingAnimComp>);
 
 /** Git blog figures — shared visual language; motion only when it teaches a process. */
 
@@ -1296,10 +1310,9 @@ function StashAnim({ animate }: { animate: boolean }): JSX.Element {
   );
 }
 
-const ANIM_MAP: Record<
-  ReadingFigureAnimation,
-  (props: { animate: boolean }) => JSX.Element
-> = {
+type AnimComp = (props: { animate: boolean }) => JSX.Element;
+
+const GIT_ANIM_MAP: Record<string, AnimComp> = {
   'git-origin': OriginAnim,
   'git-three-trees': ThreeTreesAnim,
   'git-clone-push': ClonePushAnim,
@@ -1320,8 +1333,12 @@ const ANIM_MAP: Record<
   'git-remotes': RemotesAnim,
   'git-hook': HookAnim,
   'git-hosts': HostsAnim,
-  ...LINUX_ANIM_MAP,
 };
+
+/** Resolve at call time against the mutable registry (survives track-map HMR). */
+function resolveReadingAnim(id: string): AnimComp | undefined {
+  return GIT_ANIM_MAP[id] ?? READING_ANIM_BY_ID[id];
+}
 
 export function ReadingFigureAnimationView({
   id,
@@ -1330,7 +1347,14 @@ export function ReadingFigureAnimationView({
   id: ReadingFigureAnimation;
   animate?: boolean;
 }): JSX.Element | null {
-  const Comp = ANIM_MAP[id];
-  if (!Comp) return null;
+  const Comp = resolveReadingAnim(id);
+  if (!Comp) {
+    // Avoid a silent empty gradient box that reads as a “placeholder”.
+    return (
+      <div className="git-motion git-motion--missing-anim" role="presentation">
+        <p className="git-motion-thesis">Figure unavailable ({id})</p>
+      </div>
+    );
+  }
   return <Comp animate={animate} />;
 }

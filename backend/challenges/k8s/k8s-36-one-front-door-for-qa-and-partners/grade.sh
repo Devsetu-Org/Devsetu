@@ -33,7 +33,7 @@ while IFS='|' read -r path svc port; do
   [[ -z "${path:-}" ]] && continue
   case "$path" in
     /orders|/orders/)
-      [[ "$svc" == "order-processor-svc" ]] || fail "/orders must backend to order-processor-svc (got '${svc}')"
+      [[ "$svc" == "order-svc-svc" ]] || fail "/orders must backend to order-svc-svc (got '${svc}')"
       [[ "$port" == "8000" ]] || fail "/orders port must be 8000 (got '${port}')"
       FOUND_ORDERS=1
       ;;
@@ -45,7 +45,7 @@ while IFS='|' read -r path svc port; do
   esac
 done <<< "$ORDERS_SVC"
 
-[[ "$FOUND_ORDERS" -eq 1 ]] || fail "Ingress must have Prefix path /orders → order-processor-svc:8000"
+[[ "$FOUND_ORDERS" -eq 1 ]] || fail "Ingress must have Prefix path /orders → order-svc-svc:8000"
 [[ "$FOUND_NOTIFY" -eq 1 ]] || fail "Ingress must have Prefix path /notify → notification-service:8080"
 
 # pathType Prefix preferred
@@ -61,4 +61,4 @@ ADDR="$(kubectl -n "$LEARNER_NS" get ingress "$ING" -o jsonpath='{.status.loadBa
 [[ -n "$ADDR" ]] || SOFT=" (soft: Ingress address not assigned yet — paths graded)"
 
 # Reject LB Services as the "solution" for each app (optional soft note if LB exists)
-pass "ingress/${ING} routes /orders→order-processor-svc:8000 and /notify→notification-service:8080${SOFT}"
+pass "ingress/${ING} routes /orders→order-svc-svc:8000 and /notify→notification-service:8080${SOFT}"

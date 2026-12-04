@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baseline notification-service + order-processor for podAffinity. Node labels
+# Baseline notification-service + order-svc for podAffinity. Node labels
 # come from the platform node pool — setup must not label or taint nodes.
 set -euo pipefail
 : "${LEARNER_NS:?}"
@@ -30,20 +30,20 @@ kubectl -n "$LEARNER_NS" apply -f - <<EOF
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
     spec:
       containers:
-        - name: order-processor
-          image: devsetu/order-processor:v1.1
+        - name: order-svc
+          image: devsetu/order-svc:v1.1
           ports:
             - containerPort: 8000
 EOF

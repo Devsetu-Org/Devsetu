@@ -26,9 +26,9 @@ TOPO="$(kubectl -n "$LEARNER_NS" get deploy "$DEP" -o jsonpath='{.spec.template.
 APP="$(kubectl -n "$LEARNER_NS" get deploy "$DEP" -o jsonpath='{.spec.template.spec.affinity.podAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.labelSelector.matchLabels.app}' 2>/dev/null || true)"
 [[ "$WEIGHT" == "100" ]] || fail "preferred weight must be 100 (got '${WEIGHT}')"
 [[ "$TOPO" == "kubernetes.io/hostname" ]] || fail "topologyKey must be kubernetes.io/hostname (got '${TOPO}')"
-[[ "$APP" == "order-processor" ]] || fail "podAffinity must target app=order-processor (got '${APP}')"
+[[ "$APP" == "order-svc" ]] || fail "podAffinity must target app=order-svc (got '${APP}')"
 
 READY="$(kubectl -n "$LEARNER_NS" get deploy "$DEP" -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)"
 [[ "${READY:-0}" == "2" ]] || fail "readyReplicas must be 2 (got '${READY:-0}')"
 
-pass "deployment/${DEP} prefers colocating with app=order-processor (2/2 Ready)"
+pass "deployment/${DEP} prefers colocating with app=order-svc (2/2 Ready)"

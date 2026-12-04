@@ -28,7 +28,7 @@ TYPES="$(kubectl -n "$LEARNER_NS" get networkpolicy "$NP" -o jsonpath='{.spec.po
 echo "$TYPES" | grep -qw "Ingress" || fail "policyTypes must include Ingress (got '${TYPES}')"
 
 FROM_APP="$(kubectl -n "$LEARNER_NS" get networkpolicy "$NP" -o jsonpath='{.spec.ingress[*].from[*].podSelector.matchLabels.app}' 2>/dev/null || true)"
-echo "$FROM_APP" | grep -qw "order-processor" || fail "ingress from must include podSelector app=order-processor (got '${FROM_APP}')"
+echo "$FROM_APP" | grep -qw "order-svc" || fail "ingress from must include podSelector app=order-svc (got '${FROM_APP}')"
 
 PORT="$(kubectl -n "$LEARNER_NS" get networkpolicy "$NP" -o jsonpath='{.spec.ingress[*].ports[*].port}' 2>/dev/null || true)"
 PROTO="$(kubectl -n "$LEARNER_NS" get networkpolicy "$NP" -o jsonpath='{.spec.ingress[*].ports[*].protocol}' 2>/dev/null || true)"
@@ -38,4 +38,4 @@ if [[ -n "$PROTO" ]]; then
   echo "$PROTO" | grep -qw "TCP" || fail "ingress protocol must be TCP (got '${PROTO}')"
 fi
 
-pass "networkpolicy/${NP} allows order-processor → payment-handler:8000/TCP in ${LEARNER_NS}"
+pass "networkpolicy/${NP} allows order-svc → payment-handler:8000/TCP in ${LEARNER_NS}"

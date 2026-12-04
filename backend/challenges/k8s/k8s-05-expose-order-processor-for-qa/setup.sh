@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seed Order Processor Deployment (v1.1) so NodePort Endpoints can become Ready.
+# Seed Order-svc Deployment (v1.1) so NodePort Endpoints can become Ready.
 set -euo pipefail
 : "${LEARNER_NS:?LEARNER_NS required}"
 : "${CHALLENGE_ID:?CHALLENGE_ID required}"
@@ -8,22 +8,22 @@ kubectl -n "$LEARNER_NS" apply -f - <<'EOF'
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
       version: v1.1
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
         version: v1.1
     spec:
       containers:
-        - name: order-processor
-          image: devsetu/order-processor:v1.1
+        - name: order-svc
+          image: devsetu/order-svc:v1.1
           ports:
             - containerPort: 8000
           resources:
@@ -35,4 +35,4 @@ spec:
               memory: "64Mi"
 EOF
 
-echo "setup ok: order-processor-deploy seeded in ${LEARNER_NS}"
+echo "setup ok: order-svc-deploy seeded in ${LEARNER_NS}"

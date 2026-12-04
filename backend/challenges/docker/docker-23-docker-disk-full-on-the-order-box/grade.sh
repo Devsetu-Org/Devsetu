@@ -3,17 +3,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
 
-need_answer biggest-volume "the unused volume using the most space"
+[[ -n "$(answer biggest-volume)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer biggest-volume)" == "$(in_box 'cat /root/.lab/big-volume')" ]] \
-  || fail "~/answers/biggest-volume is not the biggest volume (docker system df -v)"
+  || fail "Investigation biggest-volume is not the biggest volume (docker system df -v)"
 ok "biggest volume identified"
 
-[[ "$(container_state order-processor)" == running ]] || fail "order-processor must keep running"
-image_exists devsetu/order-processor:v1.2 || fail "devsetu/order-processor:v1.2 is in use; it must stay"
+[[ "$(container_state order-svc)" == running ]] || fail "order-svc must keep running"
+image_exists devsetu/order-svc:v1.2 || fail "devsetu/order-svc:v1.2 is in use; it must stay"
 dk_ok volume inspect orders-backup || fail "orders-backup is gone: it held the only backup of the orders database"
 [[ "$(dk run --rm -v orders-backup:/data alpine:3.20 md5sum /data/orders-2026-10-01.sql.gz 2>/dev/null | cut -d' ' -f1)" \
   == "$(in_box 'cat /root/.lab/backup-md5')" ]] || fail "the backup file in orders-backup was changed or deleted"
-ok "order-processor, its image and orders-backup are intact"
+ok "order-svc, its image and orders-backup are intact"
 
 stopped="$(dk ps -aq --filter status=exited --filter status=created)"
 [[ -z "$stopped" ]] || fail "remove the stopped containers (docker container prune)"

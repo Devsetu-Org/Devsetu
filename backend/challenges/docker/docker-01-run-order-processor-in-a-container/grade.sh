@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
-name=order-processor
-image=devsetu/order-processor:v1.1
+name=order-svc
+image=devsetu/order-svc:v1.1
 
 wait_docker
 
@@ -21,17 +21,17 @@ version="$(box_json http://127.0.0.1:8080/health .version)" \
 [[ "$version" == v1.1 ]] || fail "/health reports version $version; expected v1.1"
 ok "published on 8080 with LOG_LEVEL=DEBUG"
 
-need_answer order-id "the order_id returned by POST /orders"
+[[ -n "$(answer order-id)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 id="$(answer order-id)"
-[[ "$id" =~ ^ORD-[0-9A-F]{8}$ ]] || fail "~/answers/order-id should hold just the order_id, like ORD-1A2B3C4D"
+[[ "$id" =~ ^ORD-[0-9A-F]{8}$ ]] || fail "Investigation order-id should hold just the order_id, like ORD-1A2B3C4D"
 logs="$(dk logs "$name" 2>&1)"
 grep -q "created $id" <<<"$logs" \
   || fail "$id was not created by this container (place the order against http://127.0.0.1:8080/orders)"
 ok "order $id placed"
 
-need_answer app-user "the user the app process runs as inside the container"
+[[ -n "$(answer app-user)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer app-user)" == "$(dk exec "$name" id -un)" ]] \
-  || fail "~/answers/app-user is not the user the app runs as inside the container (docker exec $name ...)"
+  || fail "Investigation app-user is not the user the app runs as inside the container (docker exec $name ...)"
 ok "app user"
 
-pass "order-processor v1.1 runs in a container and takes orders"
+pass "order-svc v1.1 runs in a container and takes orders"

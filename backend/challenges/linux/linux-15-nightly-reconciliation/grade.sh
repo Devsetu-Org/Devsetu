@@ -32,8 +32,8 @@ box_ok "grep -qE '^[[:space:]]*(\*/15|0,15,30,45)[[:space:]]+\*[[:space:]]+\*[[:
   || fail "$f needs a line running /opt/notification-service/bin/digest every 15 minutes as user notify (system cron files have a user column)"
 ok "digest every 15 minutes via /etc/cron.d"
 
-box_ok "crontab -l -u learner 2>/dev/null | grep -qE '^[[:space:]]*0[[:space:]]+7[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+/opt/order-processor/bin/disk-report'" \
-  || fail "learner's own crontab should run /opt/order-processor/bin/disk-report every day at 07:00"
+box_ok "crontab -l -u learner 2>/dev/null | grep -qE '^[[:space:]]*0[[:space:]]+7[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+/opt/order-svc/bin/disk-report'" \
+  || fail "learner's own crontab should run /opt/order-svc/bin/disk-report every day at 07:00"
 [[ "$(in_box "systemctl is-active cron 2>/dev/null || true")" == active ]] || fail "the cron service is not running"
 ok "learner's crontab"
 

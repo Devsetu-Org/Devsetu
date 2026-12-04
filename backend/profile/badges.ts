@@ -26,6 +26,7 @@ const TRACK_BADGES: TrackBadgeDef[] = [
   { id: 'kafka', category: 'kafka', label: 'Kafka', mark: 'KF' },
   { id: 'spark', category: 'spark', label: 'Spark', mark: 'SP' },
   { id: 'git', category: 'git', label: 'Git', mark: 'Git' },
+  { id: 'sql', category: 'sql', label: 'SQL', mark: 'SQL' },
   { id: 'databases', category: 'databases', label: 'Databases', mark: 'DB' },
   {
     id: 'distributed-systems',

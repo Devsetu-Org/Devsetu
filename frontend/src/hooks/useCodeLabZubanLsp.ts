@@ -168,36 +168,101 @@ export function useCodeLabZubanLsp(opts: {
     for (const d of disposablesRef.current) d.dispose();
     disposablesRef.current = [];
 
+    const lspKindToMonaco = (kindNum: number): Monaco.languages.CompletionItemKind => {
+      const K = monaco.languages.CompletionItemKind;
+      // LSP CompletionItemKind → Monaco (common subset)
+      switch (kindNum) {
+        case 1: return K.Text;
+        case 2: return K.Method;
+        case 3: return K.Function;
+        case 4: return K.Constructor;
+        case 5: return K.Field;
+        case 6: return K.Variable;
+        case 7: return K.Class;
+        case 8: return K.Interface;
+        case 9: return K.Module;
+        case 10: return K.Property;
+        case 11: return K.Unit;
+        case 12: return K.Value;
+        case 13: return K.Enum;
+        case 14: return K.Keyword;
+        case 15: return K.Snippet;
+        case 16: return K.Color;
+        case 17: return K.File;
+        case 18: return K.Reference;
+        case 19: return K.Folder;
+        case 20: return K.EnumMember;
+        case 21: return K.Constant;
+        case 22: return K.Struct;
+        case 23: return K.Event;
+        case 24: return K.Operator;
+        case 25: return K.TypeParameter;
+        default: return K.Variable;
+      }
+    };
+
+    const flushModelToLsp = (model: MonacoEditorNS.ITextModel): string | null => {
+      const path = relPathFromModel(model);
+      if (!path || !path.endsWith('.py')) return null;
+      // Completion/hover often fire before React onChange → didChange. Sync the
+      // live Monaco buffer first or Zuban answers against a stale doc (empty list).
+      openDocument(path, model.getValue());
+      return path;
+    };
+
     disposablesRef.current.push(
       monaco.languages.registerCompletionItemProvider('python', {
-        triggerCharacters: ['.', '(', '[', ',', ' '],
+        triggerCharacters: ['.', '(', '[', ',', ' ', '@'],
         provideCompletionItems: async (model, position) => {
-          const path = relPathFromModel(model);
-          if (!path || !path.endsWith('.py')) return { suggestions: [] };
+          const path = flushModelToLsp(model);
+          if (!path) return { suggestions: [] };
           try {
             const result = await request('textDocument/completion', {
               textDocument: { uri: toUri(path) },
               position: { line: position.lineNumber - 1, character: position.column - 1 },
             }) as { items?: Array<Record<string, unknown>> } | Array<Record<string, unknown>> | null;
             const items = Array.isArray(result) ? result : (result?.items || []);
+            const word = model.getWordUntilPosition(position);
+            const defaultRange = {
+              startLineNumber: position.lineNumber,
+              endLineNumber: position.lineNumber,
+              startColumn: word.startColumn,
+              endColumn: word.endColumn,
+            };
             const suggestions = items.slice(0, 100).map((item, index) => {
-              const label = String(item.label || '');
-              const insertText = String(item.insertText || label);
-              const kindNum = typeof item.kind === 'number' ? item.kind : 1;
+              const labelRaw = item.label;
+              const label = typeof labelRaw === 'string'
+                ? labelRaw
+                : String((labelRaw as { label?: string } | undefined)?.label || '');
+              const kindNum = typeof item.kind === 'number' ? item.kind : 6;
+              const textEdit = item.textEdit as {
+                newText?: string;
+                range?: {
+                  start: { line: number; character: number };
+                  end: { line: number; character: number };
+                };
+              } | undefined;
+              const insertText = String(
+                textEdit?.newText
+                || item.insertText
+                || label,
+              );
+              const range = textEdit?.range
+                ? {
+                    startLineNumber: textEdit.range.start.line + 1,
+                    startColumn: textEdit.range.start.character + 1,
+                    endLineNumber: textEdit.range.end.line + 1,
+                    endColumn: textEdit.range.end.character + 1,
+                  }
+                : defaultRange;
               return {
                 label,
-                kind: monaco.languages.CompletionItemKind.Variable,
+                kind: lspKindToMonaco(kindNum),
                 insertText,
-                range: {
-                  startLineNumber: position.lineNumber,
-                  startColumn: position.column,
-                  endLineNumber: position.lineNumber,
-                  endColumn: position.column,
-                },
-                sortText: String(index).padStart(4, '0'),
+                range,
+                sortText: item.sortText ? String(item.sortText) : String(index).padStart(4, '0'),
                 detail: item.detail ? String(item.detail) : undefined,
-                // kindNum reserved for future LSP→Monaco kind mapping
-                _kind: kindNum,
+                filterText: item.filterText ? String(item.filterText) : label,
               };
             });
             return { suggestions };
@@ -211,8 +276,8 @@ export function useCodeLabZubanLsp(opts: {
     disposablesRef.current.push(
       monaco.languages.registerHoverProvider('python', {
         provideHover: async (model, position) => {
-          const path = relPathFromModel(model);
-          if (!path || !path.endsWith('.py')) return null;
+          const path = flushModelToLsp(model);
+          if (!path) return null;
           try {
             const result = await request('textDocument/hover', {
               textDocument: { uri: toUri(path) },
@@ -235,7 +300,7 @@ export function useCodeLabZubanLsp(opts: {
         },
       }),
     );
-  }, [request]);
+  }, [openDocument, request]);
 
   const handleMessage = useCallback((raw: MessageEvent) => {
     let msg: JsonRpc;
@@ -414,7 +479,14 @@ export function useCodeLabZubanLsp(opts: {
   const bindEditor = useCallback((editor: MonacoEditorNS.IStandaloneCodeEditor, monaco: typeof Monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
-  }, []);
+    // Open Workspace often finishes LSP handshake before Monaco mounts.
+    // ensureProviders() no-ops without monacoRef — register now so completions work
+    // without requiring an LSP off/on toggle.
+    if (opts.enabled && handshakeDoneRef.current) {
+      ensureProviders();
+      openAllPythonDocs();
+    }
+  }, [ensureProviders, openAllPythonDocs, opts.enabled]);
 
   const notifyFileChange = useCallback((path: string, content: string) => {
     if (!opts.enabled || !handshakeDoneRef.current) return;

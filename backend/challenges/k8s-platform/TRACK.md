@@ -47,7 +47,7 @@ kubeadm bootstrap. Two prepared VMs. Learner runs `kubeadm init`, installs CNI (
 
 ### k8s-platform-04
 
-Cluster upgrade with zero downtime. Etcd backup, kubeadm upgrade on control plane, drain/upgrade/uncordon worker. `order-processor` stays Running. Grade: etcd snapshot exists, both nodes at target version, pods survived.
+Cluster upgrade with zero downtime. Etcd backup, kubeadm upgrade on control plane, drain/upgrade/uncordon worker. `order-svc` stays Running. Grade: etcd snapshot exists, both nodes at target version, pods survived.
 
 ### k8s-platform-05
 
@@ -118,7 +118,7 @@ Flat network verification. Pods on different nodes reach each other by IP. Grade
 
 ### k8s-platform-15
 
-NetworkPolicy. Default-deny ingress for payments, allow only from orders. Grade: `order-processor` can reach `payment-handler`, `notification-service` cannot.
+NetworkPolicy. Default-deny ingress for payments, allow only from orders. Grade: `order-svc` can reach `payment-handler`, `notification-service` cannot.
 
 ### k8s-platform-16
 

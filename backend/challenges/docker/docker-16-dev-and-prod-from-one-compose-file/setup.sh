@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull devsetu/order-processor:v1.2 devsetu/payment-handler:v1.1 alpine:3.20
+prepull devsetu/order-svc:v1.2 devsetu/payment-handler:v1.1 alpine:3.20
 
 box_script <<'EOF'
 rm -rf /home/learner/order-stack
@@ -14,8 +14,8 @@ services:
     image: devsetu/payment-handler:v1.1
     restart: unless-stopped
 
-  order-processor:
-    image: devsetu/order-processor:v1.2
+  order-svc:
+    image: devsetu/order-svc:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"

@@ -1,4 +1,4 @@
-// Cinematic DevSetu pilot poster (Apple-launch composition).
+// NIT Warangal pilot poster. Print A4 and a 4:5 card for campus groups.
 // Usage: node brand/poster-nitw.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
@@ -11,279 +11,408 @@ const OUT = join(ROOT, 'social');
 const TMP = join(tmpdir(), 'devsetu-poster-nitw');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-// A4 @ 300 DPI (was A3 3508×4961)
-const W = 2480;
-const H = 3508;
-const S = W / 3508; // scale from original A3 layout
-const px = (n) => Math.round(n * S);
-
 const EMERALD = '#10b981';
 const EMERALD_BRIGHT = '#34d399';
 const SKY = '#38bdf8';
-const INK = '#f4f6ff';
+const INK = '#eef0ff';
+const MUTED = '#98a2c2';
+const BG = '#05070d';
 
-const markSvg = (size) => `
+const mark = (size) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" fill="none">
-  <g stroke="rgba(244,246,255,0.95)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="${EMERALD}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
     <line x1="32" y1="16" x2="14" y2="48" />
     <line x1="32" y1="16" x2="50" y2="48" />
     <line x1="14" y1="48" x2="50" y2="48" />
   </g>
-  <circle cx="32" cy="16" r="7" fill="${SKY}" />
-  <circle cx="14" cy="48" r="7" fill="${EMERALD_BRIGHT}" />
-  <circle cx="50" cy="48" r="7" fill="${EMERALD_BRIGHT}" />
+  <circle cx="32" cy="16" r="6.5" fill="${SKY}" />
+  <circle cx="14" cy="48" r="6.5" fill="${EMERALD}" />
+  <circle cx="50" cy="48" r="6.5" fill="${EMERALD}" />
 </svg>`;
 
-const html = `<!doctype html>
+function graph(w, h) {
+  // Keep nodes out of the type: header, hero, dates, footer.
+  const blocked = [
+    [0, 0, w, h * 0.14],
+    [0, h * 0.16, w * 0.72, h],
+    [w * 0.6, h * 0.22, w, h * 0.58],
+    [0, h * 0.55, w, h],
+  ];
+  const inside = (x, y) =>
+    blocked.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+  const crosses = (a, b) => {
+    for (let t = 0; t <= 1; t += 0.1) {
+      if (inside(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return true;
+    }
+    return false;
+  };
+
+  const pts = [];
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  let guard = 0;
+  while (pts.length < 28 && guard < 400) {
+    guard += 1;
+    const x = rnd() * w;
+    const y = rnd() * h;
+    if (!inside(x, y)) pts.push([x, y]);
+  }
+  const lines = [];
+  pts.forEach((a, i) => {
+    pts.slice(i + 1).forEach((b) => {
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d < w * 0.2 && !crosses(a, b)) {
+        lines.push(
+          `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" />`,
+        );
+      }
+    });
+  });
+  const dots = pts
+    .map(
+      ([x, y], i) =>
+        `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i % 6 === 0 ? 4.2 : 2.6}" fill="${i % 6 === 0 ? SKY : EMERALD}" />`,
+    )
+    .join('');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0">
+    <g stroke="${EMERALD}" stroke-width="1.25" stroke-opacity="0.55">${lines.join('')}</g>${dots}
+  </svg>`;
+}
+
+function poster(W, H) {
+  const u = W / 1080;
+  const px = (n) => Math.round(n * u);
+  const pad = px(76);
+  const num = px(312);
+
+  return `<!doctype html>
 <html><head><meta charset="utf-8" />
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700,900&display=block" rel="stylesheet" />
 <style>
-  html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
+  html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; background: ${BG}; }
   body {
-    background:
-      radial-gradient(ellipse 90% 55% at 50% 8%, rgba(80,170,255,0.20), transparent 55%),
-      radial-gradient(ellipse 70% 50% at 50% 18%, rgba(180,220,255,0.16), transparent 50%),
-      radial-gradient(ellipse 100% 40% at 50% 100%, rgba(16,185,129,0.10), transparent 55%),
-      #010308;
     font-family: 'Satoshi', -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     color: ${INK};
   }
   .stage {
     position: relative;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    overflow: hidden;
-  }
-
-  /* Vertical beam from logo down onto platform */
-  .beam {
-    position: absolute;
-    top: ${px(520)}px;
-    left: 50%;
-    width: ${px(720)}px;
-    height: ${px(2800)}px;
-    transform: translateX(-50%);
-    background: linear-gradient(
-      180deg,
-      rgba(220,235,255,0.55) 0%,
-      rgba(100,180,255,0.22) 18%,
-      rgba(56,189,248,0.10) 40%,
-      rgba(16,185,129,0.06) 65%,
-      transparent 100%
-    );
-    filter: blur(${px(28)}px);
-    clip-path: polygon(38% 0, 62% 0, 92% 100%, 8% 100%);
-    opacity: 0.9;
-    pointer-events: none;
-  }
-  .beam-core {
-    position: absolute;
-    top: ${px(560)}px;
-    left: 50%;
-    width: ${px(8)}px;
-    height: ${px(2200)}px;
-    transform: translateX(-50%);
-    background: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(56,189,248,0.35), transparent);
-    filter: blur(${px(3)}px);
-    opacity: 0.7;
-    pointer-events: none;
-  }
-
-  .top {
-    position: relative;
-    z-index: 2;
-    margin-top: ${px(420)}px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .halo {
-    position: absolute;
-    top: -${px(180)}px;
-    width: ${px(900)}px;
-    height: ${px(900)}px;
-    border-radius: 50%;
+    width: ${W}px;
+    height: ${H}px;
     background:
-      radial-gradient(circle, rgba(255,255,255,0.55) 0%, rgba(160,210,255,0.35) 18%, rgba(56,189,248,0.16) 38%, transparent 68%);
-    filter: blur(${px(8)}px);
-    pointer-events: none;
+      radial-gradient(ellipse 55% 42% at 28% 46%, rgba(16,185,129,0.16), transparent 70%),
+      radial-gradient(ellipse 40% 32% at 88% 18%, rgba(56,189,248,0.08), transparent 70%),
+      ${BG};
   }
-
-  .mark {
+  .graph { position: absolute; inset: 0; opacity: 0.4; }
+  .mask {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(${BG} 0%, rgba(5,7,13,0.92) 7%, rgba(5,7,13,0.2) 16%, rgba(5,7,13,0.2) 78%, rgba(5,7,13,0.92) 90%, ${BG} 100%),
+      linear-gradient(90deg, ${BG} 0%, ${BG} 34%, rgba(5,7,13,0.75) 52%, rgba(5,7,13,0.15) 68%);
+  }
+  .content {
     position: relative;
     z-index: 2;
-    filter:
-      drop-shadow(0 0 ${px(8)}px rgba(255,255,255,0.95))
-      drop-shadow(0 0 ${px(28)}px rgba(180,220,255,0.9))
-      drop-shadow(0 0 ${px(70)}px rgba(56,189,248,0.75))
-      drop-shadow(0 0 ${px(140)}px rgba(56,189,248,0.45));
-  }
-
-  .copy {
-    position: relative;
-    z-index: 2;
-    margin-top: ${px(220)}px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: ${px(84)}px ${pad}px ${px(72)}px;
     display: flex;
     flex-direction: column;
+  }
+  header {
+    display: flex;
     align-items: center;
-    gap: ${px(28)}px;
-    padding: 0 ${px(200)}px;
+    justify-content: space-between;
   }
-
-  .headline {
+  .brand { display: flex; align-items: center; gap: ${px(18)}px; }
+  .word {
     font-weight: 700;
-    font-size: ${px(118)}px;
-    line-height: 1.08;
-    letter-spacing: -0.045em;
-    text-shadow: 0 0 ${px(50)}px rgba(120,190,255,0.25);
-  }
-
-  .kicker {
-    margin-top: ${px(18)}px;
-    font-weight: 500;
     font-size: ${px(40)}px;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  .word .dev { color: ${INK}; }
+  .word .setu { color: ${EMERALD_BRIGHT}; }
+  .pilot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: ${px(10)}px;
+  }
+  .pilot-word {
+    font-weight: 700;
+    font-size: ${px(22)}px;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: ${EMERALD_BRIGHT};
+    line-height: 1;
+    margin-right: -0.42em;
+  }
+  .pilot-free {
+    font-weight: 700;
+    font-size: ${px(15)}px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: ${INK};
+    line-height: 1;
+    margin-right: -0.28em;
+  }
+  .grow-top { flex: ${H / W > 1.35 ? '0.85' : '1'}; }
+  .place {
+    font-weight: 700;
+    font-size: ${px(28)}px;
     letter-spacing: 0.34em;
     text-transform: uppercase;
-    color: rgba(244,246,255,0.78);
+    color: ${EMERALD_BRIGHT};
+    padding-left: 0.34em;
   }
-
-  .meta {
+  .rule {
+    width: ${px(72)}px;
+    height: ${px(4)}px;
+    margin: ${px(28)}px 0 ${px(36)}px;
+    background: ${EMERALD_BRIGHT};
+    border-radius: ${px(4)}px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: ${px(32)}px;
+  }
+  .lead {
+    font-weight: 500;
+    font-size: ${px(72)}px;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    color: ${INK};
+  }
+  .num {
     margin-top: ${px(6)}px;
+    font-weight: 900;
+    font-size: ${num}px;
+    letter-spacing: -0.065em;
+    line-height: 0.8;
+    color: ${INK};
+  }
+  .who {
+    margin-top: ${px(18)}px;
+    font-weight: 500;
+    font-size: ${px(72)}px;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    color: ${MUTED};
+  }
+  .dates {
+    flex: none;
+    text-align: right;
+    padding-top: ${px(8)}px;
+  }
+  .d-num {
+    font-weight: 700;
+    font-size: ${px(92)}px;
+    letter-spacing: -0.05em;
+    line-height: 0.85;
+  }
+  .d-mon {
+    margin-top: ${px(8)}px;
+    font-weight: 500;
+    font-size: ${px(22)}px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: ${MUTED};
+    padding-right: 0.08em;
+  }
+  .d-bar {
+    width: ${px(86)}px;
+    height: ${px(3)}px;
+    margin: ${px(22)}px 0 ${px(22)}px auto;
+    background: ${EMERALD_BRIGHT};
+  }
+  .after {
+    margin-top: ${px(H / W > 1.35 ? 72 : 52)}px;
+    display: flex;
+    flex-direction: column;
+    gap: ${px(8)}px;
+  }
+  .core {
+    font-weight: 700;
+    font-size: ${px(34)}px;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: ${INK};
+  }
+  .audience {
     font-weight: 500;
     font-size: ${px(28)}px;
-    letter-spacing: 0.16em;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+    color: ${MUTED};
+  }
+  .highlights { margin-top: ${px(36)}px; }
+  .h-kicker {
+    font-weight: 700;
+    font-size: ${px(18)}px;
+    letter-spacing: 0.34em;
     text-transform: uppercase;
-    color: rgba(170,190,220,0.72);
-    line-height: 1.7;
+    color: ${EMERALD_BRIGHT};
+    padding-left: 0.34em;
+    margin-bottom: ${px(16)}px;
   }
-  .meta strong {
+  .h-row {
+    display: grid;
+    grid-template-columns: 1.05fr 1.15fr 1.2fr;
+    gap: ${px(28)}px;
+    padding-top: ${px(18)}px;
+    border-top: 1px solid rgba(238, 240, 255, 0.14);
+  }
+  .h-name {
+    font-weight: 700;
+    font-size: ${px(26)}px;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: ${INK};
+  }
+  .h-sub {
+    margin-top: ${px(8)}px;
     font-weight: 500;
-    color: rgba(200,220,245,0.88);
+    font-size: ${px(20)}px;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: ${MUTED};
   }
-
-  /* Platform */
-  .platform {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: ${px(1350)}px;
-    z-index: 1;
+  .grow-bot { flex: ${H / W > 1.35 ? '0.85' : '0.45'}; }
+  footer {
     display: flex;
-    align-items: flex-end;
-    justify-content: center;
+    flex-direction: column;
   }
-  .ground-glow {
-    position: absolute;
-    bottom: ${px(260)}px;
-    width: ${px(1800)}px;
-    height: ${px(420)}px;
-    background: radial-gradient(ellipse at center, rgba(120,190,255,0.45), rgba(56,189,248,0.18) 40%, transparent 72%);
-    filter: blur(${px(24)}px);
+  .hair {
+    height: 1px;
+    background: rgba(238, 240, 255, 0.14);
+    margin-bottom: ${px(22)}px;
   }
-  .slab {
-    position: relative;
-    width: ${px(1280)}px;
-    height: ${px(340)}px;
-    margin-bottom: ${px(280)}px;
-    transform: perspective(${px(1200)}px) rotateX(58deg);
-    border-radius: ${px(56)}px;
-    background:
-      linear-gradient(180deg, #1a2338 0%, #0b101c 55%, #060910 100%);
-    box-shadow:
-      0 -${px(2)}px 0 rgba(220,235,255,0.35),
-      0 0 0 ${px(2)}px rgba(90,170,255,0.35),
-      0 0 ${px(60)}px rgba(80,170,255,0.35),
-      0 ${px(40)}px ${px(100)}px rgba(0,0,0,0.65),
-      inset 0 ${px(18)}px ${px(40)}px rgba(120,180,255,0.12),
-      inset 0 -${px(30)}px ${px(50)}px rgba(0,0,0,0.55);
-  }
-  .slab::after {
-    content: '';
-    position: absolute;
-    inset: ${px(22)}px;
-    border-radius: ${px(40)}px;
-    background:
-      linear-gradient(180deg, rgba(100,170,255,0.10), transparent 45%),
-      repeating-linear-gradient(90deg, transparent 0 ${px(22)}px, rgba(80,160,255,0.04) ${px(22)}px ${px(23)}px);
-    box-shadow: inset 0 0 0 1px rgba(120,180,255,0.12);
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: ${px(18)}px;
   }
   .url {
-    position: absolute;
-    bottom: ${px(140)}px;
-    left: 0;
-    right: 0;
-    z-index: 3;
-    font-weight: 500;
-    font-size: ${px(34)}px;
-    letter-spacing: 0.22em;
-    text-transform: lowercase;
-    color: rgba(140,190,255,0.85);
+    font-weight: 700;
+    font-size: ${px(28)}px;
+    letter-spacing: -0.03em;
+    color: ${INK};
   }
 </style></head>
 <body>
   <div class="stage">
-    <div class="beam"></div>
-    <div class="beam-core"></div>
+    <div class="graph">${graph(W, H)}</div>
+    <div class="mask"></div>
+    <div class="content">
+      <header>
+        <div class="brand">
+          ${mark(px(52))}
+          <span class="word"><span class="dev">Dev</span><span class="setu">Setu</span></span>
+        </div>
+        <div class="pilot">
+          <div class="pilot-word">Pilot</div>
+          <div class="pilot-free">Free access</div>
+        </div>
+      </header>
 
-    <div class="top">
-      <div class="halo"></div>
-      <div class="mark">${markSvg(px(300))}</div>
-    </div>
+      <div class="grow-top"></div>
 
-    <div class="copy">
-      <div class="headline">Break real systems.<br/>Fix them live.</div>
-      <div class="kicker">100-Seat Pilot</div>
-      <div class="meta">
-        <strong>Live Linux · Docker · Kubernetes</strong><br/>
-        Real terminals in your browser · Graded instantly<br/>
-        Build Raft, KV stores &amp; query engines · No AWS
+      <div class="place">NIT Warangal</div>
+      <div class="rule"></div>
+      <div class="row">
+        <div>
+          <div class="lead">The first</div>
+          <div class="num">100</div>
+          <div class="who">students.</div>
+        </div>
+        <div class="dates">
+          <div class="d-num">15</div>
+          <div class="d-mon">Dec</div>
+          <div class="d-bar"></div>
+          <div class="d-num">31</div>
+          <div class="d-mon">Dec</div>
+        </div>
       </div>
-    </div>
 
-    <div class="platform">
-      <div class="ground-glow"></div>
-      <div class="slab"></div>
-      <div class="url">devsetu.io</div>
+      <div class="after">
+        <div class="core">Hands-on learning on real systems.</div>
+        <div class="audience">Tutorials explain it. DevSetu makes you do it.<br/>Read a short lesson, then run it on a live machine.</div>
+        <div class="highlights">
+          <div class="h-kicker">Highlights</div>
+          <div class="h-row">
+            <div>
+              <div class="h-name">Learning Tracks</div>
+              <div class="h-sub">Guided labs you run yourself</div>
+            </div>
+            <div>
+              <div class="h-name">Projects</div>
+              <div class="h-sub">Build a system in chapters</div>
+            </div>
+            <div>
+              <div class="h-name">Paper of the Month</div>
+              <div class="h-sub">One landmark paper, each month</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grow-bot"></div>
+
+      <footer>
+        <div class="hair"></div>
+        <div class="foot">
+          <div class="url">devsetu.io</div>
+        </div>
+      </footer>
     </div>
   </div>
 </body></html>`;
+}
+
+const ASSETS = [
+  ['poster-nitw-pilot-a4.png', 2480, 3508],
+  ['poster-nitw-pilot-4x5.png', 1080, 1350],
+];
 
 rmSync(TMP, { recursive: true, force: true });
 mkdirSync(TMP, { recursive: true });
 mkdirSync(OUT, { recursive: true });
-
-const name = 'poster-nitw-soft-launch-a4.png';
-const htmlPath = join(TMP, `${name}.html`);
-writeFileSync(htmlPath, html);
-
-execFileSync(CHROME, [
-  '--headless=new',
-  '--disable-gpu',
-  '--hide-scrollbars',
-  '--force-device-scale-factor=1',
-  '--default-background-color=00000000',
-  '--virtual-time-budget=12000',
-  `--window-size=${W},${H}`,
-  `--screenshot=${join(OUT, name)}`,
-  `file://${htmlPath}`,
-], { stdio: 'inherit' });
-
-execFileSync('sips', ['-s', 'dpiWidth', '300', '-s', 'dpiHeight', '300', join(OUT, name)], {
-  stdio: 'ignore',
-});
 
 const cursorAssets = join(
   homedir(),
   '.cursor/projects/Users-rithvik-Documents-devlabs-ai-devlabs/assets',
 );
 mkdirSync(cursorAssets, { recursive: true });
-copyFileSync(join(OUT, name), join(cursorAssets, name));
 
-console.log(`✓ ${name} (${W}×${H} · A4 @ 300 DPI)`);
+for (const [name, w, h] of ASSETS) {
+  const htmlPath = join(TMP, `${name}.html`);
+  writeFileSync(htmlPath, poster(w, h));
+  execFileSync(
+    CHROME,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      '--force-device-scale-factor=1',
+      '--default-background-color=FF05070D',
+      '--virtual-time-budget=14000',
+      `--window-size=${w},${h}`,
+      `--screenshot=${join(OUT, name)}`,
+      `file://${htmlPath}`,
+    ],
+    { stdio: 'inherit' },
+  );
+  if (name.endsWith('-a4.png')) {
+    execFileSync('sips', ['-s', 'dpiWidth', '300', '-s', 'dpiHeight', '300', join(OUT, name)], {
+      stdio: 'ignore',
+    });
+  }
+  copyFileSync(join(OUT, name), join(cursorAssets, name));
+  console.log(`✓ ${name} (${w}×${h})`);
+}

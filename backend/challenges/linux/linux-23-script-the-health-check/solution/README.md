@@ -44,10 +44,10 @@ sudo chmod 755 /usr/local/bin/check-health
 
 ```bash
 check-health; echo "exit=$?"                       # usage, 2
-check-health order-processor; echo "exit=$?"       # OK, 0
+check-health order-svc; echo "exit=$?"       # OK, 0
 check-health notification-service; echo "exit=$?"  # DOWN, 1
 check-health inventory-service; echo "exit=$?"     # unknown, 3
 check-health payment-handler && echo "safe to deploy"
 ```
 
-Debug a script with `bash -x /usr/local/bin/check-health order-processor`. Then **Submit**.
+Debug a script with `bash -x /usr/local/bin/check-health order-svc`. Then **Submit**.

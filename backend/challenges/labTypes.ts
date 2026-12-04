@@ -6,8 +6,7 @@
  * from the pack's sandboxType:
  *   kubernetes — learner namespace ns-<user>, kubectl-only shell
  *   linux      — one systemd machine (pod `box`) in lx-<user>, shell inside it
- *                (also used by Software Engineer Git labs; remotes under /srv/git,
- *                and Databases labs; local PostgreSQL on the box)
+ *                (also used by Software Engineer Git, HTTP & APIs, and Databases labs)
  *   docker     — the same machine plus dockerd (pod `box`) in dk-<user>
  *   kafka      — three broker pods plus a shell pod in kf-<user> (workspace/kafkaBox)
  *   spark      — standalone or YARN cluster + shell in sp-<user> (workspace/sparkBox)
@@ -45,13 +44,15 @@ function boxFlavor(sandboxType: unknown): BoxFlavor | null {
   return BOX_FLAVORS.has(t) ? (t as BoxFlavor) : null;
 }
 
-/** backend/challenges/<linux|docker|git|databases|kafka|spark|distributed-systems|k8s>/<id>: setup.sh, grade.sh, solution/. */
+/** backend/challenges/<linux|docker|git|databases|data-stores|http-apis|kafka|spark|distributed-systems|k8s>/<id>: setup.sh, grade.sh, solution/. */
 function labPackDir(challengeId: string): string {
   for (const track of [
     'linux',
     'docker',
     'git',
     'databases',
+    'data-stores',
+    'http-apis',
     'kafka',
     'spark',
     'distributed-systems',

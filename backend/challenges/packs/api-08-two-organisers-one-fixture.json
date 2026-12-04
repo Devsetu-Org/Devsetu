@@ -8,42 +8,46 @@
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "match-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",
   "tokens": 5,
   "id": "api-08-two-organisers-one-fixture",
   "number": 647,
-  "title": "Two Friends, One List",
+  "title": "Two Tabs Editing One Trip",
   "difficulty": "L2",
   "tags": [
     "http-apis",
     "l2",
+    "code-lab",
+    "chapter-local-chaos-while-developing",
     "etag",
     "concurrency",
-    "chapter-rest-resource-design",
-    "code-lab",
-    "taskbuddy"
+    "travelbuddy"
   ],
-  "description": "**SITUATION:**\n\nAnanya and Rohan both open the shared \"Hackathon prep\" list, rename it and change the description, and save. Last write wins; the other change vanishes. Add optimistic concurrency with ETags.\n\n**YOUR TASK:**\n\n1. `GET` (and successful `PATCH`) return `ETag`.\n2. `PATCH` without `If-Match` → **428** (prefer) or **400** — pick one and stick to it.\n3. Stale `If-Match` → **412**, no write.\n4. Matching `If-Match` → apply patch, new ETag.\n5. **Submit**.\n",
+  "description": "**SITUATION:**\n\nTwo browser tabs both opened \"Goa week\". One renamed it; the other changed the description a minute later from a stale tab \u2014 the rename vanished. Meanwhile, every open tab re-downloads the whole stop list every 5 seconds, even when nothing changed, and the server is mostly busy sending the same bytes.\n\nAn **ETag** is a version tag for one representation of a resource. The client sends it back to say \"only if it is still this version.\"\n\n`travelbuddy/clients/two_tabs.py` replays the stale writer. `travelbuddy/clients/poller.py` polls every 5 seconds and counts bytes.\n\n**YOUR TASK:**\n\n1. Send an `ETag` on trip and stop reads and on successful writes.\n2. Refuse writes that do not say which version they are based on, and writes based on an old version, without changing anything.\n3. Answer a poll for an unchanged stop list with no body; any change to a stop on the trip must change the trip's tag.\n4. Let the frontend's JavaScript read the tag (expose `ETag` to the browser).\n",
   "problemStatement": {
     "hints": [
-      "412 Precondition Failed is the conflict signal for a stale tag.",
-      "A strong opaque tag from version or updated_at is enough for this lab.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "A strong opaque tag from a version counter or `updated_at` is enough. Return it on GET and on successful PATCH.",
+      "Missing `If-Match` on PATCH/DELETE \u2192 **428**. Stale tag \u2192 **412** `version_mismatch` and no write.",
+      "`If-None-Match` on `GET /trips/{id}/stops` with the current tag \u2192 **304** and an empty body.",
+      "Editing a stop must bump the parent trip's ETag, or the poller will keep getting **304** after a real change.",
+      "CORS: expose `ETag`, and allow `If-Match` / `If-None-Match` on preflight. Submit runs `two_tabs.py` and `poller.py`."
     ],
-    "overview": "Ananya and Rohan overwrite each other's edits on a shared list — add ETag + If-Match.",
-    "brief": "Return ETag on GET/PATCH; stale If-Match → 412; prefer 428 without If-Match.",
-    "solution": "# Solution\n\nETag + If-Match with 428/412.\n",
+    "overview": "Lost updates on a shared trip and wasteful polling \u2014 one ETag idea fixes both If-Match writes and If-None-Match polls.",
+    "brief": "ETag on trips and stops; stale If-Match \u2192 **412**; unchanged poll \u2192 **304**; expose ETag to the browser.",
+    "solution": "# Solution \u2014 Two Tabs Editing One Trip\n\n## Writes (lost updates)\n\nReturn `ETag` on `GET` / successful `PATCH` for trips and stops. Require `If-Match` on mutating requests (**428** if missing). Compare tags; on mismatch answer **412** `version_mismatch` and leave storage unchanged. On match, apply the write and rotate the tag.\n\n## Reads (cheap polling)\n\nHonour `If-None-Match` on `GET /trips/{id}/stops`. Same tag \u2192 **304** empty body. Any stop create/update/delete on that trip bumps the trip collection's ETag so the next poll gets **200**.\n\n## Browser\n\n`Access-Control-Expose-Headers` includes `ETag`. Preflight allows `If-Match` and `If-None-Match`.\n",
     "idLabel": "08",
     "theory": ""
   }

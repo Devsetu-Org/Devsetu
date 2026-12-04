@@ -1,0 +1,10 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API
+  version: 0.1.0
+  description: >
+    Design the full TravelBuddy surface here before implementation.
+    Fill every operation from the route table under paths.
+    Put requestBody and responses (with JSON shapes) on each method.
+    Keep paths and methods fixed. Do not add a components section for this lab.
+paths: {}

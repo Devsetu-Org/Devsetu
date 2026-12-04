@@ -10,18 +10,18 @@ Docs: [.dockerignore](https://docs.docker.com/build/concepts/context/#dockerigno
 ## See the problem
 
 ```bash
-cd ~/order-processor
+cd ~/order-svc
 ls -A                                   # .env .git logs tests __pycache__ wheels ...
 du -sh .git logs
-docker build -t quickbyte/order-processor:1.5 .      # "transferring context: 9MB"
-docker run --rm --entrypoint ls quickbyte/order-processor:1.5 -A /app
-docker run --rm --entrypoint cat quickbyte/order-processor:1.5 /app/.env   # the key, leaked
+docker build -t quickbyte/order-svc:1.5 .      # "transferring context: 9MB"
+docker run --rm --entrypoint ls quickbyte/order-svc:1.5 -A /app
+docker run --rm --entrypoint cat quickbyte/order-svc:1.5 /app/.env   # the key, leaked
 ```
 
 ## .dockerignore
 
 ```bash
-nano ~/order-processor/.dockerignore
+nano ~/order-svc/.dockerignore
 ```
 
 ```text
@@ -64,10 +64,10 @@ CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "
 ## Build and prove the cache works
 
 ```bash
-docker build -t quickbyte/order-processor:1.5 ~/order-processor
-docker run --rm --entrypoint ls quickbyte/order-processor:1.5 -A /app      # app.py requirements.txt
-echo '# tweak' >> ~/order-processor/app.py
-docker build --progress=plain -t quickbyte/order-processor:1.5 ~/order-processor 2>&1 | grep -A1 'pip install'
+docker build -t quickbyte/order-svc:1.5 ~/order-svc
+docker run --rm --entrypoint ls quickbyte/order-svc:1.5 -A /app      # app.py requirements.txt
+echo '# tweak' >> ~/order-svc/app.py
+docker build --progress=plain -t quickbyte/order-svc:1.5 ~/order-svc 2>&1 | grep -A1 'pip install'
 # #8 CACHED
 ```
 

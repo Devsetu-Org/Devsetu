@@ -1,0 +1,52 @@
+{
+  "id": "data-12-cancel-while-sales-continue",
+  "number": 674,
+  "finalized": false,
+  "title": "Cancel a Booking While Sales Continue",
+  "description": "**SITUATION:**\n\nMid-spike, ops cancels booking `b_cancel` (or the ticket's id) because the customer never showed at the door. The booking must flip to **cancelled**, its seats must free for resale, and the refund path must line up with the captured payment \u2014 while the rest of the house keeps selling.\n\nLocking the entire `shows` table would freeze every other seat on that screen. Scope locks to the booking (and seats) you are cancelling. Do status, seat release, and refund work in **one** transaction so you never leave \"cancelled\" with seats still reserved.\n\nThe starter updates status but forgets seats (and may lock too coarsely). Fix `cancel` so Submit can free seats and still book a different seat on the same show.\n\n**YOUR TASK:**\n\n1. Cancel the named booking in one transaction: status, delete/free `booking_seats`, refund as required.\n2. Other seats on the same show remain bookable during and after the cancel.\n3. The cancelled seats show up as available to a later buyer.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-opening-day",
+    "cancel-under-load"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "UPDATE booking \u2192 DELETE booking_seats \u2192 refund in one txn.",
+      "Do not LOCK TABLE shows \u2014 row locks only.",
+      "Submit cancels one booking, checks seats freed, then books another seat."
+    ],
+    "overview": "Transactional cancel frees seats while other seats on the show still sell.",
+    "brief": "Cancel without LOCK TABLE shows; free seats in the same txn.",
+    "solution": "# Solution \u2014 Cancel a Booking While Sales Continue\n\n```sql\nBEGIN;\nUPDATE bookings SET status = 'cancelled' WHERE id = $1;\nDELETE FROM booking_seats WHERE booking_id = $1;\n-- refund payment as ticket requires\nCOMMIT;\n```\n\nAvoid table-level locks so other seats keep selling.\n",
+    "idLabel": "12",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

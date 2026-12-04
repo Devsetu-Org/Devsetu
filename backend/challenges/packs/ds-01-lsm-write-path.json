@@ -17,7 +17,7 @@
   "category": "data-systems",
   "sandboxType": "board",
   "problemStatement": {
-    "overview": "**03:07. You’re on call.** PagerDuty fires: `orders-db: disk /data/wal at 41 GB (normal < 1 GB)`.\n\n**How orders-db works.** orders-db stores every order on an LSM-tree engine, the design inside RocksDB, Cassandra and LevelDB. It was built to four rules:\n\n1. **No acknowledged order is ever lost.** Once order-processor gets an OK, the order must survive a crash.\n2. **Writes never wait for heavy disk work.** A `PUT` costs one small log append plus a memory insert, about 2 ms.\n3. **Files on disk are never edited.** New data always goes into new files.\n4. **Memory is bounded.** Each in-memory table (memtable) holds 64 MB. At most **4 full memtables** may wait in memory; at 4, the engine **stalls every write** until one is cleared.\n\n**The dashboard.** Each panel watches one step of the write path:\n\n| Panel | Now | Since 01:52 |\n|---|---|---|\n| `wal_fsync_p99` | 0.4 ms | normal |\n| `put_p99` | 2 ms | normal |\n| `immutable_memtables` | **3 of 4** | rising |\n| `sstable_count` | **212** | **flat** |\n| `/data/wal` size | **41 GB** | **climbing** |\n| `pending_compactions` | **0** | idle |\n\nOne more full memtable and orders-db stops taking orders.\n\n**Arjun**, the incident lead, joins the call: *“Four panels look bad, but only one step actually broke. Before anyone restarts anything, put the write path on the board in order, with each panel on the step it watches. Then tell me which step broke first.”*\n\nThe board’s blocks are labelled with the panels. Each card is a step of the write path. Some cards are steps that orders-db would never take, because they break one of the four rules. Those are traps.\n\nYou have **three hearts**. A wrong Submit costs one, and so does a wrong answer to Arjun. Finish with all three for three stars.",
+    "overview": "**03:07. You’re on call.** PagerDuty fires: `orders-db: disk /data/wal at 41 GB (normal < 1 GB)`.\n\n**How orders-db works.** orders-db stores every order on an LSM-tree engine, the design inside RocksDB, Cassandra and LevelDB. It was built to four rules:\n\n1. **No acknowledged order is ever lost.** Once order-svc gets an OK, the order must survive a crash.\n2. **Writes never wait for heavy disk work.** A `PUT` costs one small log append plus a memory insert, about 2 ms.\n3. **Files on disk are never edited.** New data always goes into new files.\n4. **Memory is bounded.** Each in-memory table (memtable) holds 64 MB. At most **4 full memtables** may wait in memory; at 4, the engine **stalls every write** until one is cleared.\n\n**The dashboard.** Each panel watches one step of the write path:\n\n| Panel | Now | Since 01:52 |\n|---|---|---|\n| `wal_fsync_p99` | 0.4 ms | normal |\n| `put_p99` | 2 ms | normal |\n| `immutable_memtables` | **3 of 4** | rising |\n| `sstable_count` | **212** | **flat** |\n| `/data/wal` size | **41 GB** | **climbing** |\n| `pending_compactions` | **0** | idle |\n\nOne more full memtable and orders-db stops taking orders.\n\n**Arjun**, the incident lead, joins the call: *“Four panels look bad, but only one step actually broke. Before anyone restarts anything, put the write path on the board in order, with each panel on the step it watches. Then tell me which step broke first.”*\n\nThe board’s blocks are labelled with the panels. Each card is a step of the write path. Some cards are steps that orders-db would never take, because they break one of the four rules. Those are traps.\n\nYou have **three hearts**. A wrong Submit costs one, and so does a wrong answer to Arjun. Finish with all three for three stars.",
     "yourTask": "Put the six write-path steps in order, one under each dashboard panel, then tell Arjun which step broke first.",
     "yourTaskSteps": [
       "Read the panel on each block. Ask yourself which step would make that number move.",
@@ -65,7 +65,7 @@
       {
         "id": "memtable-insert",
         "title": "Insert it into the memtable, reply OK",
-        "blurb": "The order joins the memtable, an in-memory tree sorted by key. Reads can find it now, and order-processor gets its OK. Together with the append, this is the whole 2 ms.",
+        "blurb": "The order joins the memtable, an in-memory tree sorted by key. Reads can find it now, and order-svc gets its OK. Together with the append, this is the whole 2 ms.",
         "prompt": "put_p99 · 2 ms · OK",
         "kind": "mechanism",
         "gold": "required",
@@ -135,7 +135,7 @@
       {
         "id": "ack-before-log",
         "title": "Reply OK first, write the log later",
-        "blurb": "Send order-processor its OK as soon as the order is in memory, and batch the WAL write a second later. PUTs would get faster.",
+        "blurb": "Send order-svc its OK as soon as the order is in memory, and batch the WAL write a second later. PUTs would get faster.",
         "kind": "stage",
         "gold": "tray",
         "parent": null,

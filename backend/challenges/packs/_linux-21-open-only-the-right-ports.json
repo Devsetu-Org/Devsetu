@@ -3,7 +3,7 @@
   "number": 321,
   "finalized": true,
   "title": "Open Only the Right Ports",
-  "description": "**SITUATION:**\n\nA port scan from the security team lit up the order box. Four services listen on every interface, and there is no firewall:\n\n| Port | Service | Should the network reach it? |\n|------|---------|------------------------------|\n| 22 | ssh | yes |\n| 8080 | order-processor | yes |\n| 9100 | metrics-exporter | no, scraped locally |\n| 6379 | order-cache (debug) | **absolutely not** |\n\nThe services must keep running and keep working **locally**. You'll block them at the network edge.\n\n**YOUR TASK:**\n\n1. Confirm what's listening (`ss -tlnp`).\n2. Write an `nftables` ruleset that drops inbound traffic by default and allows:\n   - loopback,\n   - replies to connections the box opens,\n   - TCP 22 and 8080.\n3. Save it in `/etc/nftables.conf`, load it, and make it load at boot.\n\n**SPEC:**\n\n- `/etc/nftables.conf` is valid (`nft -c -f`) and has an input chain with `policy drop`\n- `nftables.service` is enabled, and the live ruleset matches the file\n- From another host: 22 and 8080 reachable; 9100 and 6379 not\n- On the box: `curl 127.0.0.1:9100/health` and `127.0.0.1:6379/health` still work, and outbound traffic (DNS, HTTPS) still works\n- All three services are still running\n",
+  "description": "**SITUATION:**\n\nA port scan from the security team lit up the order box. Four services listen on every interface, and there is no firewall:\n\n| Port | Service | Should the network reach it? |\n|------|---------|------------------------------|\n| 22 | ssh | yes |\n| 8080 | order-svc | yes |\n| 9100 | metrics-exporter | no, scraped locally |\n| 6379 | order-cache (debug) | **absolutely not** |\n\nThe services must keep running and keep working **locally**. You'll block them at the network edge.\n\n**YOUR TASK:**\n\n1. Confirm what's listening (`ss -tlnp`).\n2. Write an `nftables` ruleset that drops inbound traffic by default and allows:\n   - loopback,\n   - replies to connections the box opens,\n   - TCP 22 and 8080.\n3. Save it in `/etc/nftables.conf`, load it, and make it load at boot.\n\n**SPEC:**\n\n- `/etc/nftables.conf` is valid (`nft -c -f`) and has an input chain with `policy drop`\n- `nftables.service` is enabled, and the live ruleset matches the file\n- From another host: 22 and 8080 reachable; 9100 and 6379 not\n- On the box: `curl 127.0.0.1:9100/health` and `127.0.0.1:6379/health` still work, and outbound traffic (DNS, HTTPS) still works\n- All three services are still running\n",
   "difficulty": "L2",
   "tags": [
     "linux",
@@ -32,7 +32,7 @@
   },
   "platformSpec": {
     "box": {
-      "hostname": "order-box"
+      "hostname": "ip-10-42-3-24.ap-south-1.compute.devsetu"
     },
     "setup": {
       "script": "setup.sh"

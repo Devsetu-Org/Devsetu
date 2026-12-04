@@ -1,38 +1,32 @@
 #!/usr/bin/env bash
-# Orders above the average order value (cancelled excluded from both sides).
+# ShowSpot: opening-night running sales for Neon Express on 2026-11-28.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-ensure_postgres
+ensure_sqlite
+use_showspot_db
 fresh_db_lab
+seed_showspot
+write_seed movie-id movie_neon
+write_seed night 2026-11-28
 
-BIZ_DATE="$(pick_biz_date 2 30)"
-FROM_DATE="$(in_box "date -u -d '$BIZ_DATE -$(rand_between 4 8) days' +%F")"
-write_seed biz-date "$BIZ_DATE"
-write_seed from-date "$FROM_DATE"
-SEED_ORDERS=300 SEED_DAYS=14 seed_core
+box_script <<EOF
+install -o learner -g learner -m 664 /dev/null $ANSWERS/query.sql
+EOF
 
-write_ticket <<TICKET
-# Ticket: Above-average orders
+write_ticket <<'TICKET'
+# Ticket: Opening-night sales
 
-Growth wants to study "big basket" orders — anything above what a typical order is worth.
+Movie: **Neon Express** (`movie_neon`)
+Night: **2026-11-28** (created_at on that calendar day)
 
 ## Task
 
-Using only orders created from **$FROM_DATE** through **$BIZ_DATE** (inclusive) and
-ignoring cancelled ones (\`status <> 'cancelled'\`):
+1. Running confirmed sales for that movie that night:
+   columns `created_at`, `booking_id`, `running_count`
+   ordered by `created_at`, then `booking_id`.
+2. Optionally also reason about top movie per city — graders check the running series.
 
-Return every order whose \`total\` is **strictly greater than the average \`total\`** of
-those same orders.
-
-Output columns, in this order: \`id\`, \`total\`
-Sort by \`total\` descending, then \`id\` ascending. Do not change any data.
-
-Use a **subquery** for the average (don't paste the number in by hand — it changes with
-the data).
-
-Save the SQL to:
-
-    ~/answers/query.sql
+Save to `~/answers/query.sql`.
 TICKET
 
-ok "QuickBite seeded (window $FROM_DATE .. $BIZ_DATE)"
+ok "ShowSpot seeded (db-07 opening night)"

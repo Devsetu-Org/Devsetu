@@ -1,10 +1,14 @@
 import React, { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { PlayChapter, PlayChapterLab } from '../constants/playCatalog';
+import { LABS_ADMIN_ONLY, LABS_ADMIN_ONLY_MSG } from '../constants/accessLock';
 import { MINORS_PATH } from '../constants/minors';
+import { useAppState } from '../context/AppStateContext';
+import { getCurrentUser, isAdminUser } from '../services/authApi';
 import type { ChallengePublic } from '../types/domain';
 import { displayChallengeTitle } from '../utils/challengeTitle';
 import { IconCoins, IconLock } from './ChromeIcons';
+import LabLockButton from './LabLockButton';
 import { StatusBookIcon } from './TrackStatusIcons';
 
 export interface ChapterReadingLink {
@@ -59,6 +63,8 @@ export default function PlayChapterShelf({
   readingFor,
 }: PlayChapterShelfProps): JSX.Element {
   const navigate = useNavigate();
+  const { currentUser } = useAppState();
+  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdminUser(currentUser) && !isAdminUser(getCurrentUser());
   const q = search.trim().toLowerCase();
 
   const chapterViews = useMemo(() => {
@@ -158,10 +164,11 @@ export default function PlayChapterShelf({
                 const challenge = lab.challenge;
                 const isMinor = Boolean(lab.minorHref);
                 /* Pack labs open the brief even when not finalized (Start stays gated). */
-                const openable =
-                  isMinor || (Boolean(challenge) && !challenge?.locked && !lab.placeholder);
                 const billingLocked = Boolean(challenge?.locked);
-                const locked = !isMinor && (billingLocked || lab.placeholder || !challenge);
+                const locked = labsAdminLocked || (!isMinor && (billingLocked || lab.placeholder || !challenge));
+                const openable = !locked && (
+                  isMinor || (Boolean(challenge) && !challenge?.locked && !lab.placeholder)
+                );
                 const solved = Boolean(challenge?.solved);
                 const showFree = lab.free && !billingLocked;
                 const tokens = labTokens(challenge);
@@ -173,7 +180,9 @@ export default function PlayChapterShelf({
                       className={`play-chapter-lab${openable ? '' : ' is-disabled'}${locked ? ' is-locked' : ''}${solved ? ' is-solved' : ''}`}
                       disabled={!openable}
                       title={
-                        isMinor
+                        labsAdminLocked
+                          ? LABS_ADMIN_ONLY_MSG
+                          : isMinor
                           ? 'Open in coding workspace'
                           : lab.placeholder || !challenge
                             ? 'Lab description coming soon'
@@ -184,11 +193,12 @@ export default function PlayChapterShelf({
                                 : undefined
                       }
                       onClick={() => {
+                        if (!openable) return;
                         if (lab.minorHref) {
                           navigate(lab.minorHref);
                           return;
                         }
-                        if (openable && challenge) void onSelectChallenge(challenge);
+                        if (challenge) void onSelectChallenge(challenge);
                       }}
                     >
                       {[
@@ -199,7 +209,7 @@ export default function PlayChapterShelf({
                           <span className="play-chapter-lab-title-text" title={lab.title}>
                             {lab.title}
                           </span>
-                          {locked ? (
+                          {locked && !labsAdminLocked ? (
                             <span className="play-chapter-lab-lock" aria-label="Locked">
                               <IconLock size={13} />
                             </span>
@@ -209,6 +219,10 @@ export default function PlayChapterShelf({
                           key="meta"
                           className={`play-chapter-lab-meta${showFree && !solved ? ' play-chapter-lab-meta--free' : ''}`}
                         >
+                          {labsAdminLocked ? (
+                            <LabLockButton />
+                          ) : (
+                          <>
                           {showFree && !solved ? (
                             <span className="play-chapter-lab-free">Free</span>
                           ) : null}
@@ -223,6 +237,8 @@ export default function PlayChapterShelf({
                             <span className="play-problem-tokens play-problem-tokens--empty" aria-hidden>
                               —
                             </span>
+                          )}
+                          </>
                           )}
                         </span>,
                       ]}

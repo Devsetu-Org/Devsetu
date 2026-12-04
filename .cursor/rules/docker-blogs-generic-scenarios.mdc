@@ -1,0 +1,23 @@
+---
+description: Keep Docker blog examples generic — avoid lab copy-paste names, values, and setups
+globs: frontend/src/constants/dockerReadings.ts,frontend/src/components/DockerReadingAnims.tsx
+alwaysApply: false
+---
+
+# Docker blogs: generic setups only
+
+Teaching copy and diagrams must stand alone. Do not explain concepts through planted lab answers.
+
+## Do not use in body, lede, figures, or callouts
+
+- Lab plot and names: order box, order-svc, payment-handler, reconciliation, orders-db, QuickByte, planted incident details.
+- Lab-matching values a student could copy-paste: graded container/image names and tags, exact ports, memory/CPU limits, restart counts, registry hosts, env var names, secret values, volume names, compose service names, log rotation sizes.
+- Phrases that assume the reader is inside a challenge: "in this lab you will…", "the grader checks…", "after these labs you are ready for the capstone…" inside concept sections.
+
+## Use instead
+
+- Generic situations: "a small web API and its database", "a nightly batch job", "a shared host running several teams' containers", "a bad release went out".
+- Neutral names and values that **differ** from lab answers while teaching the same pattern: `my-api`, `notes-db`, `registry.example.com`, `v4.2.0`, `-p 127.0.0.1:9090:80`, `--memory 384m`.
+- Point to labs only at the edge: Related labs links, or one sentence like "Practice this in the next lab."
+
+`relatedLabs` / `gatedByChallengeId` metadata may still reference challenge IDs — that is wiring, not teaching narrative.

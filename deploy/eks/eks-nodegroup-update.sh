@@ -8,6 +8,7 @@
 #
 # Usage (repo root, AWS admin creds):
 #   ./deploy/eks/eks-nodegroup-update.sh labs-linux
+#   ./deploy/eks/eks-nodegroup-update.sh system-k8s
 #   ./deploy/eks/eks-nodegroup-update.sh labs-k8s labs-linux labs-docker labs-spark labs-spark-de labs-kafka
 set -euo pipefail
 
@@ -19,18 +20,20 @@ source "$ROOT/nodegroups.sh"
 eks_need_aws
 
 if [[ $# -eq 0 ]]; then
-  echo "usage: $0 <nodegroup>... (labs-k8s | labs-linux | labs-docker | labs-spark | labs-spark-de | labs-kafka)" >&2
+  echo "usage: $0 <nodegroup>... (system-k8s | labs-k8s | labs-linux | labs-docker | labs-spark | labs-spark-de | labs-kafka | labs-projects)" >&2
   exit 2
 fi
 
 for ng in "$@"; do
   case "$ng" in
+    system-k8s) lt="$EKS_SYSTEM_LAUNCH_TEMPLATE" ;;
     labs-k8s) lt="$EKS_LABS_LAUNCH_TEMPLATE" ;;
     labs-linux) lt="$EKS_LINUX_LAUNCH_TEMPLATE" ;;
     labs-docker) lt="$EKS_DOCKER_LAUNCH_TEMPLATE" ;;
     labs-spark) lt="$EKS_SPARK_LAUNCH_TEMPLATE" ;;
     labs-spark-de) lt="$EKS_SPARK_DE_LAUNCH_TEMPLATE" ;;
     labs-kafka) lt="$EKS_KAFKA_LAUNCH_TEMPLATE" ;;
+    labs-projects) lt="$EKS_PROJECTS_LAUNCH_TEMPLATE" ;;
     *) echo "no launch template for $ng" >&2; exit 2 ;;
   esac
   if ! aws eks describe-nodegroup --cluster-name "$EKS_CLUSTER_NAME" --nodegroup-name "$ng" \

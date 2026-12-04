@@ -4,7 +4,8 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
 box_script <<'EOF'
-rm -rf /home/learner/reports /srv/orders
+rm -rf /home/learner/reports /home/learner/answers /srv/orders
+install -d -o learner -g learner -m 755 /home/learner/answers
 install -d -m 755 /srv/orders
 regions=(north south east west central coastal highlands metro)
 mapfile -t regions < <(printf '%s\n' "${regions[@]}" | shuf)
@@ -26,8 +27,8 @@ customers=(acme-retail bluefin-co cobalt-labs dunmore-foods everline-tech fable-
 } > /srv/orders/orders.csv
 chmod 644 /srv/orders/orders.csv
 
-install -d -m 755 /opt/order-processor/bin
-cat > /opt/order-processor/bin/order-export <<'SH'
+install -d -m 755 /opt/order-svc/bin
+cat > /opt/order-svc/bin/order-export <<'SH'
 #!/bin/bash
 # Exports completed orders as order_id,amount. Problems go to stderr.
 awk -F, 'NR > 1 {
@@ -35,6 +36,6 @@ awk -F, 'NR > 1 {
   else printf "warning: skipping %s (status %s)\n", $2, $5 > "/dev/stderr";
 }' /srv/orders/orders.csv
 SH
-chmod 755 /opt/order-processor/bin/order-export
+chmod 755 /opt/order-svc/bin/order-export
 EOF
 ok "orders.csv and order-export seeded"

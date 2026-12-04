@@ -48,4 +48,11 @@ aws iam put-user-policy \
   --policy-name DevLabsEksDescribe \
   --policy-document "file://${ROOT}/iam/DevLabsEksDescribe.json"
 
+# pool-autoscale wakes labs-*-de / linux / etc. via UpdateNodegroupConfig.
+echo "==> ensure inline policy DevLabsEksNodegroupScale on $EKS_APP_USER_NAME"
+aws iam put-user-policy \
+  --user-name "$EKS_APP_USER_NAME" \
+  --policy-name DevLabsEksNodegroupScale \
+  --policy-document "file://${ROOT}/iam/DevLabsEksNodegroupScale.json"
+
 echo "==> done"

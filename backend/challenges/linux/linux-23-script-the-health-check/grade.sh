@@ -29,7 +29,7 @@ r="$(run "")"
 [[ -n "${r##*|}" ]] || fail "check-health with no arguments should print a usage message on stderr"
 ok "no arguments: usage on stderr, exit 2"
 
-expect "order-processor" 0 "order-processor OK" "healthy service"
+expect "order-svc" 0 "order-svc OK" "healthy service"
 expect "payment-handler" 0 "payment-handler OK" "healthy service"
 expect "notification-service" 1 "notification-service DOWN" "service is down"
 expect "inventory-service" 3 "" "not in $reg"

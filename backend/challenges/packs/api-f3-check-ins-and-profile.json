@@ -1,0 +1,54 @@
+{
+  "id": "api-f3-check-ins-and-profile",
+  "number": 661,
+  "finalized": false,
+  "title": "Add Stops and Profile",
+  "description": "**SITUATION:**\n\nThe trips API from the last lab is in place. The frontend still needs two more pieces: **stops** (one place per trip per date) and a small **profile** with a display name at the top.\n\nTravelBuddy's backend is still the same **REST API** \u2014 `GET`, `POST`, `PATCH`, and `DELETE` for different operations. The complete API was designed in `travelbuddy/openapi.yaml` before implementation began. Helpers are ready in `db.py`. `trips.py` already works; `stops.py` and `profile.py` are stubs.\n\nThis lab implements the remaining operations from that same contract. Do not create a second contract or redesign the trip routes. Extend the existing implementation while keeping the trips API working.\n\n**YOUR TASK:**\n\n1. Implement these three stop operations exactly as described in `travelbuddy/openapi.yaml`:\n   - `GET /trips/{trip_id}/stops` \u2014 list the stops belonging to a trip.\n   - `POST /trips/{trip_id}/stops` \u2014 add a stop to a trip.\n   - `DELETE /stops/{stop_id}` \u2014 delete a stop.\n2. Implement these two profile operations exactly as described in the same contract:\n   - `GET /profile` \u2014 retrieve the profile.\n   - `PATCH /profile` \u2014 update the display name.\n3. Match the contract's request and response schemas, status codes, and headers, including **400**, **404**, **405**, **409**, and **422** for the documented failure cases.\n4. Return the `Location` header when a stop is created, pointing to the created stop resource.\n5. Keep the trip routes from the previous lab working and consistent with the contract. Do not change their behaviour to make the new routes pass.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "code-lab",
+    "chapter-your-first-rest-api",
+    "rest",
+    "routing",
+    "travelbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Follow `travelbuddy/openapi.yaml` \u2014 same contract as the trips lab.",
+      "Stop create \u2192 **201** + `Location: /stops/{id}`. Duplicate date on a trip \u2192 **409**.",
+      "Profile is a single resource at `/profile` with `display_name`.",
+      "Do not break trip routes while wiring `stops.py` and `profile.py`.",
+      "Submit checks stops, profile, and that trips still pass."
+    ],
+    "overview": "Add stops and a simple profile to TravelBuddy's REST API; trips already work.",
+    "brief": "Implement stops and profile routes with honest status codes and `Location` headers.",
+    "solution": "# Solution \u2014 Add Stops and Profile\n\nTrips already work. Implement `stops.py` and `profile.py` using helpers in `db.py`.\n\n```python\nimport db\n\n@router.post(\"/trips/{trip_id}/stops\")\nasync def post_stops(trip_id: str, request: Request):\n    try:\n        body = await request.json()\n    except Exception:\n        return JSONResponse({\"error\": \"bad_json\"}, status_code=400)\n    try:\n        row = db.create_stop(trip_id, body.get(\"date\", \"\"), body.get(\"place\", \"\"))\n    except KeyError:\n        return JSONResponse({\"error\": \"trip_not_found\"}, status_code=404)\n    except ValueError as e:\n        code = 409 if str(e) == \"duplicate_date\" else 422\n        return JSONResponse({\"error\": str(e)}, status_code=code)\n    return JSONResponse(row, status_code=201, headers={\"Location\": f\"/stops/{row['id']}\"})\n```\n\nSame pattern for list/delete stops and for `GET` / `PATCH` `/profile`.\n",
+    "idLabel": "F3",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "travelbuddy/stops.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

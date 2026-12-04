@@ -621,14 +621,14 @@ async function recreate(
     );
   }
   const shape = shapeOf(challengeId);
-  onPhase?.('Creating your machine');
+  onPhase?.('Creating your lab machine');
   await ensureNamespace(ns);
   await deleteCluster(ns, true);
   await k8s.kubectlOk(['apply', '-f', '-'], {
     input: clusterYaml(ns, challengeId, shape),
     timeoutMs: 30_000,
   });
-  onPhase?.('Waiting for your machine to start');
+  onPhase?.('Waiting until your lab machine is ready');
   const pods = shape === 'kafka-zk-3'
     ? [`pod/${ZK}`, ...BROKERS.map((b) => `pod/${b.name}`), `pod/${SHELL}`]
     : [...BROKERS.map((b) => `pod/${b.name}`), `pod/${SHELL}`];

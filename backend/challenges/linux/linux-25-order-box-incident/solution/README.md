@@ -6,31 +6,31 @@ Three independent faults, found with the tools from the earlier labs. Triage fir
 
 ```bash
 systemctl --failed
-systemctl status order-processor payment-handler
-journalctl -u order-processor -n 20 --no-pager
-df -h /var/log/order-processor
+systemctl status order-svc payment-handler
+journalctl -u order-svc -n 20 --no-pager
+df -h /var/log/order-svc
 ```
 
 ## Fault 1: the log volume keeps filling (labs 15, 18)
 
 ```bash
-ls -lhS /var/log/order-processor          # debug-*.dump, 4 MiB each, one per minute
+ls -lhS /var/log/order-svc          # debug-*.dump, 4 MiB each, one per minute
 grep -r debug-dump /etc/cron.d /etc/crontab
 cat /usr/local/bin/debug-dump              # "Temporary ... remove after"
 sudo rm /etc/cron.d/debug-dump             # stop the source first
-sudo rm /var/log/order-processor/*.dump    # then clean up
-df -h /var/log/order-processor
+sudo rm /var/log/order-svc/*.dump    # then clean up
+df -h /var/log/order-svc
 ```
 
 If you delete the dumps but leave the cron job, the volume fills up again within minutes.
 
-## Fault 2: order-processor can't write its state (labs 8, 14)
+## Fault 2: order-svc can't write its state (labs 8, 14)
 
 ```bash
-journalctl -u order-processor -n 5 --no-pager    # cannot write to /var/lib/order-processor
-ls -ld /var/lib/order-processor                  # root:root 755
-sudo chown orders:orders /var/lib/order-processor
-sudo systemctl restart order-processor
+journalctl -u order-svc -n 5 --no-pager    # cannot write to /var/lib/order-svc
+ls -ld /var/lib/order-svc                  # root:root 755
+sudo chown orders:orders /var/lib/order-svc
+sudo systemctl restart order-svc
 ```
 
 ## Fault 3: payment-handler is masked (labs 12, 13)
@@ -46,7 +46,7 @@ A masked unit is symlinked to `/dev/null`, so nothing can start it: not you, not
 ## Verify
 
 ```bash
-systemctl is-active order-processor payment-handler
+systemctl is-active order-svc payment-handler
 curl http://127.0.0.1:8080/health; echo
 curl http://127.0.0.1:9090/health; echo
 ```
@@ -56,8 +56,8 @@ curl http://127.0.0.1:9090/health; echo
 ```bash
 mkdir -p ~/answers
 cat > ~/answers/incident.md <<'EOF'
-1. Leftover debug cron job (INC-4411) filled /var/log/order-processor every minute; removed job and dumps.
-2. /var/lib/order-processor owned by root; order-processor (user orders) couldn't write state; chowned to orders.
+1. Leftover debug cron job (INC-4411) filled /var/log/order-svc every minute; removed job and dumps.
+2. /var/lib/order-svc owned by root; order-svc (user orders) couldn't write state; chowned to orders.
 3. payment-handler masked during maintenance and never unmasked; unmasked, enabled and started.
 EOF
 ```

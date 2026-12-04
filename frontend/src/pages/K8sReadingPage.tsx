@@ -175,18 +175,20 @@ function ReadingCodeBlock({ block }: { block: K8sReadingCodeBlock }): JSX.Elemen
     <div
       className={`spark-primer-code-block markdown-code-block${showToolbar ? '' : ' markdown-code-block--no-toolbar'}`}
     >
-      {showToolbar ? (
-        <div className="markdown-code-toolbar">
-          <span className="markdown-code-lang">{toolbarLabel}</span>
-        </div>
-      ) : null}
-      <ReadOnlyCodePane
-        path={readingCodePath(block.language, block.filename)}
-        content={content}
-        language={language}
-        className="markdown-code-pane"
-        expand
-      />
+      <div className="spark-primer-code-zoom">
+        {showToolbar ? (
+          <div className="markdown-code-toolbar">
+            <span className="markdown-code-lang">{toolbarLabel}</span>
+          </div>
+        ) : null}
+        <ReadOnlyCodePane
+          path={readingCodePath(block.language, block.filename)}
+          content={content}
+          language={language}
+          className="markdown-code-pane"
+          expand
+        />
+      </div>
     </div>
   );
 }
@@ -221,6 +223,33 @@ function ReadingTable({ table }: { table: K8sReadingTable }): JSX.Element {
 }
 
 function ReadingFlow({ flow }: { flow: K8sReadingFlow }): JSX.Element {
+  if (flow.layout === 'timeline') {
+    return (
+      <div className="spark-primer-flow spark-primer-flow--timeline" role="group" aria-label={flow.title}>
+        <p className="spark-primer-flow-title">{flow.title}</p>
+        <div className="spark-primer-timeline-zoom">
+          <ol className="spark-primer-timeline">
+            {flow.steps.map((step, i) => {
+              const place = i % 2 === 0 ? 'above' : 'below';
+              return (
+                <li
+                  key={`${flow.title}-${i}`}
+                  className={`spark-primer-timeline-node is-${place}`}
+                  style={{ ['--timeline-i' as string]: String(i) }}
+                >
+                  <span className="spark-primer-timeline-label">
+                    <RichText text={step} />
+                  </span>
+                  <span className="spark-primer-timeline-dot" aria-hidden />
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="spark-primer-flow">
       <p className="spark-primer-flow-title">{flow.title}</p>
@@ -266,6 +295,31 @@ export function ReadingSection({
     .filter(Boolean)
     .join(' ');
 
+  /* Idea callouts that sit on plain body (no figure / code / subsections yet)
+     render early — right after the opening copy. Otherwise keep callout at the end. */
+  const calloutEarly = Boolean(
+    section.callout &&
+      !section.figure &&
+      !section.code &&
+      !section.codes?.length &&
+      !section.subsections?.length &&
+      !section.flows?.length,
+  );
+
+  const calloutNode = section.callout ? (
+    <aside
+      className={`markdown-callout markdown-callout--${section.callout.kind} spark-primer-callout`}
+      aria-label={section.callout.title}
+    >
+      <p className="markdown-callout-label">{section.callout.title}</p>
+      {section.callout.body.map((paragraph) => (
+        <p key={paragraph.slice(0, 56)}>
+          <RichText text={paragraph} />
+        </p>
+      ))}
+    </aside>
+  ) : null;
+
   return (
     <section id={section.id} className="spark-primer-section">
       {section.title ? <h2 className="spark-primer-section-title">{section.title}</h2> : null}
@@ -274,6 +328,7 @@ export function ReadingSection({
           <RichText text={paragraph} />
         </p>
       ))}
+      {calloutEarly ? calloutNode : null}
       {section.subsections?.map((subsection) => {
         const subAnchor = `${section.id}--${subsection.id}`;
         return (
@@ -328,6 +383,20 @@ export function ReadingSection({
           <figcaption>{section.figure.caption}</figcaption>
         </figure>
       ) : null}
+      {section.subsectionsAfter?.map((subsection) => {
+        const subAnchor = `${section.id}--${subsection.id}`;
+        return (
+          <div key={subsection.id} id={subAnchor} className="spark-primer-subsection">
+            <h3 className="spark-primer-subsection-title">{subsection.title}</h3>
+            {subsection.body.map((paragraph, bi) => (
+              <p key={`${subAnchor}-after-body-${bi}`} className="spark-primer-copy">
+                <RichText text={paragraph} />
+              </p>
+            ))}
+            {subsection.code ? <ReadingCodeBlock block={subsection.code} /> : null}
+          </div>
+        );
+      })}
       {section.after?.map((paragraph, ai) => (
         <p key={`${section.id}-after-${ai}`} className="spark-primer-copy">
           <RichText text={paragraph} />
@@ -335,19 +404,7 @@ export function ReadingSection({
       ))}
       {section.code ? <ReadingCodeBlock block={section.code} /> : null}
       {section.tableAfter ? <ReadingTable table={section.tableAfter} /> : null}
-      {section.callout ? (
-        <aside
-          className={`markdown-callout markdown-callout--${section.callout.kind} spark-primer-callout`}
-          aria-label={section.callout.title}
-        >
-          <p className="markdown-callout-label">{section.callout.title}</p>
-          {section.callout.body.map((paragraph) => (
-            <p key={paragraph.slice(0, 56)}>
-              <RichText text={paragraph} />
-            </p>
-          ))}
-        </aside>
-      ) : null}
+      {!calloutEarly ? calloutNode : null}
     </section>
   );
 }

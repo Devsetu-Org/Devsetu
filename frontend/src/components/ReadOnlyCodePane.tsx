@@ -163,11 +163,14 @@ export default function ReadOnlyCodePane({
           overviewRulerBorder: false,
           scrollbar: {
             vertical: expand ? 'hidden' : 'auto',
-            horizontal: 'auto',
+            /* Reading fences zoom to fit — no scrollbars. */
+            horizontal: expand ? 'hidden' : 'auto',
             verticalScrollbarSize: expand ? 0 : 8,
-            horizontalScrollbarSize: 8,
+            horizontalScrollbarSize: expand ? 0 : 8,
+            handleMouseWheel: !expand,
             alwaysConsumeMouseWheel: false,
           },
+          scrollBeyondLastColumn: expand ? 0 : 5,
           fontSize: 12,
           lineHeight: LINE_HEIGHT_PX,
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',

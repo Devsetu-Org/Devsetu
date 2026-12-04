@@ -7,27 +7,27 @@ Docs: `man df` · `man du` · `man lsof`
 ## Triage
 
 ```bash
-df -h /var/log/order-processor            # 100%
-systemctl status order-processor          # crash loop: cannot write log
-sudo du -sh /var/log/order-processor      # noticeably less than df says
-sudo du -ah /var/log/order-processor | sort -h | tail
-ls -lhS /var/log/order-processor
+df -h /var/log/order-svc            # 100%
+systemctl status order-svc          # crash loop: cannot write log
+sudo du -sh /var/log/order-svc      # noticeably less than df says
+sudo du -ah /var/log/order-svc | sort -h | tail
+ls -lhS /var/log/order-svc
 ```
 
 ## Free the obvious space
 
 ```bash
-sudo rm /var/log/order-processor/order-processor.log.{2,3,4,5}
-sudo mv /var/log/order-processor/order-processor-heap.hprof /var/tmp/
-df -h /var/log/order-processor
+sudo rm /var/log/order-svc/order-svc.log.{2,3,4,5}
+sudo mv /var/log/order-svc/order-svc-heap.hprof /var/tmp/
+df -h /var/log/order-svc
 ```
 
 ## Find the deleted-but-open file
 
 ```bash
 sudo lsof +L1                                  # open files with link count 0 (deleted)
-sudo lsof -a +L1 /var/log/order-processor     # -a: AND the filters (lsof ORs them by default)
-# order-expo  1234 root  4w  REG ... /var/log/order-processor/export-spool.tmp (deleted)
+sudo lsof -a +L1 /var/log/order-svc     # -a: AND the filters (lsof ORs them by default)
+# order-expo  1234 root  4w  REG ... /var/log/order-svc/export-spool.tmp (deleted)
 mkdir -p ~/answers
 echo order-exporter > ~/answers/held-by
 ```
@@ -36,16 +36,16 @@ Restart the holder so it closes the old file:
 
 ```bash
 sudo systemctl restart order-exporter
-df -h /var/log/order-processor                 # space comes back
+df -h /var/log/order-svc                 # space comes back
 ```
 
 Without lsof: `sudo find /proc/*/fd -lname '*(deleted)' -ls`.
 
-## Bring order-processor back
+## Bring order-svc back
 
 ```bash
-sudo systemctl restart order-processor
-systemctl status order-processor
+sudo systemctl restart order-svc
+systemctl status order-svc
 curl http://127.0.0.1:8080/health
 ```
 

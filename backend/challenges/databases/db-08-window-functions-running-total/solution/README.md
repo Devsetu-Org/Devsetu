@@ -1,37 +1,21 @@
-# Solution — Window Functions: Running Total
-
-## 1. Why not GROUP BY?
-
-`GROUP BY customer_id` gives one row per customer. A **window function** computes an aggregate over a set of related rows but **keeps every row**.
-
-## 2. SUM() OVER (PARTITION BY ... ORDER BY ...)
+# Solution — Build the Weekly Founders Report
 
 ```sql
-SELECT customer_id,
-       id AS order_id,
-       total,
-       SUM(total) OVER (
-         PARTITION BY customer_id
-         ORDER BY created_at
-       ) AS running_total
-FROM orders
-WHERE status <> 'cancelled'
-  AND customer_id IN (4, 17, 33)
-ORDER BY customer_id, created_at;
+WITH scoped AS (
+  SELECT v.name AS venue_name, b.status, b.total_cents
+  FROM bookings b
+  JOIN shows sh ON sh.id = b.show_id
+  JOIN venues v ON v.id = sh.venue_id
+  WHERE date(b.created_at) >= '2026-11-24'
+    AND date(b.created_at) <= '2026-11-30'
+    AND b.status IN ('confirmed', 'refunded')
+)
+SELECT
+  venue_name,
+  COALESCE(SUM(CASE WHEN status = 'confirmed' THEN total_cents END), 0) AS revenue_cents,
+  CAST(SUM(CASE WHEN status = 'refunded' THEN 1 ELSE 0 END) AS REAL)
+    / COUNT(*) AS refund_rate
+FROM scoped
+GROUP BY venue_name
+ORDER BY revenue_cents DESC, venue_name;
 ```
-
-- `PARTITION BY customer_id` restarts the running total for each customer.
-- `ORDER BY created_at` inside `OVER` sets the accumulation order. With an `ORDER BY`, the default frame is "start of partition up to the current row".
-- The `WHERE` clause filters rows **before** the window runs, so cancelled orders never count toward the total.
-- The final `ORDER BY` is separate: it sorts the output.
-
-Use the three customer ids from **your** ticket.
-
-## 3. Save and test
-
-```bash
-nano ~/answers/query.sql
-psql -f ~/answers/query.sql | head -20
-```
-
-Then **Submit**.

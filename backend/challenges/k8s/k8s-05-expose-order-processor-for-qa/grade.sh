@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade k8s-05-expose-order-processor-for-qa — Order Processor NodePort Service.
+# Grade k8s-05-expose-order-processor-for-qa — Order-svc NodePort Service.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -15,9 +15,9 @@ pass() {
   exit 0
 }
 
-SVC="order-processor-svc"
+SVC="order-svc-svc"
 WANT_TYPE="NodePort"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 WANT_VERSION="v1.1"
 WANT_PORT="8000"
 WANT_NODE_PORT="30080"

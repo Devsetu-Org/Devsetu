@@ -1,4 +1,4 @@
-A teammate uploaded the v1.1 build by hand, and everything landed in `~/incoming`. Your job is to turn that pile into a clean `~/release` folder: make the folders, then move, copy, rename and delete files until each one is where your release lead asked for it. Every file belongs to you, so there's no `sudo` anywhere in this lab.
+You are on the **host** that runs **order-svc**. A teammate uploaded the v1.1 build by hand, and everything landed in `~/incoming`. Your job is to turn that pile into a clean `~/release` folder: make the folders, then move, copy, rename and delete files until each one is where your release lead asked for it. Investigation has nothing to fill — Submit grades the machine. Every file belongs to you, so there's no `sudo` anywhere in this lab.
 
 You only need the core file commands, plus **globs**. A glob is a pattern the shell expands before it runs the command. `*.conf` becomes the list of every name in the current folder that ends in `.conf`, so a single `mv` can move all three configs, including `payment handler.conf`, without you typing each name.
 
@@ -42,7 +42,7 @@ The glob passes `payment handler.conf` to `mv` as a single name, so the space do
 ## 4. Copy the binary, move the README
 
 ```bash
-cp -p order-processor ~/release/bin/
+cp -p order-svc ~/release/bin/
 mv README ~/release/README.md
 ```
 
@@ -56,6 +56,6 @@ rmdir old
 ls -A
 ```
 
-`rmdir` refuses to delete a folder that isn't empty, which makes it a safe habit. `ls -A` should now show only `order-processor`.
+`rmdir` refuses to delete a folder that isn't empty, which makes it a safe habit. `ls -A` should now show only `order-svc`.
 
 Then **Submit**.

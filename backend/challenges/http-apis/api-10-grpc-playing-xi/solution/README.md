@@ -1,3 +1,3 @@
-# Solution — GetPlayingXI
+# Solution — Try gRPC for Trip Notes
 
-Implement `POST /match.v1.MatchService/GetPlayingXI` reading `data/store.json`. Return PlayingXI JSON matching the proto (`match_id`, `home`, `away`, players with batting_order / is_wicket_keeper). Unknown match → 404.
+Implement `NotesService.GetNotes` on `notes/`. Point `travelbuddy/` at the gRPC client for the notes path. Unknown trip → not found. REST trips/stops stay on HTTP.

@@ -2,14 +2,14 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 trap grade_cleanup EXIT
 
-dir=/home/learner/order-processor
-image=quickbyte/order-processor:1.3
+dir=/home/learner/order-svc
+image=quickbyte/order-svc:1.3
 run=op-13
 
 wait_docker
 
 box_ok "test -f $dir/Dockerfile" || fail "$dir/Dockerfile does not exist"
-image_exists "$image" || fail "no image $image (docker build -t $image ~/order-processor)"
+image_exists "$image" || fail "no image $image (docker build -t $image ~/order-svc)"
 ok "image $image built"
 
 base="$(inspect python:3.12-slim '{{join .RootFS.Layers " "}}')"
@@ -42,4 +42,4 @@ container_exists "$run" || fail "no container named $run"
 [[ "$(box_json http://127.0.0.1:8081/health .version)" == v1.3 ]] || fail "http://127.0.0.1:8081/health does not report v1.3"
 ok "$run serves v1.3 on 8081"
 
-pass "order-processor has a Dockerfile and a working 1.3 image"
+pass "order-svc has a Dockerfile and a working 1.3 image"

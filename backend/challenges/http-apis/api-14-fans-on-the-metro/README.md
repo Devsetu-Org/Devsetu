@@ -1,11 +1,5 @@
-# Fans on the Metro
+# Resume the Stream After a Drop
 
-SSE with heartbeats and resume via `Last-Event-ID` or `?after=`.
+Heartbeats + resume from `Last-Event-ID` on the SSE stream.
 
-## Routes
-
-- `GET /matches/{id}/stream` — SSE; support `Last-Event-ID` / `?after=`
-- Heartbeat comments (`: ping`) every few seconds
-- `POST /matches/{id}/balls`
-
-Edit, then **Submit**.
+In-memory store in `travelbuddy/store.py`. Reset the lab to load this tree.

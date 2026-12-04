@@ -48,6 +48,9 @@ apply_lean_nodepools() {
 
 # Spark Platform needs static S3 keys for the spark-s3 secret. Ops often runs with
 # SSO only — pull from backend/.env when the process env has no keys yet.
+# Only export SPARK_S3_* into this shell. Dumping whole .env (set -a) injects
+# AWS_ACCESS_KEY_ID=devlabs-app-s3 and overrides AWS_PROFILE for the later
+# App EC2 SSM kubeconfig push.
 maybe_source_spark_s3_env() {
   if [[ -n "${SPARK_S3_ACCESS_KEY:-${AWS_ACCESS_KEY_ID:-}}" && -n "${SPARK_S3_SECRET_KEY:-${AWS_SECRET_ACCESS_KEY:-}}" ]]; then
     return
@@ -55,10 +58,14 @@ maybe_source_spark_s3_env() {
   local env_file="$ROOT/../../backend/.env"
   if [[ -f "$env_file" ]]; then
     echo "==> sourcing S3 keys from backend/.env for Spark Platform"
-    set -a
     # shellcheck disable=SC1090
-    source "$env_file"
-    set +a
+    eval "$(
+      set -a
+      source "$env_file"
+      set +a
+      printf 'export SPARK_S3_ACCESS_KEY=%q\n' "${SPARK_S3_ACCESS_KEY:-${AWS_ACCESS_KEY_ID:-${MINIO_ACCESS_KEY:-}}}"
+      printf 'export SPARK_S3_SECRET_KEY=%q\n' "${SPARK_S3_SECRET_KEY:-${AWS_SECRET_ACCESS_KEY:-${MINIO_SECRET_KEY:-}}}"
+    )"
   fi
 }
 
@@ -218,11 +225,21 @@ ensure_ebs_csi_pod_identity
 "$ROOT/eks-kubeconfig.sh"
 ensure_platform
 
+ec2_kube_ok=1
 if [[ "${EKS_SKIP_EC2_KUBECONFIG:-0}" == 1 ]]; then
   echo "==> skipped App EC2 kubeconfig (EKS_SKIP_EC2_KUBECONFIG=1)"
+  ec2_kube_ok=0
 else
   echo "==> App EC2 kubeconfig"
-  "$ROOT/../../scripts/refresh-ec2-kubeconfig.sh"
+  # Soft-fail: platform is already up. Ops dashboard often runs as
+  # devlabs-app-s3, which cannot ssm:SendCommand — that must not fail recreate.
+  if ! "$ROOT/../../scripts/refresh-ec2-kubeconfig.sh"; then
+    ec2_kube_ok=0
+    echo "==> WARN: App EC2 kubeconfig push failed (needs AWS admin / ssm:SendCommand)." >&2
+    echo "    Cluster + platform are up. Retry with admin:" >&2
+    echo "      AWS_PROFILE=devlabs-admin ./scripts/refresh-ec2-kubeconfig.sh" >&2
+    echo "    Or skip next time: EKS_SKIP_EC2_KUBECONFIG=1" >&2
+  fi
 fi
 
 echo ""
@@ -243,4 +260,8 @@ echo "    Optional:"
 echo "      ./deploy/eks/eks-spark-de.sh wake     # warm the Run base now (else wakes on lab open)"
 echo "      ./deploy/eks/eks-spark.sh up          # PE Spark NodePool when ready (Projects use linux)"
 echo "      ./deploy/eks/eks-karpenter.sh         # also apply labs-elastic (k8s overflow)"
-echo "    App EC2 kubeconfig was refreshed via SSM (backend restarted only if the endpoint changed)."
+if [[ "$ec2_kube_ok" == 1 ]]; then
+  echo "    App EC2 kubeconfig was refreshed via SSM (backend restarted only if the endpoint changed)."
+else
+  echo "    App EC2 kubeconfig was NOT refreshed — run refresh-ec2-kubeconfig.sh with admin if the App needs the new endpoint."
+fi
