@@ -7,9 +7,9 @@ export default function PilotBanner(): JSX.Element {
   return (
     <div className="pilot-banner" role="status">
       <span>{PILOT_BANNER}</span>
-      <Link to={WAITLIST_PATH} className="pilot-banner-register">
-        register at /waitlist
-      </Link>
+      <span className="pilot-banner-register">
+        register at <Link to={WAITLIST_PATH} className="pilot-banner-link">/waitlist</Link>
+      </span>
     </div>
   );
 }
