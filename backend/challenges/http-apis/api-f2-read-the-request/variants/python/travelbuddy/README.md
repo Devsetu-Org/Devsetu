@@ -1,5 +1,8 @@
 # Trips API
 
+`openapi.yaml` is the **full** team-agreed contract (trips + stops + profile),
+planted after your short draft lab. Implement the **trip** operations only.
+
 Wire `trips.py` to the helpers in `db.py`. Seed trips: `trip_goa`, `trip_himalaya`.
 
 | Method | Path | Success | Errors |

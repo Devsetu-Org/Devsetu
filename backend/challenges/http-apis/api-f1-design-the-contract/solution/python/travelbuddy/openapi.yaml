@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: TravelBuddy API
-  version: 1.0.0
-  description: TravelBuddy trips, stops, and profile (shapes inlined under each operation).
+  version: 0.1.0
+  description: First draft — four trip operations only.
+
 paths:
   /trips:
     get:
-      operationId: listTrips
       summary: List trips
       responses:
         "200":
@@ -23,10 +23,11 @@ paths:
                       type: object
                       required: [id, name]
                       properties:
-                        id: { type: string }
-                        name: { type: string }
+                        id:
+                          type: string
+                        name:
+                          type: string
     post:
-      operationId: createTrip
       summary: Create a trip
       requestBody:
         required: true
@@ -36,62 +37,61 @@ paths:
               type: object
               required: [name]
               properties:
-                name: { type: string }
+                name:
+                  type: string
       responses:
         "201":
           description: Created
           headers:
             Location:
-              description: Path of the new trip
-              schema: { type: string }
+              description: URL of the new trip
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 type: object
                 required: [id, name]
                 properties:
-                  id: { type: string }
-                  name: { type: string }
-        "400":
-          description: Malformed JSON
-        "409":
-          description: Duplicate trip name
-        "415":
-          description: Unsupported media type
+                  id:
+                    type: string
+                  name:
+                    type: string
         "422":
           description: Empty or invalid name
+
   /trips/{trip_id}:
     get:
-      operationId: getTrip
       summary: Retrieve one trip
       parameters:
         - name: trip_id
           in: path
           required: true
-          schema: { type: string }
+          schema:
+            type: string
       responses:
         "200":
-          description: Trip
+          description: The trip
           content:
             application/json:
               schema:
                 type: object
                 required: [id, name]
                 properties:
-                  id: { type: string }
-                  name: { type: string }
+                  id:
+                    type: string
+                  name:
+                    type: string
         "404":
           description: Trip not found
-        "405":
-          description: Method not allowed
     patch:
-      operationId: renameTrip
       summary: Rename a trip
       parameters:
         - name: trip_id
           in: path
           required: true
-          schema: { type: string }
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -99,7 +99,8 @@ paths:
             schema:
               type: object
               properties:
-                name: { type: string }
+                name:
+                  type: string
       responses:
         "200":
           description: Updated trip
@@ -109,154 +110,9 @@ paths:
                 type: object
                 required: [id, name]
                 properties:
-                  id: { type: string }
-                  name: { type: string }
+                  id:
+                    type: string
+                  name:
+                    type: string
         "404":
           description: Trip not found
-        "409":
-          description: Duplicate name
-        "415":
-          description: Unsupported media type
-        "422":
-          description: Invalid name
-    delete:
-      operationId: deleteTrip
-      summary: Delete a trip
-      parameters:
-        - name: trip_id
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        "204":
-          description: Deleted
-        "404":
-          description: Trip not found
-  /trips/{trip_id}/stops:
-    get:
-      operationId: listStops
-      summary: List stops for a trip
-      parameters:
-        - name: trip_id
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: Stop list
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, trip_id, date, place]
-                      properties:
-                        id: { type: string }
-                        trip_id: { type: string }
-                        date: { type: string, format: date }
-                        place: { type: string }
-                        visited: { type: boolean }
-        "404":
-          description: Trip not found
-    post:
-      operationId: createStop
-      summary: Add a stop to a trip
-      parameters:
-        - name: trip_id
-          in: path
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [date, place]
-              properties:
-                date: { type: string, format: date }
-                place: { type: string }
-      responses:
-        "201":
-          description: Created
-          headers:
-            Location:
-              description: Path of the new stop
-              schema: { type: string }
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, trip_id, date, place]
-                properties:
-                  id: { type: string }
-                  trip_id: { type: string }
-                  date: { type: string, format: date }
-                  place: { type: string }
-                  visited: { type: boolean }
-        "404":
-          description: Trip not found
-        "409":
-          description: Duplicate date on this trip
-        "415":
-          description: Unsupported media type
-        "422":
-          description: Invalid date or place
-  /stops/{stop_id}:
-    delete:
-      operationId: deleteStop
-      summary: Delete a stop
-      parameters:
-        - name: stop_id
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        "204":
-          description: Deleted
-        "404":
-          description: Stop not found
-  /profile:
-    get:
-      operationId: getProfile
-      summary: Retrieve the profile
-      responses:
-        "200":
-          description: Profile
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [display_name]
-                properties:
-                  display_name: { type: string }
-    patch:
-      operationId: updateProfile
-      summary: Update the profile display name
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                display_name: { type: string }
-      responses:
-        "200":
-          description: Updated profile
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [display_name]
-                properties:
-                  display_name: { type: string }
-        "415":
-          description: Unsupported media type
-        "422":
-          description: Invalid display name

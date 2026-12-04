@@ -1,5 +1,7 @@
-# Design the TravelBuddy API Contract
+# TravelBuddy — design the API contract
 
-Write `travelbuddy/openapi.yaml` (OpenAPI 3.1) for trips, stops, and profile.
-Put each operation’s **requestBody** and **responses** under `paths` — inline JSON shapes.
-Do **not** add a `components` section for this lab.
+`travelbuddy/main.py` carries forward from the listening lab (`/health` + uvicorn). Leave it as-is.
+
+Edit `travelbuddy/openapi.yaml`: every OpenAPI **key** is already written. Replace only each `FILL_ME` **value** (status codes, types, `name`, `Location`, summaries) for four trip operations — list, create, get one, rename. No `components` section.
+
+Submit grades the YAML. The next lab plants the full agreed contract.

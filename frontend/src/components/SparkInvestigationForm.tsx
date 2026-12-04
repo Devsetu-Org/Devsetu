@@ -27,6 +27,13 @@ export type SparkInvestigationSpec = {
   fields: SparkInvestigationField[];
   /** When set, Investigation renders as a short wizard instead of one long form. */
   steps?: SparkInvestigationStep[];
+  /**
+   * Code-lab: hide the editor and land on this form (contract / quiz template).
+   * Submit still grades via answers/* files.
+   */
+  primary?: boolean;
+  /** Toolbar tab label when primary (default Investigation). */
+  tabLabel?: string;
 };
 
 /**

@@ -754,6 +754,7 @@ message Trip { int64 id = 1; string city = 2; }`,
         title: 'From a product brief to an OpenAPI file',
         body: [
           '**OpenAPI** is a common machine-readable format for that agreement (YAML or JSON). Before you memorize keywords, practice the move you will use in the lab: take a short product brief, decide what the API must promise, then write that promise as YAML — **info** → **paths** → each **method** → **parameters** / **requestBody** → **responses** (with the JSON shapes written right there under the operation).',
+          'For the full keyword list and examples beyond this post, see the [OpenAPI Specification](https://spec.openapis.org/oas/latest.html) and the [Learn OpenAPI](https://learn.openapis.org/) guide. You can also draft and validate a file in the browser with [Swagger Editor](https://editor.swagger.io/) — paste YAML, see errors live, and preview the docs. The editor helps you write the contract; it does not invent the product paths and fields for you.',
           'The walkthrough below uses a **different** product from TravelBuddy, so trips, stops, and profile stay for you to design in the lab.',
         ],
         subsections: [
@@ -904,7 +905,7 @@ paths:
           kind: 'tip',
           title: 'Use the process in the lab — not this YAML',
           body: [
-            'DeskQueue is only a worked example. In **Design the API contract** you will write OpenAPI for TravelBuddy (trips, stops, profile). Put each operation’s **requestBody** and **responses** under the path — same process as above. Skip a `components` section for that lab. Do not paste DeskQueue paths into the lab file.',
+            'DeskQueue is only a worked example. In **Design the API contract** every OpenAPI **key** is already written; you only replace `FILL_ME` **values** (statuses, types, field name, `Location`) for a few trip operations — enough to see how the document works.',
           ],
         },
       },
@@ -945,7 +946,7 @@ paths:
         id: 'what-next',
         title: 'What to learn next',
         body: [
-          'Next lab: write TravelBuddy’s OpenAPI the same way you saw with DeskQueue — brief → nouns → paths → methods → request/response shapes under each operation → statuses — then implement against that file and prove responses stay honest under real clients. Later posts add pressure: lists and edits while data moves, retries and evolution, live updates, and who is allowed to call you.',
+          'Next lab: fill a short TravelBuddy OpenAPI YAML template (same thinking as DeskQueue — nouns → paths → methods → bodies → statuses). The following lab plants the full agreed contract for you to implement. Later posts add pressure: lists and edits while data moves, retries and evolution, live updates, and who is allowed to call you.',
         ],
       },
     ],
