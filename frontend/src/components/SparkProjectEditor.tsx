@@ -392,6 +392,10 @@ function SparkProjectEditor({
       // the theory pane swaps pages beside this column.
       automaticLayout: false,
       readOnly: isPreview,
+      // Keep attribute completions (e.g. uvicorn.) on trigger characters.
+      quickSuggestions: { other: true, comments: false, strings: false },
+      suggestOnTriggerCharacters: true,
+      wordBasedSuggestions: 'off' as const,
       scrollbar: {
         vertical: 'visible' as const,
         horizontal: 'auto' as const,

@@ -59,7 +59,7 @@ crontab -e
 ```
 
 ```
-0 7 * * * /opt/order-processor/bin/disk-report
+0 7 * * * /opt/order-svc/bin/disk-report
 ```
 
 ```bash

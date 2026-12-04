@@ -53,10 +53,13 @@ const LAB_POOLS: LabPoolDef[] = [
     nodegroup: 'labs-linux',
     elasticNodePool: 'labs-linux-elastic',
     instanceType: 't4g.medium',
-    elasticCpuLimit: '4',
+    // Pilot: 1× t4g.medium unless class-sized; raise to "4" for overflow.
+    elasticCpuLimit: process.env.POOL_LINUX_CPU_LIMIT || '2',
     maxNodes: 2,
     nodepoolManifest: 'karpenter/nodepool-linux.yaml',
-    plugins: ['nri-linux', 'seccomp-linux'],
+    // Docker boxes temporarily share this pool (DOCKER_LAB_POOL=linux): need docker-box
+    // seccomp + Hub mirror. Reuse nri-linux (same plugin) — do not also schedule nri-docker.
+    plugins: ['nri-linux', 'seccomp-linux', 'seccomp-docker', 'mirror-docker'],
   },
   {
     pool: 'labs',

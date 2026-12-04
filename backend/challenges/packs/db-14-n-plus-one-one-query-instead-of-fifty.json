@@ -2,16 +2,17 @@
   "id": "db-14-n-plus-one-one-query-instead-of-fifty",
   "number": 633,
   "finalized": true,
-  "title": "N+1: One Query Instead of Fifty",
-  "description": "**SITUATION:**\n\nThe order-history API loads a customer's 50 orders, then runs one query per order for its items: 51 round-trips for one page. Run `~/legacy/load_orders.sh <customer>` to see the count, then replace it with a single statement.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Run the legacy script for your ticket's customer and note `queries issued: 51`.\n2. Write one SQL statement returning the customer's orders together with their items.\n3. Save it to `~/answers/query.sql`.\n\n**SPEC:**\n\n- Columns, in order: `order_id`, `status`, `sku`, `qty`, `price`\n- One row per order/item pair for the ticket's customer\n- All 50 orders appear, including orders with no items (item columns empty)\n- Exactly **one** SQL statement in the file\n- Read-only\n",
-  "difficulty": "L2",
+  "title": "Add a Convenience Fee to Bookings",
+  "description": "**SITUATION:**\n\nProduct adds a **convenience fee** on every booking. Existing rows must keep working: add `convenience_fee_cents` to `bookings` as NOT NULL with default `0` so old reads do not break. Then set fee `1500` on booking `book_ria_ok` only \u2014 leave every other booking at the default.\n\nThis is a small **schema change** plus a targeted backfill. You are not doing expand/migrate/contract yet (that comes later when the service is live under load); here the lab database can take a straightforward `ALTER TABLE`.\n\nSave under `~/answers/migration.sql` and apply it.\n\n**YOUR TASK:**\n\n1. Add `bookings.convenience_fee_cents INTEGER NOT NULL DEFAULT 0`.\n2. Set `convenience_fee_cents = 1500` on `book_ria_ok` only.\n3. Leave other bookings at `0`.\n",
+  "difficulty": "L1",
   "tags": [
-    "databases",
-    "l2",
+    "l1",
     "sql",
-    "n-plus-one",
-    "join",
-    "performance"
+    "schema",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-your-first-writes"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -21,22 +22,293 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "`FROM orders o LEFT JOIN order_items i ON i.order_id = o.id WHERE o.customer_id = ...`",
-      "Alias `o.id AS order_id`.",
-      "Count semicolons: the grader requires a single statement."
+      "ALTER TABLE bookings ADD COLUMN convenience_fee_cents INTEGER NOT NULL DEFAULT 0;",
+      "UPDATE only `book_ria_ok`.",
+      "Save to `~/answers/migration.sql` and apply against the ShowSpot Postgres database."
     ],
-    "overview": "N+1: One Query Instead of Fifty",
-    "brief": "N+1: One Query Instead of Fifty",
-    "solution": "## 1. See the N+1\n\n```bash\n~/legacy/load_orders.sh 17\n# ... last line: queries issued: 51\n```\n\nOne query lists the 50 orders, then one query per order fetches its items: 1 + N round-trips. Over a network each costs a latency hit, so 51 queries is slow even though each is \"fast\".\n\n## 2. Let the database join\n\nUse your customer id from the ticket:\n\n```sql\nSELECT o.id AS order_id,\n       o.status,\n       i.sku,\n       i.qty,\n       i.price\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.id\nWHERE o.customer_id = 17;\n```\n\n- `LEFT JOIN` keeps orders that have **no** items (their item columns are `NULL`). An inner `JOIN` would silently drop them, and the order list would be wrong.\n- The result has one row per order/item pair; your application groups rows by `order_id`.\n- Put `ORDER BY o.id` on it if the page needs a stable order. The grader does not care about order here.\n\n## 3. Save and test\n\n```bash\nnano ~/answers/query.sql\npsql -f ~/answers/query.sql | head\n```\n\nThe file must hold exactly one statement. Then **Submit**.\n",
+    "overview": "Add convenience_fee_cents with default 0; set one booking to 1500.",
+    "brief": "ALTER bookings add convenience fee column and targeted UPDATE.",
+    "solution": "# Solution \u2014 Add a Convenience Fee to Bookings\n\n```sql\nALTER TABLE bookings\n  ADD COLUMN convenience_fee_cents INTEGER NOT NULL DEFAULT 0;\n\nUPDATE bookings\nSET convenience_fee_cents = <fee>\nWHERE id = '<named_booking>';\n```\n",
     "idLabel": "14",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

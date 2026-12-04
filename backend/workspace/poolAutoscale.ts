@@ -161,6 +161,25 @@ async function ensurePlugins(def: LabPoolDef): Promise<void> {
         await k8s.kubectlOk(['apply', '-f', path.join(root, 'docker', 'nri-cgroup-rw.yaml')], { timeoutMs: 60_000 });
       } else if (p === 'seccomp-docker') {
         await k8s.kubectlOk(['apply', '-f', path.join(root, 'docker', 'seccomp-profiles.yaml')], { timeoutMs: 60_000 });
+        const dockerSeccompDir = path.join(root, 'docker', 'seccomp');
+        if (fs.existsSync(dockerSeccompDir)) {
+          await k8s.kubectlOk(
+            [
+              '-n',
+              'dl-system',
+              'create',
+              'configmap',
+              'seccomp-profiles-docker',
+              `--from-file=${dockerSeccompDir}`,
+              '--dry-run=client',
+              '-o',
+              'yaml',
+            ],
+            { timeoutMs: 30_000 },
+          ).then(async (yaml: string) => {
+            await k8s.kubectlOk(['apply', '-f', '-'], { timeoutMs: 30_000, input: yaml });
+          }).catch(() => undefined);
+        }
       } else if (p === 'mirror-docker') {
         const mirror = path.join(root, 'docker', 'registry-mirror.yaml');
         if (fs.existsSync(mirror)) {
@@ -366,21 +385,35 @@ async function ensurePoolAwake(pool: string, opts?: { onPhase?: (msg: string) =>
 
   capacity.invalidatePool(pool);
   if (await poolCapacityReady(pool)) {
-    // elastic_only: limits > 0 is enough. base_plus_elastic: poolUp already inside ready.
-    if (def.mode === 'elastic_only' || await capacity.poolUp(pool)) return;
+    // elastic_only: limits > 0 is enough.
+    if (def.mode === 'elastic_only') return;
+    // base_plus_elastic: a Ready *base* node makes poolUp true, but Submit still
+    // needs the Karpenter NodePool present with limits.cpu > 0. If sleep/delete
+    // removed it, unpark here without waiting for a full managed-base wake.
+    if (def.mode === 'base_plus_elastic' && def.elasticNodePool) {
+      const cpu = await nodepoolCpuLimit(def.elasticNodePool);
+      if (cpu != null && cpu > 0) return;
+      emptySince.delete(pool);
+      opts?.onPhase?.('Restoring elastic capacity…');
+      const ok = await unparkElastic(def);
+      if (ok) return;
+      // Fall through to full wake if unpark failed.
+    } else if (await capacity.poolUp(pool)) {
+      return;
+    }
   }
 
   emptySince.delete(pool);
 
   let p = wakeInflight.get(pool);
   if (!p) {
-    opts?.onPhase?.('Waking machines…');
+    opts?.onPhase?.('Checking for available capacity…');
     p = wakePoolOnce(def).finally(() => {
       wakeInflight.delete(pool);
     });
     wakeInflight.set(pool, p);
   } else {
-    opts?.onPhase?.('Waking machines…');
+    opts?.onPhase?.('Checking for available capacity…');
   }
   await p;
 
@@ -428,11 +461,14 @@ async function parkPool(def: LabPoolDef): Promise<void> {
 function sessionPool(session: Record<string, unknown>): string | null {
   const challengeId = String(session.challengeId || '');
   if (!challengeId) return null;
+  // Workspace sessions store runtime even before challenge pack is loaded.
+  if (session.runtime === 'spark-platform') return 'spark-de';
   const ch = loader.getChallenge(challengeId);
   if (!ch) return null;
   const st = ch.sandboxType;
   if (st === 'kafka') return 'kafka';
   if (st === 'spark') return 'spark';
+  if (st === 'spark-platform') return 'spark-de';
   if (isBoxLabType(st)) {
     if (st === 'docker') return 'docker';
     return 'linux';

@@ -1,47 +1,25 @@
 #!/usr/bin/env bash
-# One slow "recent pending orders for a customer" query. Learner reads EXPLAIN ANALYZE,
-# finds Seq Scan + Sort, adds the right index and saves the new plan.
+# ShowSpot: load my bookings + seats in one query (kill N+1).
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-ensure_postgres
+ensure_sqlite
+use_showspot_db
 fresh_db_lab
+seed_showspot
+write_seed customer-id cust_ria
 
-BIZ_DATE="$(pick_biz_date 2 30)"
-SEED_CUSTOMERS=2500 SEED_ORDERS=300000 SEED_DAYS=120 SEED_ITEMS=0 SEED_ORPHANS=0 seed_core
+box_script <<EOF
+install -o learner -g learner -m 664 /dev/null $ANSWERS/query.sql
+EOF
 
-CUSTOMER="$(rand_between 1 2500)"
-write_seed params "$CUSTOMER"
+write_ticket <<'TICKET'
+# Ticket: My bookings in one query
 
-write_ticket <<TICKET
-# Ticket: Read the plan, fix the plan
+Customer: **cust_ria**
 
-The "latest pending orders" panel for customer **$CUSTOMER** is slow. Its query is:
+Return booking id, status, seat row_label, seat_number for that customer in **one** SQL statement (JOIN / LEFT JOIN). Include bookings with no seats. Order by booking created_at, booking id, row_label, seat_number.
 
-    SELECT id, status, total, created_at
-    FROM orders
-    WHERE customer_id = $CUSTOMER AND status = 'pending'
-    ORDER BY created_at DESC
-    LIMIT 20;
-
-## Task
-
-1. Run it under \`EXPLAIN (ANALYZE)\` and read the plan. Look for:
-   - the scan type (\`Seq Scan\` vs \`Index Scan\` / \`Bitmap Index Scan\`)
-   - a separate \`Sort\` node
-   - \`Rows Removed by Filter\`
-   - \`Execution Time\`
-2. Create whatever index makes Postgres **find the customer's rows and return them already
-   in \`created_at\` order**, so the plan has **no \`Seq Scan\` on orders and no \`Sort\` node**.
-3. Re-run the query under \`EXPLAIN (ANALYZE)\` and save the **new** plan to:
-
-       ~/answers/plan.txt
-
-   for example:
-
-       psql -c "EXPLAIN (ANALYZE) SELECT id, status, total, created_at FROM orders WHERE customer_id = $CUSTOMER AND status = 'pending' ORDER BY created_at DESC LIMIT 20;" > ~/answers/plan.txt
-
-Do not change any data. The grader checks your \`plan.txt\` **and** runs its own \`EXPLAIN\`
-against the live database.
+Save to `~/answers/query.sql`.
 TICKET
 
-ok "orders table seeded (customer $CUSTOMER, no useful index)"
+ok "ShowSpot seeded (db-13 my bookings)"

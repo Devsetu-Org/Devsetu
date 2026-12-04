@@ -7,9 +7,9 @@ read -r old new <<<"$(in_box 'cat /root/.lab/keys')"
 
 wait_docker
 
-need_answer leaked-key "the API key baked into quickbyte/payment-handler:1.1-hotfix"
+[[ -n "$(answer leaked-key)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer leaked-key)" == "$old" ]] \
-  || fail "~/answers/leaked-key is not the key baked into the hotfix image (docker history --no-trunc, or docker image inspect)"
+  || fail "Investigation leaked-key is not the key baked into the hotfix image (docker history --no-trunc, or docker image inspect)"
 ok "found the leaked key"
 
 ! image_exists quickbyte/payment-handler:1.1-hotfix || fail "delete the image quickbyte/payment-handler:1.1-hotfix"

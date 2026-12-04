@@ -84,7 +84,7 @@ function beginBootPhase(owner: string, challengeId: string, openSeq: number): vo
     }
   }
   bootPhases.set(owner, { steps: [], current: null, restoresSave, openSeq });
-  // First message comes from requirePool ("Waking machines…") or provision ("Creating…").
+  // First message comes from requirePool ("Checking for available capacity…") or provision ("Creating…").
 }
 
 function bootPhaseOf(owner: string, openSeq: number, challengeId: string | null): {
@@ -275,7 +275,7 @@ async function labAvailability(challengeId: string): Promise<{
     return {
       available: true,
       waking: true,
-      message: 'Waking machines… Your lab will start when capacity is ready.',
+      message: 'Checking for available capacity… Your lab will start when capacity is ready.',
     };
   }
   if (await poolAutoscale.poolCapacityReady(poolName)) {
@@ -372,7 +372,7 @@ async function provisionBox(
 ): Promise<boolean> {
   const spec = platformSpecOf(challengeId);
   await requirePool(ns, challengeId, linuxBox.poolFor(flavor), onPhase);
-  onPhase?.('Creating your machine');
+  onPhase?.('Creating your lab machine');
   linuxBox.discardBoxWork(ns, challengeId);
   try {
     await linuxBox.recreateBox(ns, challengeId, flavor, spec.box, onPhase);
@@ -384,9 +384,18 @@ async function provisionBox(
   onPhase?.('Preparing the lab');
   // Setup itself should be seconds once the box is Ready. Long hangs are bugs
   // (forge/sshd/kubectl), not slow work — keep a tight budget so we fail loud.
+  // HTTP & APIs (and similar) may plant python|go starters via LAB_LANGUAGE.
+  const labLanguage = String(
+    (spec as { defaultLanguage?: string }).defaultLanguage
+      || (Array.isArray((spec as { languages?: string[] }).languages)
+        ? (spec as { languages?: string[] }).languages![0]
+        : '')
+      || '',
+  ).trim();
   const result = await k8s.runChallengeScript(ns, challengeId, spec.setup?.script || 'setup.sh', {
-    timeoutMs: 120_000,
-    env: linuxBox.scriptEnv(),
+    // First-open apt install of golang/python can exceed a tight budget.
+    timeoutMs: labLanguage ? 240_000 : 120_000,
+    env: linuxBox.scriptEnv(labLanguage ? { LAB_LANGUAGE: labLanguage } : undefined),
   });
   if (result.code !== 0) {
     const msg = (result.stderr || result.stdout || 'setup failed').trim();
@@ -419,7 +428,7 @@ async function provisionKafka(
     throw Object.assign(new Error(`Kafka lab shape ${shape} is not available yet`), { status: 400 });
   }
   await requirePool(ns, challengeId, kafkaBox.POOL, onPhase);
-  onPhase?.('Creating your machine');
+  onPhase?.('Creating your lab machine');
   try {
     await kafkaBox.recreate(ns, challengeId, onPhase);
   } catch (err) {
@@ -714,7 +723,7 @@ async function startK8sSession({
   const flavor = boxFlavorOf(challengeId);
   const kafka = isKafkaLab(challengeId);
   const spark = isSparkLab(challengeId);
-  // Boot phase first so "Waking machines…" is visible while ensurePoolAwake runs
+  // Boot phase first so "Checking for available capacity…" is visible while ensurePoolAwake runs
   // (Linux, Docker, Kafka, Spark, k8s-platform, and devops Kubernetes).
   beginBootPhase(owner, challengeId, openSeq);
   {

@@ -1,37 +1,47 @@
 #!/usr/bin/env bash
+# Linux-00: Investigation answers match the live order-svc host.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-notes=/home/learner/notes/first-shift.txt
+answers=/home/learner/answers
 
-box_ok "test -f $notes" || fail "$notes does not exist (create the notes folder and file in your home directory)"
-owner="$(in_box "stat -c %U $notes")"
-[[ "$owner" == learner ]] || fail "$notes is owned by $owner; create it as learner, without sudo"
+answer() {
+  local key=$1
+  in_box "test -f $answers/$key && cat $answers/$key" 2>/dev/null | sed -e 's/[[:space:]]*$//' || true
+}
 
-who="$(in_box 'runuser -u learner -- whoami')"
-host="$(in_box 'hostname')"
-# Canonical form; spaces after commas are optional in the learner's file.
-bearings="$who,$host,/home/learner"
-version="$(in_box 'cat /opt/order-processor/.release')"
-port="$(in_box "awk -F' *= *' '/^port/ {print \$2}' /etc/order-processor/app.conf")"
-biggest="$(in_box 'ls -S /var/log/order-processor | head -1')"
-
-# Normalize CSV spacing so "a, b, c" and "a,b,c" both pass.
 normalize_csv() {
   sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/[[:space:]]*,[[:space:]]*/,/g' <<<"$1"
 }
 
-lines=()
-while IFS= read -r line || [[ -n "$line" ]]; do lines+=("$line"); done < <(in_box "sed -e 's/[[:space:]]*\$//' $notes")
-[[ "${#lines[@]}" -ge 4 ]] || fail "$notes needs four lines (bearings, version, port, biggest log file); it has ${#lines[@]}"
+who="$(in_box 'runuser -u learner -- whoami')"
+host="$(in_box 'hostname')"
+bearings="$who,$host,/home/learner"
+version="$(in_box 'cat /opt/order-svc/.release')"
+port="$(in_box "awk -F' *= *' '/^port/ {print \$2}' /etc/order-svc/app.conf")"
+biggest="$(in_box 'ls -S /var/log/order-svc | head -1')"
 
-got_bearings="$(normalize_csv "${lines[0]}")"
-[[ "$got_bearings" == "$bearings" ]] || fail "line 1 should be your bearings: whoami, hostname, and pwd, comma-separated (e.g. learner, order-box, /home/learner)"
+got_bearings="$(normalize_csv "$(answer bearings)")"
+got_version="$(answer version)"
+got_port="$(answer port)"
+got_log="$(answer biggestLog)"
+
+[[ -n "$got_bearings" && -n "$got_version" && -n "$got_port" && -n "$got_log" ]] \
+  || fail "Fill every field in the Investigation tab, then Submit"
+
+[[ "$got_bearings" == "$bearings" ]] \
+  || fail "Investigation bearings should be whoami, hostname, and pwd, comma-separated (e.g. learner, ip-10-42-3-18.ap-south-1.compute.devsetu, /home/learner)"
 ok "bearings"
-[[ "${lines[1]}" == "$version" ]] || fail "line 2 should be the release version from /opt/order-processor/.release"
+
+[[ "$got_version" == "$version" ]] \
+  || fail "Investigation release version should match /opt/order-svc/.release"
 ok "release version"
-[[ "${lines[2]}" == "$port" ]] || fail "line 3 should be the port from /etc/order-processor/app.conf"
+
+[[ "$got_port" == "$port" ]] \
+  || fail "Investigation port should match /etc/order-svc/app.conf"
 ok "port"
-[[ "${lines[3]}" == "$biggest" ]] || fail "line 4 should be the file name (not the path) of the biggest log in /var/log/order-processor"
+
+[[ "$got_log" == "$biggest" ]] \
+  || fail "Investigation biggest log should be the file name (not the path) under /var/log/order-svc"
 ok "biggest log file"
 
-pass "first-shift notes are correct"
+pass "first-shift Investigation matches the order-svc host"

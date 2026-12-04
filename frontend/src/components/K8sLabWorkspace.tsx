@@ -5,6 +5,7 @@ import BriefAdminEditor, { isEditableBriefTab } from './BriefAdminEditor';
 import TerminalPanel from './TerminalPanel';
 import SparkClusterDiagram from './SparkClusterDiagram';
 import SparkInvestigationForm, {
+  investigationComplete,
   loadInvestigation,
   saveInvestigation,
   sparkInvestigation,
@@ -19,7 +20,6 @@ import {
   IconInvestigation,
   IconPen,
   IconReset,
-  IconSave,
   IconSubmit,
   IconTerminal,
 } from './ChromeIcons';
@@ -53,7 +53,13 @@ import {
   type LabProgressStatus,
 } from '../services/workspaceApi';
 import type { ActiveSession, ChallengeFull, ChallengePublic } from '../types/domain';
-import ProblemStatement, { challengeGuideText, type ProblemStatementTab } from './ProblemStatement';
+import ProblemStatement, {
+  challengeGuideText,
+  challengeHasSchemaTab,
+  challengeHasErmTab,
+  type ProblemStatementTab,
+} from './ProblemStatement';
+import SqlAnswerEditor, { isSqlFluencyLab, sqlAnswerPrimaryPath } from './SqlAnswerEditor';
 import { useAppState } from '../context/AppStateContext';
 
 interface K8sLabWorkspaceProps {
@@ -577,9 +583,9 @@ function useLabTimeLeft(sessionId: string, enabled: boolean): number | null {
 }
 
 const BOOT_PHASES = [
-  'Waking machines…',
-  'Creating your machine',
-  'Waiting for your machine to start',
+  'Checking for available capacity…',
+  'Creating your lab machine',
+  'Waiting until your lab machine is ready',
   'Preparing the lab',
   'Applying your saved progress',
 ];
@@ -589,7 +595,7 @@ const BOOT_STEP_DWELL_MS = 750;
 
 /** DevOps Kubernetes labs (sandboxType=kubernetes): namespace + capacity + setup. */
 const K8S_BOOT_PHASES = [
-  'Waking machines…',
+  'Checking for available capacity…',
   'Creating your namespace',
   'Waiting for capacity',
   'Preparing the lab',
@@ -598,8 +604,8 @@ const K8S_BOOT_PHASES = [
 
 /** Kubernetes platform labs: the steps this open actually spends time on. */
 const K8S_PLATFORM_BOOT_PHASES = [
-  'Waking machines…',
-  'Creating your machine',
+  'Checking for available capacity…',
+  'Creating your lab machine',
   'Starting the machine',
   'Loading the node image',
   'Preparing the cluster',
@@ -718,11 +724,11 @@ function BootLog({
           : BOOT_PHASES);
   // Preflight availability check only (before any backend boot phase). Mid-boot
   // failures (e.g. setup.sh timeout) must stay on the real step — never snap
-  // back to "Waking machines…".
+  // back to "Checking for available capacity…".
   const preflightHold = machineCheck === 'checking';
   const bootFailed = machineCheck === 'failed';
-  // No backend phase yet → all upcoming. Never invent "Creating your machine".
-  const rawCurrent = phase.current === 'Waking machines...' ? WAKE_PHASE : phase.current;
+  // No backend phase yet → all upcoming. Never invent "Creating your lab machine".
+  const rawCurrent = phase.current === 'Checking for available capacity…' ? WAKE_PHASE : phase.current;
   const reported = boxLike && rawCurrent === INSTALL_PHASE
     ? SAVE_PHASE
     : (rawCurrent && phases.includes(rawCurrent) ? rawCurrent : null);
@@ -940,8 +946,12 @@ export default function K8sLabWorkspace({
   const terminalLocked = Boolean(lockedMessage) || idleLocked || labComingSoon;
   const challengeId = challenge?.id || '';
   const box = isBoxChallenge(challenge);
-  /** Browser file editor is off for all linux boxes (Git included) — terminal only. */
-  const linuxBoxEditor = false;
+  /** Browser file editor is off for linux boxes (Git) — SQL fluency labs get an SQL tab. */
+  const sqlLab = isSqlFluencyLab(challenge);
+  const linuxBoxEditor = sqlLab;
+  const sqlPrimaryPath = sqlAnswerPrimaryPath(challengeId);
+  const sqlSecondPath =
+    challengeId === 'db-03-join-orders-to-customers' ? 'answers/query_b.sql' : null;
   const machineLabel = boxMachineLabel(challenge);
   const sparkLab = challenge?.sandboxType === 'spark';
   const k8sLab = challenge?.sandboxType === 'kubernetes';
@@ -1009,6 +1019,9 @@ export default function K8sLabWorkspace({
   const showResize = !isNarrow && !briefCollapsed;
   const [briefTab, setBriefTab] = useState<ProblemStatementTab>('description');
   const [briefChallenge, setBriefChallenge] = useState<ChallengePublic | ChallengeFull | null>(challenge);
+  const schemaTabChallenge = briefChallenge || challenge;
+  const showSchemaTab = challengeHasSchemaTab(schemaTabChallenge);
+  const showErmTab = challengeHasErmTab(schemaTabChallenge);
   const isPractice = Boolean((briefChallenge || challenge)?.k8sPlatform?.practice);
   const hasGuideTab = Boolean(challengeGuideText(briefChallenge || challenge));
   const [solutionFiles, setSolutionFiles] = useState<Record<string, string> | null>(null);
@@ -1344,6 +1357,18 @@ export default function K8sLabWorkspace({
   };
 
   const onGrade = async () => {
+    if (investigationLab && !investigationComplete(investigation)) {
+      setMainTab('investigation');
+      setEvalResult({
+        passed: false,
+        message: 'Fill every field in the Investigation tab, then Submit.',
+        stdout: '',
+        stderr: '',
+        at: Date.now(),
+      });
+      setResultsOpen(true);
+      return;
+    }
     setBusy(true);
     gradeModalOpen.current = true;
     gradePending.current = true;
@@ -1432,7 +1457,7 @@ export default function K8sLabWorkspace({
   };
 
   useEffect(() => {
-    // Box labs (Linux/Git/Docker/Kafka/Spark) stay terminal-only; kubectl labs toggle.
+    // Box labs stay terminal-only except SQL fluency (SQL ↔ terminal) and kubectl labs.
     if (box && !linuxBoxEditor) return undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '`' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -1480,6 +1505,28 @@ export default function K8sLabWorkspace({
               >
                 Description
               </button>
+              {showSchemaTab ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={briefTab === 'schema'}
+                  className={`spark-brief-tab${briefTab === 'schema' ? ' active' : ''}`}
+                  onClick={() => setBriefTab('schema')}
+                >
+                  Schema
+                </button>
+              ) : null}
+              {showErmTab ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={briefTab === 'erm'}
+                  className={`spark-brief-tab${briefTab === 'erm' ? ' active' : ''}`}
+                  onClick={() => setBriefTab('erm')}
+                >
+                  ER Diagram
+                </button>
+              ) : null}
               {hasGuideTab ? (
                 <button
                   type="button"
@@ -1571,6 +1618,7 @@ export default function K8sLabWorkspace({
               <ProblemStatement
                 challenge={briefChallenge || challenge}
                 tab={briefTab}
+                onSelectTab={setBriefTab}
                 solutionFiles={solutionFiles}
                 solutionEntrypoint={solutionEntrypoint}
                 solutionLoading={solutionLoading}
@@ -1680,7 +1728,7 @@ export default function K8sLabWorkspace({
           <div className="spark-ide-actionbar">
             <div className="spark-ide-actionbar-left">
               <div className="k8s-lab-main-tabs" role="tablist" aria-label="Lab workspace">
-                {(!box || linuxBoxEditor) && !terminalLocked && !showNotStarted && (
+                {(!box || linuxBoxEditor) && !sqlLab && !terminalLocked && !showNotStarted && (
                 <button
                   type="button"
                   role="tab"
@@ -1689,10 +1737,9 @@ export default function K8sLabWorkspace({
                   onClick={() => setMainTab('editor')}
                   title={
                     !labReady
-                      ? (linuxBoxEditor ? 'Editor opens when the machine is ready' : 'Editor opens when the lab is ready')
+                      ? 'Editor opens when the lab is ready'
                       : `Editor (${toggleHint} to toggle)`
                   }
-                  disabled={linuxBoxEditor && !labReady}
                 >
                   Editor
                 </button>
@@ -1712,7 +1759,7 @@ export default function K8sLabWorkspace({
                       : terminalLocked
                       ? (idleLocked ? 'This lab\'s time has run out' : 'Terminal is unavailable right now')
                       : labReady
-                        ? (box ? 'Terminal' : `Terminal (${toggleHint} to toggle)`)
+                        ? (sqlLab || !box ? `Terminal (${toggleHint} to toggle)` : 'Terminal')
                         : 'Terminal is connecting in the background'
                   }
                 >
@@ -1722,6 +1769,23 @@ export default function K8sLabWorkspace({
                     aria-label={labComingSoon ? 'coming soon' : showNotStarted ? 'not started' : terminalLocked ? 'unavailable' : labReady ? 'ready' : 'connecting'}
                   />
                 </button>
+                {sqlLab && !terminalLocked && !showNotStarted && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mainTab === 'editor'}
+                  className={`k8s-lab-main-tab${mainTab === 'editor' ? ' active' : ''}`}
+                  onClick={() => setMainTab('editor')}
+                  title={
+                    !labReady
+                      ? 'SQL opens when the machine is ready'
+                      : `SQL (${toggleHint} to toggle)`
+                  }
+                  disabled={!labReady}
+                >
+                  SQL
+                </button>
+                )}
                 {investigationLab && (
                 <button
                   type="button"
@@ -1749,22 +1813,7 @@ export default function K8sLabWorkspace({
                   {formatLabTimer(timeLeftMs)}
                 </span>
               )}
-              {box && progress?.enabled && (
-                <button
-                  type="button"
-                  className="spark-ide-btn spark-ide-btn--run spark-ide-btn--icon"
-                  disabled={busy || saving || !labReady}
-                  aria-label="Save progress"
-                  onClick={() => void onSaveProgress()}
-                  title={
-                    !labReady
-                      ? notReadyTitle
-                      : `Save progress. Files, accounts, and apt packages for this lab. ${formatProgressBytes(progress.usedBytes)} of ${formatProgressBytes(progress.limitBytes)} used across all labs.`
-                  }
-                >
-                  <IconSave />
-                </button>
-              )}
+              {/* Save progress hidden for now on Linux/box labs; restore later. */}
               <button
                 type="button"
                 className="spark-ide-btn spark-ide-btn--run spark-ide-btn--icon"
@@ -1789,13 +1838,14 @@ export default function K8sLabWorkspace({
               ) : (
                 <button
                   type="button"
-                  className="spark-ide-btn spark-ide-btn--submit spark-ide-btn--icon"
+                  className="spark-ide-btn spark-ide-btn--submit"
                   disabled={busy || !labReady}
                   aria-label={busy ? 'Submitting' : 'Submit'}
                   onClick={() => void onGrade()}
                   title={!labReady ? notReadyTitle : busy ? 'Submitting…' : 'Submit for grading'}
                 >
                   <IconSubmit color="#04120c" />
+                  <span>{busy ? 'Submitting…' : 'Submit'}</span>
                 </button>
               )}
             </div>
@@ -2011,7 +2061,11 @@ export default function K8sLabWorkspace({
               aria-hidden={mainTab !== 'investigation'}
             >
               {investigationSpec && (
-              <SparkInvestigationForm spec={investigationSpec} value={investigation} onChange={setInvestigation} />
+              <SparkInvestigationForm
+                spec={investigationSpec}
+                value={investigation}
+                onChange={setInvestigation}
+              />
               )}
             </div>
             )}
@@ -2020,13 +2074,22 @@ export default function K8sLabWorkspace({
               className={`k8s-lab-scratch${mainTab === 'editor' ? ' is-active' : ''}`}
               aria-hidden={mainTab !== 'editor'}
             >
-              <K8sLabFileEditor
-                sessionId={session.id}
-                challengeId={challengeId}
-                labReady={labReady}
-                active={mainTab === 'editor'}
-                toggleHint={toggleHint}
-              />
+              {sqlLab ? (
+                <SqlAnswerEditor
+                  sessionId={session.id}
+                  labReady={labReady}
+                  primaryPath={sqlPrimaryPath}
+                  secondPath={sqlSecondPath}
+                />
+              ) : (
+                <K8sLabFileEditor
+                  sessionId={session.id}
+                  challengeId={challengeId}
+                  labReady={labReady}
+                  active={mainTab === 'editor'}
+                  toggleHint={toggleHint}
+                />
+              )}
             </div>
             )}
 

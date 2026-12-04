@@ -1,18 +1,18 @@
-# Solution — Roll Forward and Undo Order Processor
+# Solution — Roll Forward and Undo Order-svc
 
-Stay in your lab namespace. Set RollingUpdate surge settings, roll Order Processor to `v1.2`, then **undo** to the previous revision (`v1.1`).
+Stay in your lab namespace. Set RollingUpdate surge settings, roll Order-svc to `v1.2`, then **undo** to the previous revision (`v1.1`).
 
 Docs: [Deployments — rolling update](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment) · [rollout undo](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/kubectl_rollout_undo/)
 
 ## Solution YAML
 
-Save as `order-processor-rollout-l40.yaml` (forward change before undo):
+Save as `order-svc-rollout-l40.yaml` (forward change before undo):
 
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 3
   strategy:
@@ -22,15 +22,15 @@ spec:
       maxUnavailable: 0
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
     spec:
       containers:
-        - name: order-processor
-          image: devsetu/order-processor:v1.2
+        - name: order-svc
+          image: devsetu/order-svc:v1.2
           ports:
             - containerPort: 8000
           resources:
@@ -45,12 +45,12 @@ spec:
 ## Declarative
 
 ```bash
-kubectl apply -f order-processor-rollout-l40.yaml
-kubectl rollout status deploy/order-processor-deploy
-kubectl set image deploy/order-processor-deploy order-processor=devsetu/order-processor:v1.2  # if already applied via YAML
-kubectl rollout undo deploy/order-processor-deploy
-kubectl rollout status deploy/order-processor-deploy
-kubectl get deploy order-processor-deploy -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+kubectl apply -f order-svc-rollout-l40.yaml
+kubectl rollout status deploy/order-svc-deploy
+kubectl set image deploy/order-svc-deploy order-svc=devsetu/order-svc:v1.2  # if already applied via YAML
+kubectl rollout undo deploy/order-svc-deploy
+kubectl rollout status deploy/order-svc-deploy
+kubectl get deploy order-svc-deploy -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 ```
 
-Final image must be `devsetu/order-processor:v1.1` with **3/3** Ready. Do not delete the Deployment to “fix” the version.
+Final image must be `devsetu/order-svc:v1.1` with **3/3** Ready. Do not delete the Deployment to “fix” the version.

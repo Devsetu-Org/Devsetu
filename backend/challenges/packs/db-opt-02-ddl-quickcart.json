@@ -1,0 +1,54 @@
+{
+  "id": "db-opt-02-ddl-quickcart",
+  "number": 676,
+  "finalized": true,
+  "title": "Optional: CREATE TABLE for QuickCart",
+  "description": "**SITUATION:**\n\nYou sketched QuickCart’s relational model (or you are ready to invent a clean one). Turn it into **executable Postgres DDL** on an empty database. This lab is **optional** and separate from ShowSpot — you are not altering the booking schema.\n\n**YOUR TASK:**\n\n1. Write `CREATE TABLE` statements in `~/answers/schema.sql` (SQL tab).\n2. Cover: customers + addresses; categories + products; product_prices (history); carts + cart_items; orders + order_items with a **charged price** column (e.g. `unit_price_cents`); payments + refunds; warehouses + inventory.\n3. Use `TEXT` / `INTEGER` keys, `REFERENCES` for foreign keys, amounts in **integer cents**.\n4. Apply with `psql -f ~/answers/schema.sql`, then Submit (grader re-applies on a clean schema).\n",
+  "difficulty": "L1",
+  "tags": [
+    "l1",
+    "ddl",
+    "create-table",
+    "data-model",
+    "optional",
+    "quickcart",
+    "databases",
+    "postgres",
+    "chapter-design-a-data-model"
+  ],
+  "category": "databases",
+  "sandboxType": "linux",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Start from entities you named in the ER lab; names can vary slightly (cart_items vs shopping_cart_items).",
+      "order_items must store the price charged (unit_price_cents) — not only today’s product price.",
+      "inventory is typically (warehouse_id, product_id, quantity).",
+      "Save to ~/answers/schema.sql; Submit drops public and re-runs your script."
+    ],
+    "overview": "Optional: ship Postgres CREATE TABLE DDL for QuickCart on an empty schema.",
+    "brief": "Optional DDL — ~/answers/schema.sql for QuickCart.",
+    "solution": "# Solution — Optional: CREATE TABLE for QuickCart\n\nExample shape (aliases OK if FKs and line price exist):\n\n```sql\nCREATE TABLE customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL);\nCREATE TABLE addresses (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), line1 TEXT NOT NULL, city TEXT NOT NULL);\nCREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE products (id TEXT PRIMARY KEY, category_id TEXT NOT NULL REFERENCES categories(id), name TEXT NOT NULL);\nCREATE TABLE product_prices (id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), price_cents INTEGER NOT NULL, effective_from TEXT NOT NULL, effective_to TEXT);\nCREATE TABLE carts (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id));\nCREATE TABLE cart_items (cart_id TEXT NOT NULL REFERENCES carts(id), product_id TEXT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, PRIMARY KEY (cart_id, product_id));\nCREATE TABLE orders (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), created_at TEXT NOT NULL);\nCREATE TABLE order_items (order_id TEXT NOT NULL REFERENCES orders(id), product_id TEXT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, unit_price_cents INTEGER NOT NULL, PRIMARY KEY (order_id, product_id));\nCREATE TABLE payments (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), amount_cents INTEGER NOT NULL, status TEXT NOT NULL);\nCREATE TABLE refunds (id TEXT PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES payments(id), amount_cents INTEGER NOT NULL);\nCREATE TABLE warehouses (id TEXT PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE inventory (warehouse_id TEXT NOT NULL REFERENCES warehouses(id), product_id TEXT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, PRIMARY KEY (warehouse_id, product_id));\n```\n",
+    "idLabel": "opt-02",
+    "theory": ""
+  },
+  "platformSpec": {
+    "box": {
+      "hostname": "dev-box",
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
+    },
+    "setup": {
+      "script": "setup.sh"
+    },
+    "grade": {
+      "script": "grade.sh",
+      "timeoutSeconds": 90
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

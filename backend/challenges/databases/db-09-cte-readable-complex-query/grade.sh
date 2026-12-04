@@ -1,37 +1,37 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
+use_showspot_db
 
-from="$(seed_value from-date)"; to="$(seed_value biz-date)"
-[[ -n "$from" && -n "$to" ]] || fail "lab seed missing; reset the lab"
+need_sql writes.sql || true
 bail_if_failed
 
-box_ok 'pg_isready -q' || fail "PostgreSQL is not running on this machine"
+# Re-apply learner script (idempotent enough for these UPDATEs)
+run_script_strict writes.sql || fail "writes.sql failed: $(script_err)"
 bail_if_failed
 
-if need_sql query.sql; then
-  t="$(sql_text query.sql)"
-  [[ "$t" =~ ^[[:space:]]*with[[:space:]] ]] || fail "the query should start with WITH (common table expressions)"
-  ctes="$(printf '%s' "$t" | awk '{ n += gsub(/[a-z_][a-z0-9_]*[[:space:]]+as[[:space:]]*(not[[:space:]]+materialized[[:space:]]*|materialized[[:space:]]*)?\(/, "&") } END { print n + 0 }')"
-  [[ "$ctes" -ge 2 ]] || fail "use at least two named CTEs (name AS ( ... )); found $ctes"
-  grade_rows query.sql ordered "per-customer settlement summary ($from .. $to)" <<SQL || true
-WITH delivered AS (
-  SELECT id, customer_id, total FROM orders
-  WHERE status = 'delivered' AND deleted_at IS NULL
-    AND created_at >= date '$from' AND created_at < date '$to' + 1
-),
-units AS (
-  SELECT order_id, sum(qty) AS units FROM order_items GROUP BY order_id
-),
-per_customer AS (
-  SELECT d.customer_id, count(*) AS delivered_orders,
-         coalesce(sum(u.units), 0) AS item_units, sum(d.total) AS gross
-  FROM delivered d LEFT JOIN units u ON u.order_id = d.id
-  GROUP BY d.customer_id
-)
-SELECT c.id, c.name, p.delivered_orders, p.item_units, p.gross
-FROM per_customer p JOIN customers c ON c.id = p.customer_id
-ORDER BY p.gross DESC, c.id;
+price="$(sql_scalar <<'SQL'
+SELECT base_price_cents FROM shows WHERE id='show_galaxy_fri_1930';
 SQL
-fi
+)"
+[[ "$price" == "52000" ]] && ok "show price fixed" || fail "base_price_cents expected 52000, got $price"
 
-pass "CTE settlement summary"
+other="$(sql_scalar <<'SQL'
+SELECT base_price_cents FROM shows WHERE id='show_galaxy_sat_1430';
+SQL
+)"
+[[ "$other" == "30000" ]] && ok "other show prices untouched" || fail "sat_1430 price changed: $other"
+
+st="$(sql_scalar <<'SQL'
+SELECT status FROM shows WHERE id='show_galaxy_wed_1100';
+SQL
+)"
+[[ "$st" == "cancelled" ]] && ok "show cancelled" || fail "show status=$st"
+
+open_b="$(sql_scalar <<'SQL'
+SELECT count(*) FROM bookings
+WHERE show_id='show_galaxy_wed_1100' AND status='confirmed';
+SQL
+)"
+[[ "$open_b" == "0" ]] && ok "show bookings cancelled" || fail "confirmed bookings remain: $open_b"
+
+pass "price fix + cancel"

@@ -4,7 +4,7 @@
   "finalized": true,
   "title": "The Night the Till Lied",
   "contentSource": "minio",
-  "description": "Vesper Markets closes every store at night and drops one Parquet sales file into the lake. This morning Finance opened the overnight dashboard and the totals were wrong — missing products, impossible quantities, blank discounts, currency aliases, and mixed ticket statuses had slipped into the feed.\n\nRead that drop from `INPUT_PATH`. Apply the rules below, then write Parquet to `OUTPUT_PATH`.\n\nThe file is the Vesper overnight sales fact (15 columns). Only `product_id`, `quantity`, `discount_pct`, `currency`, and `status` need work on this lab. The other ten columns are already trusted — do not drop or rewrite them.\n\nUse Spark DataFrame APIs. Do not `collect()` the table and loop in Python.\n\n## Rules\n\nWork column by column. A row is in the output only when every rule is satisfied. Values you normalize must appear that way in the written Parquet.\n\n- **`currency`.** Treat `usd` and `$` as `USD`, `eur` as `EUR`, `gbp` as `GBP`. A missing currency is `USD`. After that, keep the row only if currency is `USD`, `EUR`, or `GBP`. `INR` is out.\n- **`status`.** Treat `complete`, `Complete`, and `completed` as `COMPLETED`. Keep the row only if status is exactly `COMPLETED`. `CANCELLED` and `PENDING` are out.\n- **`discount_pct`.** A missing discount is `0`.\n- **`product_id`.** A missing product cannot be booked. Drop the row. Do not invent an id.\n- **`quantity`.** Keep when `> 0` and `<= 100`. `100` stays. `0`, negatives, and `101+` go.\n\n## Example\n\nSeven input lines. Two should remain, and those two must already be normalized.\n\n**Input**\n\n| txn_id | product_id | quantity | discount_pct | currency | status |\n| --- | --- | --- | --- | --- | --- |\n| t1 | 10 | 2 | 0.10 | USD | COMPLETED |\n| t2 | *null* | 2 | 0.10 | USD | COMPLETED |\n| t3 | 10 | 0 | 0.10 | USD | COMPLETED |\n| t4 | 10 | 100 | *null* | usd | complete |\n| t5 | 10 | 101 | 0.10 | USD | COMPLETED |\n| t6 | 10 | 2 | 0.10 | INR | COMPLETED |\n| t7 | 10 | 2 | 0.10 | USD | CANCELLED |\n\n**Output** — only t1 and t4. t4’s values have changed.\n\n| txn_id | product_id | quantity | discount_pct | currency | status |\n| --- | --- | --- | --- | --- | --- |\n| t1 | 10 | 2 | 0.10 | USD | COMPLETED |\n| t4 | 10 | 100 | 0 | USD | COMPLETED |\n\n- t1 is already valid, so it is unchanged.\n- t4 is kept: quantity `100` is allowed, the missing discount becomes `0`, `usd` becomes `USD`, and `complete` becomes `COMPLETED`.\n- t2 is gone — no `product_id`.\n- t3 is gone — quantity is `0`.\n- t5 is gone — quantity is `101`.\n- t6 is gone — currency is `INR`.\n- t7 is gone — status is `CANCELLED`.\n",
+  "description": "Vesper Markets closes every store at night and drops one Parquet sales file into the lake. This morning Finance opened the overnight dashboard and the totals were wrong — missing products, impossible quantities, blank discounts, currency aliases, and mixed ticket statuses had slipped into the feed.\n\nRead that drop from `INPUT_PATH`. Apply the rules below, then write Parquet to `OUTPUT_PATH`.\n\nThe file is the Vesper overnight sales fact (15 columns). Only `product_id`, `quantity`, `discount_pct`, `currency`, and `status` need work on this lab. The other ten columns are already trusted — do not drop or rewrite them.\n\n## Rules\n\nWork column by column. A row is in the output only when every rule is satisfied. Values you normalize must appear that way in the written Parquet.\n\n- **`currency`.** Treat `usd` and `$` as `USD`, `eur` as `EUR`, `gbp` as `GBP`. A missing currency is `USD`. After that, keep the row only if currency is `USD`, `EUR`, or `GBP`. `INR` is out.\n- **`status`.** Treat `complete`, `Complete`, and `completed` as `COMPLETED`. Keep the row only if status is exactly `COMPLETED`. `CANCELLED` and `PENDING` are out.\n- **`discount_pct`.** A missing discount is `0`.\n- **`product_id`.** A missing product cannot be booked. Drop the row. Do not invent an id.\n- **`quantity`.** Keep when `> 0` and `<= 100`. `100` stays. `0`, negatives, and `101+` go.\n\n## Example\n\nSeven input lines. Two should remain, and those two must already be normalized.\n\n**Input**\n\n| txn_id | product_id | quantity | discount_pct | currency | status |\n| --- | --- | --- | --- | --- | --- |\n| t1 | 10 | 2 | 0.10 | USD | COMPLETED |\n| t2 | *null* | 2 | 0.10 | USD | COMPLETED |\n| t3 | 10 | 0 | 0.10 | USD | COMPLETED |\n| t4 | 10 | 100 | *null* | usd | complete |\n| t5 | 10 | 101 | 0.10 | USD | COMPLETED |\n| t6 | 10 | 2 | 0.10 | INR | COMPLETED |\n| t7 | 10 | 2 | 0.10 | USD | CANCELLED |\n\n**Output** — only t1 and t4. t4’s values have changed.\n\n| txn_id | product_id | quantity | discount_pct | currency | status |\n| --- | --- | --- | --- | --- | --- |\n| t1 | 10 | 2 | 0.10 | USD | COMPLETED |\n| t4 | 10 | 100 | 0 | USD | COMPLETED |\n",
   "difficulty": "L0",
   "tags": [
     "spark",
@@ -262,7 +262,28 @@
     "gradeChecks": [
       "Functional: candidate Parquet matches expected row by row on txn_id (all columns)",
       "Performance: not specified for this lab"
-    ]
+    ],
+    "scoring": {
+      "executionTime": {
+        "failAboveSeconds": 47,
+        "bands": [
+          {
+            "maxSeconds": 20,
+            "label": "quick",
+            "tone": "quick"
+          },
+          {
+            "maxSeconds": 47,
+            "label": "steady",
+            "tone": "steady"
+          },
+          {
+            "label": "slow",
+            "tone": "slow"
+          }
+        ]
+      }
+    }
   },
   "dataGen": {
     "pattern": "A",

@@ -1,6 +1,6 @@
-# Solution — Claim Disk for Order Processor
+# Solution — Claim Disk for Order-svc
 
-Create PVC `order-archive-pvc` that **pins** the platform PersistentVolume with `volumeName`, then mount it into Deployment `order-processor-deploy` at `/data/archive`.
+Create PVC `order-archive-pvc` that **pins** the platform PersistentVolume with `volumeName`, then mount it into Deployment `order-svc-deploy` at `/data/archive`.
 
 Docs: [DevSetu Blog — Volumes, PVs, PVCs, and StorageClasses](/play/devops-engineer/kubernetes/read/volumes-pvs-pvcs-storageclasses) · [PersistentVolumeClaims](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#persistentvolumeclaims)
 
@@ -32,28 +32,28 @@ spec:
   volumeName: <your-platform-pv-name>
 ```
 
-Save as `order-processor-pvc-l19.yaml`:
+Save as `order-svc-pvc-l19.yaml`:
 
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
       version: v1.1
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
         version: v1.1
     spec:
       containers:
-        - name: order-processor
-          image: devsetu/order-processor:v1.1
+        - name: order-svc
+          image: devsetu/order-svc:v1.1
           ports:
             - containerPort: 8000
           volumeMounts:
@@ -69,11 +69,11 @@ spec:
 
 ```bash
 kubectl apply -f order-archive-pvc-l19.yaml
-kubectl apply -f order-processor-pvc-l19.yaml
+kubectl apply -f order-svc-pvc-l19.yaml
 kubectl get pvc order-archive-pvc
 kubectl get pv   # your PV should now show STATUS Bound, CLAIM <namespace>/order-archive-pvc
-kubectl get deploy order-processor-deploy
-kubectl get pods -l app=order-processor -o wide
+kubectl get deploy order-svc-deploy
+kubectl get pods -l app=order-svc -o wide
 ```
 
 Wait until the PVC is **Bound** to that PV and the Deployment is **1/1 Ready**, then **Submit**.

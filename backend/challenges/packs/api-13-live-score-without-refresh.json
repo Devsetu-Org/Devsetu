@@ -8,42 +8,45 @@
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scorecard-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",
   "tokens": 5,
   "id": "api-13-live-score-without-refresh",
   "number": 652,
-  "title": "Shared List Without Refresh",
+  "title": "Update the Other Tab Without Refresh",
   "difficulty": "L1",
   "tags": [
     "http-apis",
     "l1",
     "sse",
     "realtime",
-    "chapter-realtime-capstone",
     "code-lab",
-    "taskbuddy"
+    "travelbuddy",
+    "chapter-live-tabs-without-refresh"
   ],
-  "description": "**SITUATION:**\n\nThe website polls `GET /lists/{id}/tasks` every second while friends edit a shared list. On a busy class list the API tier burns CPU before the database does. Push each change to subscribers instead.\n\n**YOUR TASK:**\n\n1. Client connects to a live stream for `list_id`.\n2. When a task is created or updated, subscribers receive an event with task id + useful snapshot fields.\n3. Unknown list → connection rejected with a clear error.\n4. Polling may remain, but the stream must work without polling.\n5. **Submit**.\n",
+  "description": "**SITUATION:**\n\nYou have TravelBuddy open in two browser tabs on the same trip. You add a stop in one tab; the other still shows the old list until you hit refresh. The frontend has been polling `GET /trips/{id}/stops` every second, and that hammering is getting loud.\n\n**SSE** (Server-Sent Events) is a one-way stream from the backend to the browser: the tab keeps a connection open and the server pushes events when something changes \u2014 no refresh, no busy poll loop.\n\n`travelbuddy/clients/trip_simulator.py` creates and updates stops while a second client should receive those changes on the stream.\n\n**YOUR TASK:**\n\n1. Let a tab connect to a live stream scoped to one trip.\n2. When a stop is created or updated, subscribers on that trip receive an event with the stop id and useful snapshot fields.\n3. Reject a stream for an unknown trip with a clear error.\n4. The stream must work without polling. Polling may remain as a fallback, but the checks in this lab exercise the stream only.\n",
   "problemStatement": {
     "hints": [
-      "Push beats poll for shared live state.",
-      "Scope the stream per list — not one global firehose.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Scope the stream to one trip id \u2014 not one global firehose for every trip.",
+      "Emit an event after successful create/update (and delete if you support it) on that trip's stops.",
+      "Unknown trip \u2192 reject the connection with Problem Details or a clear stream error.",
+      "Submit starts your server, runs the simulator, and checks that a subscriber sees the events."
     ],
-    "overview": "Stop polling a shared list every second — push task changes over SSE (or WebSocket).",
-    "brief": "Stream per list_id; subscribers get events when tasks change.",
-    "solution": "# Solution\n\nBroadcast each new ball to SSE subscribers for that match id.\n",
+    "overview": "Stop polling the trip every second \u2014 push stop changes to the other tab over SSE.",
+    "brief": "SSE stream per trip; subscribers get events when stops change.",
+    "solution": "# Solution \u2014 Update the Other Tab Without Refresh\n\nAdd an SSE endpoint such as `GET /trips/{id}/stream` (or `/stream?trip_id=`).\n\n- On connect, verify the trip exists; otherwise reject.\n- Keep a per-trip subscriber set. On stop create/update/delete, broadcast an event (`id`, stop snapshot fields).\n- Use `text/event-stream` with named events or `data:` JSON lines.\n\n`trip_simulator.py` writes stops; a subscriber must receive them without polling.\n",
     "idLabel": "13",
     "theory": ""
   }

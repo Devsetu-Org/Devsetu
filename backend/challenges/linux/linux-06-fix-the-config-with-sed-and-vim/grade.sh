@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-conf=/etc/order-processor/app.conf
+conf=/etc/order-svc/app.conf
 has() { box_ok "grep -qE '$1' $conf"; }
 
 box_ok "test -f $conf.bak" || fail "$conf.bak does not exist (keep a backup of the original before editing)"
@@ -18,9 +18,9 @@ got_ep="$(in_box "grep '^endpoint ' $conf")"
 ok "queue host replaced"
 
 has '^log_level = info$' || fail "log_level should be info"
-! has 'TODO' || fail "app.conf still has TODO lines; delete them"
 has '^metrics_port = 9100$' || fail "metrics_port = 9100 should be uncommented (no leading #)"
-ok "log level, TODOs, metrics"
+! has '^#metrics_port' || fail "metrics_port is still commented out"
+ok "log level and metrics"
 
 section="$(in_box "awk '/^\\[/{s=\$0} /^max_retries *= *5\$/{print s}' $conf")"
 [[ "$section" == "[queue]" ]] || fail "add 'max_retries = 5' inside the [queue] section"

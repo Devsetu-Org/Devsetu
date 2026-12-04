@@ -65,7 +65,7 @@ INJECT="$(kubectl get ns "$LEARNER_NS" -o jsonpath='{.metadata.labels.istio-inje
 REV="$(kubectl get ns "$LEARNER_NS" -o jsonpath='{.metadata.labels.istio\.io/rev}' 2>/dev/null || true)"
 if [[ "$INJECT" != "enabled" && -z "$REV" ]]; then
   # check workload annotations/labels
-  OP_INJ="$(kubectl -n "$LEARNER_NS" get deploy order-processor-deploy -o jsonpath='{.spec.template.metadata.labels.sidecar\.istio\.io/inject}' 2>/dev/null || true)"
+  OP_INJ="$(kubectl -n "$LEARNER_NS" get deploy order-svc-deploy -o jsonpath='{.spec.template.metadata.labels.sidecar\.istio\.io/inject}' 2>/dev/null || true)"
   PH_INJ="$(kubectl -n "$LEARNER_NS" get deploy payment-handler -o jsonpath='{.spec.template.metadata.labels.sidecar\.istio\.io/inject}' 2>/dev/null || true)"
   if [[ "$OP_INJ" != "true" && "$PH_INJ" != "true" ]]; then
     SOFT_NOTES+=("mesh injection label not detected on namespace/workloads")
@@ -73,7 +73,7 @@ if [[ "$INJECT" != "enabled" && -z "$REV" ]]; then
 fi
 
 # Workloads still Ready when present
-for dep in order-processor-deploy payment-handler; do
+for dep in order-svc-deploy payment-handler; do
   if kubectl -n "$LEARNER_NS" get deploy "$dep" >/dev/null 2>&1; then
     READY="$(kubectl -n "$LEARNER_NS" get deploy "$dep" -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)"
     DESIRED="$(kubectl -n "$LEARNER_NS" get deploy "$dep" -o jsonpath='{.spec.replicas}' 2>/dev/null || true)"

@@ -1,1 +1,3 @@
-Map store home/away into the PlayingXI JSON shape; stop returning 501.
+# Solution — Try gRPC for Trip Notes
+
+See `solution/README.md`. **Submit** in the editor runs the planted probes.

@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import ReadOnlyCodePane from './ReadOnlyCodePane';
+import { ReadingFigureAnimationView } from './GitReadingAnims';
+import { lsmAnimForImageSrc } from './LsmReadingAnims';
 
 function inlineMarkdown(text: string): React.ReactNode[] {
   // Bold (**) before italic (*) so **foo** is not treated as nested singles.
@@ -385,7 +387,7 @@ function renderMarkdown(
       let calloutTitle = '';
       if (raw.length > 0) {
         const alert = raw[0].match(
-          /^\[!(tip|idea|warn|check|scope|takeaway)\]\s*(.*)$/i,
+          /^\[!(tip|idea|warn|check|scope|takeaway|note)\]\s*(.*)$/i,
         );
         if (alert) {
           calloutKind = alert[1].toLowerCase();
@@ -406,6 +408,7 @@ function renderMarkdown(
         check: 'Own this',
         scope: 'Scope',
         takeaway: 'Takeaway',
+        note: 'Note',
       };
       const label =
         calloutTitle
@@ -523,7 +526,17 @@ function renderMarkdown(
           src.startsWith('/')
           || src.startsWith('https://')
           || src.startsWith('http://');
-        if (safe) {
+        const animId = lsmAnimForImageSrc(src);
+        if (animId) {
+          elements.push(
+            <figure key={key++} className="markdown-figure markdown-figure--anim">
+              <div className="spark-primer-figure-anim" role="img" aria-label={alt || animId}>
+                <ReadingFigureAnimationView id={animId} />
+              </div>
+              {alt ? <figcaption className="markdown-figcaption">{alt}</figcaption> : null}
+            </figure>,
+          );
+        } else if (safe) {
           elements.push(
             <figure key={key++} className="markdown-figure">
               <img src={src} alt={alt} className="markdown-image" loading="lazy" />

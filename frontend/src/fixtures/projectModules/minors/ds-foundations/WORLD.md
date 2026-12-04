@@ -1,7 +1,7 @@
 # Foundations world — Fleetline / ridernet
 
 Fictional rideshare inspired by Uber/Lyft objectives. One product spine for all six
-Foundations chapters. Not a payments or order-processor lab.
+Foundations chapters. Not a payments or order-svc lab.
 
 | | |
 | --- | --- |

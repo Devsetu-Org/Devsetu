@@ -1,12 +1,3 @@
-# The Four Counted Twice
+# Stop Flaky Retries From Doubling Stops
 
-Retries on patchy Wi-Fi double-inserted a four. Honour `Idempotency-Key` on `POST /matches/{id}/balls`.
-
-## Rules
-
-- Missing key → 400/422
-- Same key + same body → replay first response, one row
-- Same key + different body → 409
-- Different keys → two rows
-
-Match: `m_local_t20`. Edit, then **Submit**.
+Require `Idempotency-Key` on stop create, make mark-visited set `visited` (not toggle), and give a repeated DELETE a **404** — not a crash.

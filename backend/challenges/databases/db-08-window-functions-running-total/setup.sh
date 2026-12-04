@@ -1,44 +1,34 @@
 #!/usr/bin/env bash
-# Running spend per customer for three customers picked per session.
+# ShowSpot: weekly founders report per venue (24–30 Nov 2026).
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-ensure_postgres
+ensure_sqlite
+use_showspot_db
 fresh_db_lab
+seed_showspot
+write_seed from-date 2026-11-24
+write_seed to-date 2026-11-30
 
-BIZ_DATE="$(pick_biz_date 2 30)"
-C1="$(rand_between 1 13)"; C2="$(rand_between 14 26)"; C3="$(rand_between 27 40)"
-write_seed customers "$C1,$C2,$C3"
-SEED_CUSTOMERS=40 SEED_ORDERS=500 SEED_DAYS=20 seed_core
+box_script <<EOF
+install -o learner -g learner -m 664 /dev/null $ANSWERS/query.sql
+EOF
 
-write_ticket <<TICKET
-# Ticket: Customer lifetime spend, order by order
+write_ticket <<'TICKET'
+# Ticket: Weekly founders report
 
-The loyalty team wants to see **how a customer's spend builds up over time** to decide
-when to hand out tier upgrades.
+Window: **2026-11-24** through **2026-11-30** (inclusive), by booking `created_at`.
 
-## Task
-
-For customers **$C1**, **$C2** and **$C3** only, list every non-cancelled order
-(\`status <> 'cancelled'\`) with a **running total** of that customer's spend, oldest
-order first.
-
-Output columns, in this order:
+One row per venue with:
 
 | column | meaning |
 | --- | --- |
-| \`customer_id\` | the customer |
-| \`order_id\` | \`orders.id\` |
-| \`total\` | the order's total |
-| \`running_total\` | sum of \`total\` for this customer's orders up to and including this one, ordered by \`created_at\` |
+| venue_name | venues.name |
+| revenue_cents | SUM(total_cents) for confirmed bookings in window |
+| refund_rate | refunded bookings / (confirmed + refunded) in window (0 if none) |
 
-Sort by \`customer_id\`, then \`created_at\` ascending. Do not change any data.
+Use at least one CTE. Order by revenue_cents descending, then venue_name.
 
-Use a window function: \`SUM(total) OVER (PARTITION BY ... ORDER BY ...)\`. Collapsing
-rows with \`GROUP BY\` would lose the per-order lines.
-
-Save the SQL to:
-
-    ~/answers/query.sql
+Save to `~/answers/query.sql`.
 TICKET
 
-ok "QuickBite seeded (customers $C1, $C2, $C3)"
+ok "ShowSpot seeded (db-08 founders report)"

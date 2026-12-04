@@ -6,8 +6,8 @@ cfg=/home/learner/notify/config.json
 
 wait_docker
 
-need_answer exit-code "the exit code notification-service crashes with"
-[[ "$(answer exit-code)" == 78 ]] || fail "~/answers/exit-code is not the code the crashing container exited with (docker ps -a, docker inspect)"
+[[ -n "$(answer exit-code)" ]] || fail "Fill every field in the Investigation tab, then Submit"
+[[ "$(answer exit-code)" == 78 ]] || fail "Investigation exit-code is not the code the crashing container exited with (docker ps -a, docker inspect)"
 ok "exit code"
 
 box_ok "jq -e . $cfg" || fail "$cfg is not valid JSON (jq . $cfg shows where)"

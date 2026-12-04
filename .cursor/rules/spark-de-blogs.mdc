@@ -1,0 +1,41 @@
+---
+description: Structuring and voice rules for Data Engineer Spark blogs (B0+)
+globs: frontend/src/constants/sparkDeReadings.ts,frontend/src/components/SparkDeReadingAnims.tsx
+alwaysApply: false
+---
+
+# DE Spark blogs (Data Engineer track)
+
+Apply when editing Data Engineer → Spark reading copy or blog figures. Audience is beginners to intermediate DEs; scope stays teaching-complete, language stays plain. Mirror Git blog rules (`.cursor/rules/git-blogs.mdc`).
+
+## Figures
+
+- **At least 1–2 motion figures per blog** (`spark-de-*` in `SparkDeReadingAnims.tsx`), same `.git-motion` visual language as Git.
+- Labels match the reader’s world: `Your laptop`, `Exec 1`, `region`, `sku` — not opaque `C1` or lab plant names.
+- Caption restates the comparison in one skimable sentence.
+
+## Voice
+
+- Prefer everyday words over jargon. Introduce the idea first, then the Spark term (`distributed table` → later `DataFrame`; `lookup table` → later `dimension`).
+- Lede under the title sets *why / what this post covers* — never jump into APIs (`groupBy`, `salt`, AQE) that belong in a later blog.
+- When a code sample introduces an opaque flag or path, explain each part in plain language next to the sample.
+- **Code blocks: short.** Prefer a few focused lines with a blank line between logical steps. Comment non-obvious lines.
+- Same content scope is fine; rewrite for clarity, not for denser expertise.
+
+## Structure
+
+- One job per `h2`: one question, one answer.
+- **Explain → figure/table/code → practice takeaway.** Plain prose first, then the diagram or sample, then one short “what this means on a team / overnight window” paragraph when useful.
+- Next-step sections are a short bridge paragraph only.
+- **Callout boxes: max 2 per blog.** Prefer tip / warn / idea that teach something body copy does not already say.
+- **Callout body: 2–3 sentences** (rule + why + what to do).
+- Takeaways: 3–4 concrete bullets in beginner language.
+
+## Track boundary
+
+- This track is **you write the job**. Do not teach standing up Masters/Workers, YARN queues, or Kubernetes Spark operators here — that is Platforms Engineer Spark.
+- Say “the platform already runs” when the contrast helps; do not drift into cluster ops runbooks.
+
+## Generic scenarios only
+
+Teaching copy must stand alone. Do **not** use lab plot details (Vesper, District, Helix, planted `store_id` Zipf answers, `AUDIT-*` envelopes, challenge IDs in body copy). Use neutral retail/payments names (`region_id`, `sku`, `orders`, `catalog`) with values that differ from lab plants. Point to labs only via `relatedLabs` / a short “practice next” line.

@@ -1,0 +1,71 @@
+---
+description: Situation / YOUR TASK structure and Investigation conventions for Docker labs
+globs: backend/challenges/packs/docker-*.json,frontend/src/components/SparkInvestigationForm.tsx
+alwaysApply: false
+---
+
+# Docker lab situations (DevOps — Docker panel)
+
+Apply when writing or rewriting pack `description`, `overview`, `brief`, hints, or Investigation specs for Docker labs. Reference shape matches Linux: `linux-00-first-shift-on-the-order-box` (Investigation) and `linux-01-organize-the-release-folder` (machine-only).
+
+Companion: blogs use `.cursor/rules/docker-blogs.mdc` / `docker-blogs-generic-scenarios.mdc`.
+
+## World (constant)
+
+- Product frame: online store ops on the **host** (same machine nicknamed in Linux) running **order-svc**, plus **payment-handler** / **notification-service** where the lab needs them.
+- Learner account: **`learner`**. Docker works without `sudo` unless the lab is about daemon config (`/etc/docker/daemon.json`).
+- Values the grader checks against the live box must say they **differ every session** — use what is on the machine.
+- Naming **payment-handler** / **notification-service** is enough — no “On this host” callout that only explains they are other programs.
+
+## Pack `description` shape
+
+```text
+**SITUATION:**
+
+<where we are on the host + what is broken / missing / needed>
+<concrete images, ports, paths, Compose files the learner must use>
+<constraints: account, sudo only when required>
+
+**YOUR TASK:**
+
+<optional one-line Investigation lead-in — Investigation labs only>
+1. …
+2. …
+```
+
+### Situation rules
+
+- Concrete image tags, container names, ports, and paths — not abstract "explore Docker."
+- Fold former SPEC bullets into Situation / numbered tasks as plain requirements.
+- No `**SPEC:**` block in learner-facing description.
+- No "this lab", "the grader", or "probe" in Situation / tasks.
+
+### YOUR TASK — two lab shapes
+
+**Investigation lab** (facts taken from the machine → Investigation tab; machine work may also be required):
+
+1. Lead with one line: *Collect … into the **Investigation** form. … Then **Submit**.*
+2. Numbered steps list **what to find / do**, not "open the Investigation tab" as its own step.
+3. Investigation field keys match the answer files the grade script already reads (`docker-version`, `order-id`, …).
+4. **Do not** ask the learner to write those findings under `~/answers` themselves. Submit writes Investigation into `~/answers` for the grader. File copies that are machine deliverables (e.g. `docker cp` → `~/answers/last-receipt.txt`) stay as machine steps.
+
+**Machine-only lab** (grader checks **state changes** — images, containers, Compose, daemon config):
+
+1. Numbered outcome steps only.
+2. Do **not** mention Investigation.
+3. Do **not** register an Investigation spec (no empty "Nothing to investigate" tab).
+
+### Hints
+
+- First hint: `learner` / Docker without `sudo` (or sudo when daemon.json is in scope).
+- Investigation labs: Incomplete Investigation fails on Submit.
+- Blog links last when useful (`/play/devops-engineer/docker/read/...`).
+- No command spoilers in tasks; commands belong in hints / solution.
+
+## Investigation UI conventions
+
+- Register a spec in `DOCKER_INVESTIGATIONS` **only** when there is at least one field to fill.
+- Prefer **single-line** `input` fields for short values (version, digest, exit code, IP).
+- Use `multiline` only for true multi-line pastes. Keep `rows: 3`–`4`.
+- Wizard `steps` when there are several pages; one short step is fine for a single field.
+- Intro: what to record + "values differ" + Incomplete Investigation fails on Submit.

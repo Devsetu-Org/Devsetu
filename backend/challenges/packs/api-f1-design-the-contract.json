@@ -1,0 +1,55 @@
+{
+  "id": "api-f1-design-the-contract",
+  "number": 662,
+  "finalized": false,
+  "title": "Design the TravelBuddy API Contract",
+  "description": "**SITUATION:**\n\nThe TravelBuddy server is running, but the frontend and backend team need to agree on how they will communicate before implementation begins.\n\nAn **API contract** describes that agreement: the endpoints a client can call, the HTTP methods they use, the data sent and returned, and the status codes the client can expect. It gives both sides a shared definition of the API without tying that definition to a particular implementation.\n\nThe frontend needs to manage trips, add day stops to those trips, and show a small user profile. The next two labs will implement this API in stages: first trips, then stops and profile. Design the contract for the whole surface now so both implementation labs can follow the same agreement.\n\n**YOUR TASK:**\n\n1. Create `travelbuddy/openapi.yaml` using **OpenAPI 3.1**. Describe every operation in the endpoint list below. Use these paths and HTTP methods; do not add alternate routes for the same actions.\n\n   | Resource | Method | Path | Purpose |\n   | --- | --- | --- | --- |\n   | Trips | `GET` | `/trips` | List trips |\n   | Trips | `POST` | `/trips` | Create a trip |\n   | Trip | `GET` | `/trips/{trip_id}` | Retrieve one trip |\n   | Trip | `PATCH` | `/trips/{trip_id}` | Rename a trip |\n   | Trip | `DELETE` | `/trips/{trip_id}` | Delete a trip |\n   | Stops | `GET` | `/trips/{trip_id}/stops` | List stops for a trip |\n   | Stops | `POST` | `/trips/{trip_id}/stops` | Add a stop to a trip |\n   | Stop | `DELETE` | `/stops/{stop_id}` | Delete a stop |\n   | Profile | `GET` | `/profile` | Retrieve the profile |\n   | Profile | `PATCH` | `/profile` | Update the profile's display name |\n\n2. For each operation under `paths`, document its purpose, path parameters, request body if applicable, successful response, and possible error responses. Write JSON field types **inline** under that operation\u2019s `requestBody` and `responses`. Mark required and optional request fields. Do **not** add a `components` section for this lab (that section is optional in OpenAPI generally; here we keep the file to `info` + `paths` only).\n3. Model the data needed by TravelBuddy: a trip has a name; a stop belongs to a trip and represents a place on a particular date; and the profile has a display name. Choose the remaining fields and keep list vs single-resource response shapes compatible \u2014 still written under each response, not in a shared `components` block.\n4. Define the status codes the client can expect. Cover successful reads, creates, updates, and deletes, plus **400**, **404**, **405**, **409**, and **422** where appropriate. Explain what each documented error means to the client.\n5. Document relevant response headers. In particular, specify the `Location` header returned when a trip or stop is created.\n6. Make sure every path parameter is declared on the operations that use it, and that list vs individual-resource response bodies stay compatible.\n\nThe endpoint list and resource requirements are fixed because the next two labs implement them. The detailed JSON representation, optional fields, and response structure are yours to design \u2014 keep them under each path\u2019s request and response. Your contract should be clear enough that another developer could implement it without asking you what each endpoint means.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "code-lab",
+    "chapter-your-first-rest-api",
+    "openapi",
+    "contract",
+    "travelbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Start from the stub `travelbuddy/openapi.yaml` \u2014 replace empty `paths` with the ten operations in the table.",
+      "Put `requestBody` and `responses` (with inline `type: object` / properties) under each method. Skip `components`.",
+      "Declare path parameters for `{trip_id}` and `{stop_id}` on the operations that use them.",
+      "Document `Location` on `POST /trips` and `POST /trips/{trip_id}/stops`.",
+      "Include 400, 404, 405, 409, and 422 somewhere appropriate so the grader can see them.",
+      "Submit checks the OpenAPI file only \u2014 there is no server to start."
+    ],
+    "overview": "Design the complete TravelBuddy API in OpenAPI before implementation: five trip operations, three stop operations, and two profile operations.",
+    "brief": "Design the complete TravelBuddy API contract before implementing its trips, stops, and profile routes.",
+    "solution": "# Solution \u2014 Design the TravelBuddy API Contract\n\nWrite OpenAPI 3.1 in `travelbuddy/openapi.yaml` covering the ten fixed operations. Inline request and response JSON under each method (no `components` section). Document success and error statuses (including 400/404/405/409/422) and `Location` on create responses. See `solution/python/travelbuddy/openapi.yaml` for one complete example.\n",
+    "idLabel": "F1b",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "travelbuddy/openapi.yaml",
+      "lsp": {
+        "python": false
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

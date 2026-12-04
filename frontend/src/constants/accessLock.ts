@@ -5,6 +5,16 @@
  */
 export const ACCESS_LOCKED = false;
 
+/**
+ * Until the pilot opens, every lab stays closed for anyone who is not an admin.
+ * Admins can still open labs. Flip to false when the pilot starts.
+ */
+export const LABS_ADMIN_ONLY = true;
+
+export const PILOT_BANNER = 'Pilot starting 15th Dec';
+
+export const LABS_ADMIN_ONLY_MSG = 'Pilot starting 15th Dec. Labs are open for admins until then.';
+
 export const WAITLIST_PATH = '/waitlist';
 
 /** Old campus URL — keep working via redirect. */

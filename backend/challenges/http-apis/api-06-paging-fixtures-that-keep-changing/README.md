@@ -1,11 +1,4 @@
-# Paging Fixtures That Keep Changing
+# Fix the Trip Timeline
 
-Offset pages (`?page=`) drift when organisers insert matches. Switch list to cursor pagination.
-
-## Contract
-
-`GET /leagues/{id}/matches?limit=&cursor=` → `{ "items": [...], "next_cursor": "..." }`
-
-Sort by `scheduled_at`, then `id`. Invalid cursor → 400/422 problem+json.
-
-Edit, then **Submit**.
+Replace offset paging on `GET /trips/{id}/stops` with opaque cursors, working `visited` / `date_before` filters, and a limit cap.
+Clients: `travelbuddy/clients/timeline_view.py`, `seed_importer.py`. Store is in-memory.

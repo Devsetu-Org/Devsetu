@@ -1,0 +1,52 @@
+{
+  "id": "data-11-hold-expires-mid-payment",
+  "number": 673,
+  "finalized": false,
+  "title": "Handle a Seat Hold That Expires Mid-Payment",
+  "description": "**SITUATION:**\n\nShowSpot lets a customer **hold** a seat for a few minutes while the payment sheet is open. That hold has a deadline (`hold_expires_at`). If payment is slow and the hold expires, another buyer may take the seat. Confirming an expired hold anyway creates an oversell \u2014 two people believe they own the same recliner.\n\nOn confirm, lock the booking row and check the clock **inside** the transaction. Still valid \u2192 confirm and clear the hold. Expired \u2192 reject with **409** or **400** and charge nothing. After expiry, a different customer must be able to book that seat.\n\nThe starter ignores expiry. Submit creates a one-second hold, waits, then confirms.\n\n**YOUR TASK:**\n\n1. Create holds that store `hold_expires_at` from the requested TTL.\n2. Reject confirm after expiry \u2014 no confirmed oversell.\n3. Once expired, another buyer can take the seat; in-time confirm still succeeds.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-opening-day",
+    "hold-expiry"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "SELECT \u2026 FOR UPDATE the hold; require hold_expires_at > now().",
+      "Expired \u2192 409/400 and no confirmed booking steal.",
+      "Submit creates a 1s hold, waits, then confirms \u2014 expect conflict."
+    ],
+    "overview": "Expired holds cannot confirm; late payment must not oversell.",
+    "brief": "Enforce hold TTL inside the confirm transaction.",
+    "solution": "# Solution \u2014 Handle a Seat Hold That Expires Mid-Payment\n\nOn confirm/charge, `SELECT \u2026 FOR UPDATE` the hold/booking and check `hold_expires_at > now()`. If expired \u2192 **409**/fail and release. Successful confirm clears the hold and writes seats in one transaction.\n",
+    "idLabel": "11",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

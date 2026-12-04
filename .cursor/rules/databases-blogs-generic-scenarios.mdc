@@ -1,0 +1,34 @@
+---
+description: Keep Databases blog explanations generic — never lean on ShowSpot lab storylines
+globs: frontend/src/constants/databasesReadings.ts,frontend/src/components/DatabasesReadingAnims.tsx
+alwaysApply: false
+---
+
+# Databases blogs: generic scenarios only
+
+Teaching copy and diagrams must stand alone. Do not explain concepts through the planted lab story, challenge IDs, or grader paths.
+
+## Do not use in body, lede, figures, or callouts
+
+- Challenge / lab plot details: ShowSpot Galaxy Mall, phone `9876543210`, `show_galaxy_fri_1930`, `book_refund_me`, Neon Express opening night, planted occupancy 20%, ticket windows, friend-cast, QuickBite/orders legacy.
+- Lab-matching SQL a student could copy-paste as the graded answer when the blog is meant to teach the pattern generally (same filters, same column aliases as `grade.sh`).
+- Phrases that assume the reader is inside a challenge: “in this lab you will…”, “the grader checks…”, “Submit runs…” inside concept sections.
+
+## Use instead
+
+- Generic data situations: “list a customer’s orders”, “find payments with no order”, “daily revenue per store”, “two buyers claim the same seat”.
+- Neutral example tables that teach the pattern: `customers`, `orders`, `order_items`, `payments`, `books`, `reviews`. Prefer these from **B0 onward**.
+- Avoid ShowSpot-shaped examples (`bookings`, `venues`, Galaxy Mall) in **new** blog copy even as “generic” stand-ins — keep product story in labs; blogs stay transferable.
+- Point to labs only at the edge: Related labs links, or one sentence like “Practice this on the labs shelf.”
+
+`relatedLabs` / `gatedByChallengeId` metadata may still reference challenge IDs — that is wiring, not teaching narrative.
+
+## Concept depth, not lab mirrors
+
+- Write blogs so a learner understands the **integrity of the concept** (why it exists, how the pieces fit, what trade-offs mean).
+- Do **not** create a blog whose job is to shadow one challenge, one planted seed, or a capstone checklist. Those are labs.
+
+## Animations (B1+)
+
+- Aim for the conceptual clarity of B0 (step reveal, before/after, labeled table pieces) — **inspire, don’t replicate** those exact layouts.
+- Labels stay in the reader’s world: `App`, `Database`, `orders`, `customers` — not lab pack ids.

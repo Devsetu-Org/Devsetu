@@ -1,1 +1,1 @@
-Hub of channels per match; broadcast on POST; flush SSE frames.
+Hub of channels per trip; broadcast on stop write; flush SSE frames.

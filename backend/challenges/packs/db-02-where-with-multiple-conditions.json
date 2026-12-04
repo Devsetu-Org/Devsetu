@@ -2,15 +2,17 @@
   "id": "db-02-where-with-multiple-conditions",
   "number": 621,
   "finalized": true,
-  "title": "WHERE with Multiple Conditions",
-  "description": "**SITUATION:**\n\nSupport is drowning in \"where is my food?\" tickets. They want a worklist of **big orders that are still pending**, newest first, so they can chase the kitchens. The rupee threshold is in your ticket and changes every session.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Combine two conditions with `AND`: `status = 'pending'` and `total` strictly above the ticket's threshold.\n2. Sort newest first.\n3. Save the SQL to `~/answers/query.sql`.\n\n**SPEC:**\n\n- Columns, in order: `id`, `customer_id`, `total`, `created_at`\n- `status = 'pending'` AND `total >` threshold (strictly greater)\n- `ORDER BY created_at DESC`\n- Read-only\n- File: `~/answers/query.sql`\n",
+  "title": "Build the Door List for a Show",
+  "description": "**SITUATION:**\n\nStill your first week at **ShowSpot**. You are the backend intern who answers from the booking database while `booking-service` keeps writing new rows. Ops runs the door at Galaxy Mall Cinema. Before the Friday 19:30 screening they need a **door list**: every seat that should open for that show, with the customer name on the booking \u2014 not a marketing export, the list ushers actually check.\n\nThe show id is `show_galaxy_fri_1930`. Only **confirmed** bookings count; cancelled or refunded seats must not appear or someone walks into a seat that was given up. Produce one row per seat: customer name, row label, seat number, and booking id. Sort by row, then seat number, so ushers can walk the house in order.\n\nYou will join `bookings` to `customers`, and through `booking_seats` to `seats`. The Schema tab has every column. This shift is read-only \u2014 do not change any rows. Write the query under `~/answers/query.sql`.\n\n**YOUR TASK:**\n\n1. Build the door list for `show_galaxy_fri_1930` using only bookings with `status = confirmed`.\n2. One row per seat with customer name, `row_label`, `seat_number`, and `booking_id`.\n3. Order by `row_label`, then `seat_number`, then `booking_id`.\n4. Leave the database unchanged.\n",
   "difficulty": "L0",
   "tags": [
-    "databases",
     "l0",
     "sql",
-    "where",
-    "order-by"
+    "join",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-first-week-with-the-data"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -20,22 +22,294 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "`WHERE status = 'pending' AND total > <threshold>`",
-      "Newest first is `ORDER BY created_at DESC`.",
-      "Use the threshold from `~/ticket/TASK.md`, not a made-up number."
+      "Join `bookings` \u2192 `customers` and `bookings` \u2192 `booking_seats` \u2192 `seats`.",
+      "Filter `b.show_id = 'show_galaxy_fri_1930'` and `b.status = 'confirmed'`.",
+      "Order by row, seat number, booking id.",
+      "Save to `~/answers/query.sql`. Submit runs it on the seeded ShowSpot database."
     ],
-    "overview": "WHERE with Multiple Conditions",
-    "brief": "WHERE with Multiple Conditions",
-    "solution": "## 1. Read the threshold\n\n```bash\ncat ~/ticket/TASK.md\n```\n\nThe rupee threshold is different every session (400–900).\n\n## 2. Combine conditions with AND\n\n```sql\nSELECT id, customer_id, total, created_at\nFROM orders\nWHERE status = 'pending'\n  AND total > 650\nORDER BY created_at DESC;\n```\n\n- `>` is **strictly** greater: an order of exactly 650.00 must not appear.\n- `ORDER BY created_at DESC` puts the newest first. Without `ORDER BY`, Postgres returns rows in no promised order.\n- Text values use single quotes: `'pending'`. Double quotes are for identifiers.\n\n## 3. Save and test\n\n```bash\nnano ~/answers/query.sql\npsql -f ~/answers/query.sql\n```\n\nThen **Submit**.\n",
+    "overview": "Door list for show_galaxy_fri_1930 \u2014 confirmed seats with customer name.",
+    "brief": "Confirmed door list for the Galaxy Friday 19:30 show.",
+    "solution": "# Solution \u2014 Build the Door List for a Show\n\n```sql\nSELECT\n  c.name AS customer_name,\n  s.row_label,\n  s.seat_number,\n  b.id AS booking_id\nFROM bookings b\nJOIN booking_seats bs ON bs.booking_id = b.id\nJOIN seats s ON s.id = bs.seat_id\nJOIN customers c ON c.id = b.customer_id\nWHERE b.show_id = 'show_galaxy_fri_1930'\n  AND b.status = 'confirmed'\nORDER BY s.row_label, s.seat_number, b.id;\n```\n",
     "idLabel": "02",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

@@ -1,0 +1,53 @@
+{
+  "id": "data-03-let-the-database-say-no",
+  "number": 657,
+  "finalized": false,
+  "title": "Let the Database Reject Bad Bookings",
+  "description": "**SITUATION:**\n\nInvalid bookings were slipping through when the API trusted only application checks. Duplicate seat lines, missing foreign keys, or bad statuses should die in the **database** \u2014 with constraints \u2014 and the API should translate that into a clear **409** (or equivalent conflict) instead of a 500 or a silent partial write.\n\nConstraints are the last line of defence when two code paths forget the same rule. Plant the rules in Postgres; map violations in the repository layer.\n\n**YOUR TASK:**\n\n1. Add the constraints the ticket requires (uniqueness / FKs / checks on the booking path).\n2. On violation, fail the write and return **409** to the client \u2014 not a half-written booking.\n3. Keep valid bookings returning **201**.\n",
+  "difficulty": "L1",
+  "tags": [
+    "databases",
+    "l1",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-booking-service-is-yours",
+    "constraints"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Prefer UNIQUE / FOREIGN KEY / CHECK over application-only validation.",
+      "Catch unique_violation / foreign_key_violation and map to HTTP 409.",
+      "Submit posts valid and invalid payloads and checks status codes + table state."
+    ],
+    "overview": "Database constraints reject bad bookings; API returns 409.",
+    "brief": "Constraints + conflict mapping on the booking write path.",
+    "solution": "# Solution \u2014 Let the Database Reject Bad Bookings\n\nAdd UNIQUE/CHECK in a new migration. In the API layer, map Postgres unique/check failures to **409**. Valid bookings still return success.\n",
+    "idLabel": "03",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/main.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

@@ -1,0 +1,53 @@
+{
+  "id": "data-02-model-22-yards",
+  "number": 656,
+  "finalized": false,
+  "title": "Apply the ShowSpot Booking Schema",
+  "description": "**SITUATION:**\n\nThe booking-service rebuild needs the **established** ShowSpot schema in a proper migration \u2014 not a one-off script someone ran by hand. Cities, venues, screens, seats, movies, shows, customers, bookings, booking_seats, payments, refunds, and `app_meta` are already agreed with product. You are not redesigning them; you are encoding that model so every environment gets the same tables.\n\nAn **up** migration creates the shape; a **down** migration can tear it down in dev. Amounts stay integer **cents**. The service should apply the migration on boot before it accepts traffic.\n\n**YOUR TASK:**\n\n1. Author the init migration for the established ShowSpot tables (including `app_meta`).\n2. Ensure the service applies it cleanly on startup.\n3. Do not invent a parallel booking model \u2014 match the Schema / curriculum tables.\n",
+  "difficulty": "L1",
+  "tags": [
+    "databases",
+    "l1",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-booking-service-is-yours",
+    "schema"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Mirror the ShowSpot schema: bookings reference shows and customers; seats via booking_seats.",
+      "Integer cents for money columns.",
+      "Submit checks tables exist after migrate and a booking path can run."
+    ],
+    "overview": "Init migration for the established ShowSpot booking tables.",
+    "brief": "Encode ShowSpot DDL as a versioned migration applied on boot.",
+    "solution": "# Solution \u2014 Apply the ShowSpot Booking Schema\n\nCreate the Part A tables in FK-safe order in `0001_init.up.sql`. Drop in reverse in `0001_init.down.sql`. Do not invent cricket/Yards tables \u2014 this is ShowSpot.\n",
+    "idLabel": "02",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/migrations/0001_init.up.sql",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

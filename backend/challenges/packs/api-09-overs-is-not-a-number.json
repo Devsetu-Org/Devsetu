@@ -8,41 +8,46 @@
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scorecard-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",
   "tokens": 5,
   "id": "api-09-overs-is-not-a-number",
   "number": 648,
-  "title": "`due: \"tomorrow 5pm\"` Is Not a Date",
+  "title": "Ship v2 Without Breaking Old Tabs",
   "difficulty": "L2",
   "tags": [
     "http-apis",
     "l2",
-    "versioning",
-    "chapter-rest-resource-design",
     "code-lab",
-    "taskbuddy"
+    "chapter-local-chaos-while-developing",
+    "versioning",
+    "deprecation",
+    "travelbuddy"
   ],
-  "description": "**SITUATION:**\n\nv1 exposes `due` as free text (`\"tomorrow 5pm\"`). Reminder math cannot sort or compare those strings. v2 must expose `due_at` as an ISO-8601 timestamp. Old website builds stay in use for months — both versions must work, with deprecation on v1.\n\n**YOUR TASK:**\n\n1. Version via path (`/v1/...`, `/v2/...`) **or** an API-Version style header — choose one style and stick to it.\n2. v1: still returns `due` (string) **and** sends deprecation headers (`Deprecation`, `Sunset` or `Link`).\n3. v2: returns `due_at` (ISO-8601); no free-text due as the primary field.\n4. Unknown version → **400** / **404**.\n5. **Submit**.\n",
+  "description": "**SITUATION:**\n\nStops store `when` as free text (`\"tomorrow morning\"`), so the timeline cannot sort or compare them. The new frontend wants `date_at` as an ISO-8601 timestamp. But old builds keep calling the unversioned routes and keep sending `\"tomorrow morning\"`.\n\nPlan: `/v2/...` speaks `date_at`; `/v1/...` and the old unversioned routes keep speaking `when`, warn that they are going away, and read and write the **same** stops. A planted phrase parser in `travelbuddy/when.py` maps familiar phrases to timestamps.\n\n`travelbuddy/clients/old_tab.py` and `travelbuddy/clients/new_site.py` work the same trip at the same time.\n\n**YOUR TASK:**\n\n1. Serve `/v2/...` with `date_at` (ISO-8601 with offset) and no free-text when field.\n2. Keep `/v1/...` and the unversioned routes working with `when`, marked deprecated with a sunset date and a link to the migration note.\n3. Store one value: a v1 write shows up correctly in v2 and the other way round; an unparseable v1 `when` is a field error.\n4. Keep paging, idempotency, ETags, CORS, and Problem Details working on both versions; unknown versions are not found.\n",
   "problemStatement": {
     "hints": [
-      "Both versions must hit the same underlying task state.",
-      "Deprecation headers tell old clients the clock is ticking — don't silently break them.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Prefer path prefixes `/v1/...` and `/v2/...`. Keep unversioned routes as aliases of v1 so old tabs keep working.",
+      "v1/unversioned responses need `Deprecation`, `Sunset`, and a `Link` to the migration note. v2 does not.",
+      "Persist one timestamp. Use `travelbuddy/when.py` to parse v1 phrases; `\"next blue moon\"` \u2192 **422** `when_unparseable`.",
+      "ETags are per representation \u2014 a v1 body and a v2 body of the same stop may carry different tags.",
+      "Submit runs old and new clients together, then a Chapter 2 regression on `/v2` (cursor, idempotent create, stale If-Match, CORS preflight)."
     ],
-    "overview": "v1 free-text due dates break reminders — ship v2 due_at and deprecate v1.",
-    "brief": "Version the API; v1 keeps due + deprecation headers; v2 returns due_at.",
-    "solution": "# Solution\n\nv1 deprecated overs; v2 balls_bowled.\n",
+    "overview": "Ship `/v2` with typed `date_at` while `/v1` and unversioned routes keep free-text `when`, share one store, and stay deprecated \u2014 without breaking Chapter 1\u20132 behaviour.",
+    "brief": "Path-version the API; v1 deprecated with `when`; v2 with `date_at`; same store; chapter behaviours intact.",
+    "solution": "# Solution \u2014 Ship v2 Without Breaking Old Tabs\n\n## Versions\n\n- `/v2/trips/...` and `/v2/stops/...` expose `date_at` (ISO-8601 with offset). No free-text `when`.\n- `/v1/...` and unversioned routes keep `when` as a string, backed by the same stored timestamp via `travelbuddy/when.py`.\n- v1/unversioned send `Deprecation`, `Sunset`, and `Link`. `/v3/...` \u2192 **404** Problem Details.\n\n## One store\n\nA v1 write of `\"tomorrow morning\"` appears as `date_at` in v2. A v2 write appears as a formatted `when` in v1 when you still support that. Unparseable v1 `when` \u2192 **422** `when_unparseable`.\n\n## Chapter regression on `/v2`\n\nCursor paging, idempotent create replay, stale `If-Match` \u2192 **412**, and CORS preflight from the app origin must still pass. That is the Chapter 2 checkpoint.\n",
     "idLabel": "09",
     "theory": ""
   }

@@ -8,7 +8,7 @@ Docs: [Merge Compose files](https://docs.docker.com/compose/how-tos/multiple-com
 
 ```yaml
 services:
-  order-processor:
+  order-svc:
     environment:
       LOG_LEVEL: DEBUG
 ```
@@ -19,7 +19,7 @@ services:
 
 ```yaml
 services:
-  order-processor:
+  order-svc:
     restart: always
     ports: !reset []
     environment:
@@ -60,7 +60,7 @@ docker compose --profile debug config --services                               #
 
 ```bash
 docker compose up -d
-docker compose exec order-processor env | grep LOG_LEVEL      # DEBUG
+docker compose exec order-svc env | grep LOG_LEVEL      # DEBUG
 docker compose ps                                             # no toolbox
 ```
 

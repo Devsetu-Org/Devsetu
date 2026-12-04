@@ -1,32 +1,16 @@
-# Solution — WHERE with Multiple Conditions
-
-## 1. Read the threshold
-
-```bash
-cat ~/ticket/TASK.md
-```
-
-The rupee threshold is different every session (400–900).
-
-## 2. Combine conditions with AND
+# Solution — Build the Door List for a Show
 
 ```sql
-SELECT id, customer_id, total, created_at
-FROM orders
-WHERE status = 'pending'
-  AND total > 650
-ORDER BY created_at DESC;
+SELECT
+  c.name AS customer_name,
+  s.row_label,
+  s.seat_number,
+  b.id AS booking_id
+FROM bookings b
+JOIN booking_seats bs ON bs.booking_id = b.id
+JOIN seats s ON s.id = bs.seat_id
+JOIN customers c ON c.id = b.customer_id
+WHERE b.show_id = 'show_galaxy_fri_1930'
+  AND b.status = 'confirmed'
+ORDER BY s.row_label, s.seat_number, b.id;
 ```
-
-- `>` is **strictly** greater: an order of exactly 650.00 must not appear.
-- `ORDER BY created_at DESC` puts the newest first. Without `ORDER BY`, Postgres returns rows in no promised order.
-- Text values use single quotes: `'pending'`. Double quotes are for identifiers.
-
-## 3. Save and test
-
-```bash
-nano ~/answers/query.sql
-psql -f ~/answers/query.sql
-```
-
-Then **Submit**.

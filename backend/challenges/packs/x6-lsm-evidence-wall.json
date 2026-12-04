@@ -168,7 +168,7 @@
       {
         "id": "client-retries",
         "kind": "stage",
-        "title": "order-processor: 3 retries on PUT (timeouts 03:04–03:13)",
+        "title": "order-svc: 3 retries on PUT (timeouts 03:04–03:13)",
         "blurb": "Client-side log during the restart window.",
         "trapIfPlaced": "Red herring here. It’s a consequence of the outage, not evidence about a write-path step.",
         "gold": "tray",

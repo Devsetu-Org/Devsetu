@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import BrandMark from './BrandMark';
+import PilotBanner from './PilotBanner';
 
 interface MarketingContextValue {
   openLogin: () => void;
@@ -34,6 +35,7 @@ export default function MarketingPageShell({
   return (
     <MarketingContext.Provider value={value}>
       <div className="landing">
+        <PilotBanner />
         <header className="landing-brand-header">
           <Link to="/" className="landing-brand-header-mark" aria-label="DevSetu home">
             <BrandMark className="brand-mark" title="" />

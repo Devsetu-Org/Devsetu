@@ -1,0 +1,52 @@
+{
+  "id": "data-09-two-people-same-seat",
+  "number": 671,
+  "finalized": false,
+  "title": "Stop Two People Booking the Same Seat",
+  "description": "**SITUATION:**\n\nOpening day energy is already leaking into staging. Two customers hit **Buy** on the same seat for the same show in the same instant. If both requests commit, ShowSpot double-sells a seat \u2014 door chaos and a refund nightmare.\n\nThe rule is simple to say and easy to get wrong under concurrency: exactly one winner, one clear **409 Conflict** for the loser. Enforce seat-per-show uniqueness in the database (not only in application memory), and write the booking and its `booking_seats` in one transaction so a crash cannot leave a booking without seats or seats without a booking.\n\nThe starter inserts seats without a strong uniqueness guarantee. Fix the repository path Submit hammers with two buyers on one seat.\n\n**YOUR TASK:**\n\n1. Concurrent creates for the same show+seat \u2192 exactly one success.\n2. The loser gets **409**, not a second confirmed seat and not a silent 200.\n3. A crash mid-write must not leave a half-booked seat.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-opening-day",
+    "concurrent-seat"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "UNIQUE on (show_id, seat_id) \u2014 e.g. a lock table filled in the same transaction as booking_seats.",
+      "Create booking + seats in one transaction; map unique_violation \u2192 409.",
+      "Submit books the same seat twice and checks booking_seats count."
+    ],
+    "overview": "One winner per show+seat under concurrency; loser 409.",
+    "brief": "Unique seat-per-show with transactional booking writes.",
+    "solution": "# Solution \u2014 Stop Two People Booking the Same Seat\n\nAdd a uniqueness guarantee for seat-per-show (e.g. `show_seat_locks(show_id, seat_id)` filled in the same transaction as `booking_seats`). Catch unique violations \u2192 **409**. Never commit a booking without its seats (or roll back).\n",
+    "idLabel": "09",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

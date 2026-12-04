@@ -1,23 +1,20 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
-
-n="$(seed_value min-orders)"
-[[ -n "$n" ]] || fail "lab seed missing (min-orders); reset the lab"
-bail_if_failed
-
-box_ok 'pg_isready -q' || fail "PostgreSQL is not running on this machine"
-bail_if_failed
+use_showspot_db
 
 if need_sql query.sql; then
-  sql_mentions query.sql 'group[[:space:]]+by' "GROUP BY" || true
-  sql_mentions query.sql 'having' "HAVING (filter groups, not rows)" || true
-  grade_rows query.sql ordered "customers with more than $n orders" <<SQL || true
-SELECT c.id AS customer_id, c.name, count(*) AS order_count
-FROM orders o JOIN customers c ON c.id = o.customer_id
-GROUP BY c.id, c.name
-HAVING count(*) > $n
-ORDER BY order_count DESC, c.id;
+  grade_rows query.sql ordered "customers above average lifetime spend" <<'SQL' || true
+WITH spend AS (
+  SELECT c.id AS customer_id, c.name, SUM(b.total_cents) AS lifetime_cents
+  FROM customers c
+  JOIN bookings b ON b.customer_id = c.id AND b.status = 'confirmed'
+  GROUP BY c.id, c.name
+)
+SELECT customer_id, name, lifetime_cents
+FROM spend
+WHERE lifetime_cents > (SELECT AVG(lifetime_cents) FROM spend)
+ORDER BY lifetime_cents DESC, customer_id;
 SQL
 fi
 
-pass "GROUP BY + HAVING"
+pass "above-average spenders"

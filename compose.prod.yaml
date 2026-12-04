@@ -1,0 +1,8 @@
+services:
+  order-svc:
+    restart: always
+    ports: !reset []
+    environment:
+      LOG_LEVEL: WARNING
+  payment-handler:
+    restart: always

@@ -93,7 +93,7 @@
       {
         "id": "open-connections",
         "title": "Accept connections",
-        "blurb": "The data is consistent again: every committed order is present and no uncommitted change remains. order-processor reconnects.",
+        "blurb": "The data is consistent again: every committed order is present and no uncommitted change remains. order-svc reconnects.",
         "kind": "stage",
         "gold": "required",
         "parent": "undo-pass",

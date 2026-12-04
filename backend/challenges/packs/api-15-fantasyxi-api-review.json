@@ -8,43 +8,45 @@
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "partner-api/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",
   "tokens": 5,
   "id": "api-15-fantasyxi-api-review",
   "number": 654,
-  "title": "Capstone: CampusHub API Review",
+  "title": "Capstone: Pass the Friend App Checklist",
   "difficulty": "L2",
   "tags": [
     "http-apis",
     "l2",
     "capstone",
-    "partner-api",
-    "chapter-realtime-capstone",
     "code-lab",
-    "taskbuddy",
-    "campushub"
+    "travelbuddy",
+    "chapter-friend-app-checklist",
+    "friend-app"
   ],
-  "description": "**SITUATION:**\n\n**CampusHub** (the college portal) goes live next week. Their checklist failed against our public lists/tasks API: wrong statuses, missing `Location`, offset paging bugs, double-created tasks on retry, free-text due dates, weak errors. Fix the **partner-facing** surface until the checklist is green.\n\nThis is not a greenfield rewrite — it's a broken partner façade on the same TaskBuddy server with planted regressions covering earlier labs.\n\n**YOUR TASK:**\n\n1. Run the planted CampusHub checklist; read the failure report.\n2. Fix the partner API until the checklist exits 0.\n3. Do not weaken tests (no editing the checklist unless the ticket allows fixtures only).\n4. **Submit**.\n",
+  "description": "**SITUATION:**\n\nA friend is wiring a small mobile client to your TravelBuddy API \u2014 same trips and stops, not the browser UI. They sent an integration checklist. It fails: wrong statuses, missing `Location`, offset paging bugs, double-created stops on retry, free-text `when` instead of `date_at`, weak errors, and a stream that never fires.\n\nThis is not a greenfield rewrite. The planted surface on `travelbuddy/` has regressions covering Chapters 1\u20133. Fix it until `travelbuddy/clients/friend_app_checklist.py` exits 0.\n\n**YOUR TASK:**\n\n1. Run the planted friend-app checklist and read the failure report.\n2. Fix the API until the checklist exits 0.\n3. Do not weaken the checklist (no editing it unless a ticket allows fixtures only).\n",
   "problemStatement": {
     "hints": [
-      "Regressions cluster around status, idempotency, paging, and versioning.",
-      "One task with retries should still be a single row; stale If-Match should still be 412.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Regressions cluster around status, idempotency, paging, versioning, and SSE.",
+      "One stop create with retries should still be a single row; stale If-Match should still be 412.",
+      "The checklist is the contract \u2014 fix the server, not the script.",
+      "Submit runs the checklist end to end."
     ],
-    "overview": "CampusHub's partner checklist fails on status, paging, idempotency, and versioning — fix the partner API.",
-    "brief": "Make campushub_checklist.py exit 0 without weakening the tests.",
-    "solution": "# Solution\n\nRepair each planted regression until fantasy_checklist.sh exits 0.\n",
+    "overview": "A friend's mobile client checklist fails on status, paging, idempotency, versioning, and the live stream \u2014 fix the API.",
+    "brief": "Make friend_app_checklist.py exit 0 without weakening the tests.",
+    "solution": "# Solution \u2014 Capstone: Pass the Friend App Checklist\n\nRepair each planted regression until `friend_app_checklist.py` exits 0:\n\n- Honest statuses + `Location` + **415** + no off-contract routes\n- Problem Details on errors\n- Cursor paging under inserts\n- Idempotent create + set-state PATCH + defined second DELETE\n- ETag / If-Match / **304**\n- `/v2` `date_at` with deprecated `/v1` `when`\n- Light SSE smoke: one event on stop create\n",
     "idLabel": "15",
     "theory": ""
   }

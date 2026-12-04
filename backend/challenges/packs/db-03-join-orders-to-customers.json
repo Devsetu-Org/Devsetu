@@ -2,15 +2,18 @@
   "id": "db-03-join-orders-to-customers",
   "number": 622,
   "finalized": true,
-  "title": "JOIN Orders to Customers",
-  "description": "**SITUATION:**\n\nThe receipts email job needs each order's customer name and email. Orders and customers live in separate tables linked by `orders.customer_id` -> `customers.id`.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Join `orders` to `customers` with an inner join.\n2. Restrict to the date range in your ticket (inclusive, whole days).\n3. Save the SQL to `~/answers/query.sql`.\n\n**SPEC:**\n\n- Columns, in order: `order_id` (`orders.id`), `name`, `email`\n- Inner join on `customers.id = orders.customer_id`\n- Orders created from the ticket's start date through its end date, inclusive\n- Sorted by `order_id` ascending\n- Read-only\n",
+  "title": "Find Payments With No Booking",
+  "description": "**SITUATION:**\n\nFinance is closing the books for the weekend and reconciling card captures against ShowSpot bookings. Most payments point at a real `booking_id`. A few do not: the `booking_id` is NULL, or it names a booking that was never written. Those are **orphan payments** \u2014 money moved at the gateway, but ShowSpot has nothing to attach it to. Settlement reports blow up until they are found.\n\nA **LEFT JOIN** keeps every row from the left table even when the right side has no match. Start from `payments`, join to `bookings`, and keep the rows where the booking side comes back **NULL**. That is the orphan list.\n\nYou are still read-only. Schema tab shows `payments` and `bookings`. Save SQL under `~/answers/query.sql`.\n\n**YOUR TASK:**\n\n1. Find every payment with no matching row in `bookings` (NULL `booking_id` or a dangling id).\n2. Return `payment_id`, `amount_cents`, `status`, and `booking_id`, ordered by `payment_id`.\n3. Leave the database unchanged.\n",
   "difficulty": "L1",
   "tags": [
-    "databases",
     "l1",
     "sql",
-    "join",
-    "inner-join"
+    "left-join",
+    "null",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-first-week-with-the-data"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -20,22 +23,293 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "`FROM orders o JOIN customers c ON c.id = o.customer_id`",
-      "Alias `o.id AS order_id`.",
-      "Read both dates from `~/ticket/TASK.md`."
+      "LEFT JOIN `payments` to `bookings` on `payments.booking_id = bookings.id`.",
+      "Keep rows where the booking side is NULL.",
+      "Save to `~/answers/query.sql`. Submit runs it on the seeded ShowSpot database."
     ],
-    "overview": "JOIN Orders to Customers",
-    "brief": "JOIN Orders to Customers",
-    "solution": "## 1. Read the ticket\n\n```bash\ncat ~/ticket/TASK.md\n```\n\nYou need the date range (inclusive) and the three output columns.\n\n## 2. Inner join on the foreign key\n\n```sql\nSELECT o.id AS order_id, c.name, c.email\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= DATE '2026-11-01'\n  AND o.created_at <  DATE '2026-11-04' + 1\nORDER BY o.id;\n```\n\n- Alias the tables (`o`, `c`) so every column is unambiguous.\n- `JOIN` means `INNER JOIN`: orders with no matching customer disappear from the result. That is exactly what the ticket asks for here, and why the next lab hunts for them.\n- The end date is inclusive, so the upper bound is \"end date + 1 day, exclusive\".\n\n## 3. Save and test\n\n```bash\nnano ~/answers/query.sql\npsql -f ~/answers/query.sql | head\n```\n\nThen **Submit**.\n",
+    "overview": "List orphan payments \u2014 captures with no matching booking row.",
+    "brief": "Payments with NULL or dangling booking_id via LEFT JOIN.",
+    "solution": "# Solution \u2014 Find Payments With No Booking\n\n```sql\n-- Orphan payments\nSELECT p.id AS payment_id, p.amount_cents, p.created_at\nFROM payments p\nLEFT JOIN bookings b ON b.id = p.booking_id\nWHERE p.status = 'captured'\n  AND b.id IS NULL\nORDER BY p.created_at, p.id;\n\n-- Never-sold seats at Galaxy Mall\nSELECT s.id AS seat_id, v.name AS venue_name, s.row_label, s.seat_number\nFROM seats s\nJOIN venues v ON v.id = s.venue_id\nLEFT JOIN booking_seats bs ON bs.seat_id = s.id\nWHERE v.name = 'Galaxy Mall Cinema'\n  AND bs.seat_id IS NULL\nORDER BY s.id;\n```\n",
     "idLabel": "03",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

@@ -2,17 +2,18 @@
   "id": "api-01-saved-but-the-ball-is-gone",
   "number": 640,
   "finalized": false,
-  "title": "\"Saved\" but the Task Is Gone",
-  "description": "**SITUATION:**\n\nYou are on the **TaskBuddy** squad. Meera's website shows a green **Saved** after every tap — it treats any **2xx** response as success and never retries.\n\nOn flaky college Wi-Fi she added \"Submit assignment\", saw Saved, then lost signal. When she opened the list later that task was missing. Ananya traced it: the TaskBuddy server answers **200** even when the insert fails — unknown list, empty title, or a server error. The UI never learns anything went wrong.\n\n`POST /lists/{id}/tasks` is the path that creates a task. Fix the service in the editor so the status line matches the outcome.\n\n**YOUR TASK:**\n\n1. Decide which outcomes should be **2xx** vs **4xx** vs **5xx** when creating a task.\n2. On a successful create, return a create-style success (prefer **201**) with the created task JSON — not a failure disguised as success.\n3. Unknown list → **404**. Empty / invalid title → **422**. An unexpected server failure → **5xx**. None of those may still look like **200**.\n4. Keep response bodies coherent with the status (no success-shaped body on failures).\n5. **Submit** when the statuses tell the truth.\n",
-  "difficulty": "L0",
+  "title": "Find Why Saved Stops Disappear",
+  "description": "**SITUATION:**\n\nThe TravelBuddy frontend has reported several successful actions, but the results do not match what users can retrieve from the API. Four defects have been reported during one test session:\n\n1. **A stop appears saved but is missing.** A user adds the stop **Calangute** to the trip `trip_goa`. The frontend displays **Saved** because the API responds with a success status. The user then opens that trip's stop list with `GET /trips/trip_goa/stops`; Calangute is not in the response. The API acknowledged a create operation that did not persist the stop.\n2. **A newly created trip opens a blank page.** The user creates a trip named **Goa Weekend** with `POST /trips`. The API creates the trip and returns a successful response, but does not include the `Location` response header. The frontend uses that header to navigate to the new trip resource, so it has no URL to open.\n3. **A request with the wrong body format is accepted.** The frontend sends JSON and labels it `Content-Type: application/json`. During testing, requests with a missing or unsupported `Content-Type` are also accepted, even though this API only supports JSON request bodies.\n4. **A stop can be created through an undocumented route.** The route table defines stop creation only as `POST /trips/{trip_id}/stops`. The simulator also exercises a shortcut path that is not in the contract, but the server accepts it and creates a stop anyway.\n\nThe API routes from the contract are present, but these defects mean the server's responses cannot be trusted. `travelbuddy/clients/website_sim.py` replays the test session. For each incident, it shows the exact request (method, path, headers, and body), the response received by the frontend, and the resulting in-memory store state. Use those outputs to identify the faulty handler and verify the actual side effect; do not infer success from the status code alone.\n\n**Content-Type** is the request header that tells the server how to interpret the request body. For this API, operations that accept a body support `application/json` only. A missing or unsupported media type must be rejected with **415 Unsupported Media Type**, and the request must not mutate the store.\n\n**YOUR TASK:**\n\n1. Run `travelbuddy/clients/website_sim.py`. For each of the four incidents, record the exact request path and method, the response status and headers, and the relevant store or follow-up-read result. In particular:\n   - For **Calangute**, compare the create response with the subsequent `GET /trips/trip_goa/stops` result and the stored stops.\n   - For **Goa Weekend**, inspect the create response headers and identify the resource URL the frontend cannot discover.\n   - For the media-type incident, compare the request's `Content-Type` with the response and check whether the store changed.\n   - For the shortcut route, use the simulator's printed request path to identify the path that is not in the contract. Do not guess the path from the symptom.\n2. Fix stop creation so it returns a success status only after the stop has actually been persisted and can be retrieved from `GET /trips/{trip_id}/stops`. If the operation fails, return an appropriate non-2xx status and a JSON error response; do not report **Saved** for a stop that was not created.\n3. Fix trip creation so a successful `POST /trips` response includes a `Location` header pointing to the newly created trip resource (for example, the resource path for the trip just created). Apply the same contract rule to successful stop creation: its `Location` must point to the created stop resource. Do not return a success response if the resource was not created.\n4. For every operation that accepts a request body, accept `Content-Type: application/json`. Reject a missing or unsupported `Content-Type` with **415** before performing any mutation. Return a JSON error body and verify that the store remains unchanged.\n5. Remove the undocumented stop-creation route identified by the simulator. Stop creation must be available only through `POST /trips/{trip_id}/stops`, as defined in `travelbuddy/openapi.yaml`.\n6. Run the simulator again. Verify all four incidents are resolved by checking both the HTTP response and the resulting resource state. A successful response alone is not sufficient evidence.\n",
+  "difficulty": "L1",
   "tags": [
     "http-apis",
-    "l0",
-    "http",
-    "status-codes",
-    "chapter-http-on-the-wire",
+    "l1",
     "code-lab",
-    "taskbuddy"
+    "chapter-your-first-rest-api",
+    "status-codes",
+    "headers",
+    "debugging",
+    "travelbuddy"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -22,27 +23,31 @@
   },
   "problemStatement": {
     "hints": [
-      "The website only looks at the status line — a success-shaped JSON body with the wrong status still shows Saved.",
-      "Probe a known list create, then an unknown list id, then an empty title, then a forced server failure path.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Run `travelbuddy/clients/website_sim.py` first and fill the Investigation tab from what it prints.",
+      "Calangute false-Save uses date `__fail__` in the simulator \u2014 never answer 2xx when the store write fails.",
+      "POST /trips must return **201** with `Location: /trips/{id}` (name Goa Weekend in the sim).",
+      "Reject non-JSON Content-Type with **415** before mutating.",
+      "Remove undocumented `POST /stops`. Creates go through `POST /trips/{id}/stops` only."
     ],
-    "overview": "the TaskBuddy server returns 200 on failures; fix status codes so Meera's browser can trust Saved.",
-    "brief": "Fix HTTP status codes on POST /lists/{id}/tasks so failures are not 200.",
-    "solution": "# Solution — \"Saved\" but the Task Is Gone\n\nThe response helper always wrote **200** on the status line, so every outcome looked like success to the website.\n\nPass the intended status through to the status line (`send_response(status)` / `WriteHeader(status)` — depending on your starter).\n\nUse **Submit** in the editor.\n",
+    "overview": "Investigate four concrete frontend/API mismatches: a stop acknowledged but not stored, a trip created without Location, non-JSON bodies accepted, and an undocumented stop-create route. Use the simulator's requests, responses, and store state to prove each fix.",
+    "brief": "Debug planted faults: honest statuses, `Location`, `Content-Type`, and no off-contract routes.",
+    "solution": "# Solution \u2014 Find Why Saved Stops Disappear\n\n1. **False Save.** On store failure, return a non-2xx JSON error \u2014 never `{\"saved\": true}` with **200**.\n2. **Location.** `POST /trips` \u2192 **201** + `Location: /trips/{id}` (same rule for stop create \u2192 `/stops/{id}`).\n3. **Content-Type.** Reject missing/unsupported media types with **415** before any write.\n4. **Off-contract.** Remove `POST /stops`. Only `POST /trips/{trip_id}/stops` creates stops.\n\nRe-run the simulator and confirm responses and store state. Submit also re-checks the REST contract.\n",
     "idLabel": "01",
     "theory": ""
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scoring-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",

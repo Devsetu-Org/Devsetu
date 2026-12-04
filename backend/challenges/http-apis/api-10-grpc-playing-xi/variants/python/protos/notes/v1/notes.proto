@@ -1,0 +1,20 @@
+syntax = "proto3";
+package notes.v1;
+
+service NotesService {
+  rpc GetNotes(GetNotesRequest) returns (Notes);
+}
+
+message GetNotesRequest {
+  string list_id = 1;
+}
+
+message Note {
+  string id = 1;
+  string fire_at = 2;
+  string note = 3;
+}
+
+message Notes {
+  repeated Note items = 1;
+}

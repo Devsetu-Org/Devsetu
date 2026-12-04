@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade k8s-12-restart-dead-order-processor-pods — Order Processor liveness probe.
+# Grade k8s-12-restart-dead-order-processor-pods — Order-svc liveness probe.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -15,7 +15,7 @@ pass() {
   exit 0
 }
 
-DEPLOY="order-processor-deploy"
+DEPLOY="order-svc-deploy"
 WANT_REPLICAS="2"
 
 if ! kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" >/dev/null 2>&1; then
@@ -27,21 +27,21 @@ READY="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{.status.rea
 [[ "$DESIRED" == "$WANT_REPLICAS" ]] || fail "replicas must be ${WANT_REPLICAS} (got '${DESIRED}')"
 [[ "${READY:-0}" == "$WANT_REPLICAS" ]] || fail "readyReplicas must be ${WANT_REPLICAS} (got '${READY:-0}')"
 
-PATH_P="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")]}{.livenessProbe.httpGet.path}{end}' 2>/dev/null || true)"
-PORT_P="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")]}{.livenessProbe.httpGet.port}{end}' 2>/dev/null || true)"
-INIT_D="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")]}{.livenessProbe.initialDelaySeconds}{end}' 2>/dev/null || true)"
-PERIOD="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")]}{.livenessProbe.periodSeconds}{end}' 2>/dev/null || true)"
-FAIL_T="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")]}{.livenessProbe.failureThreshold}{end}' 2>/dev/null || true)"
-IMAGE="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")]}{.image}{end}' 2>/dev/null || true)"
-MOUNT="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")].volumeMounts[?(@.name=="zombie-mark")]}{.mountPath}{end}' 2>/dev/null || true)"
+PATH_P="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")]}{.livenessProbe.httpGet.path}{end}' 2>/dev/null || true)"
+PORT_P="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")]}{.livenessProbe.httpGet.port}{end}' 2>/dev/null || true)"
+INIT_D="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")]}{.livenessProbe.initialDelaySeconds}{end}' 2>/dev/null || true)"
+PERIOD="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")]}{.livenessProbe.periodSeconds}{end}' 2>/dev/null || true)"
+FAIL_T="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")]}{.livenessProbe.failureThreshold}{end}' 2>/dev/null || true)"
+IMAGE="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")]}{.image}{end}' 2>/dev/null || true)"
+MOUNT="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")].volumeMounts[?(@.name=="zombie-mark")]}{.mountPath}{end}' 2>/dev/null || true)"
 
 [[ "$PATH_P" == "/health" ]] || fail "livenessProbe httpGet.path must be /health (got '${PATH_P}')"
 [[ "$PORT_P" == "8000" ]] || fail "livenessProbe httpGet.port must be 8000 (got '${PORT_P}')"
 [[ "$INIT_D" == "10" ]] || fail "livenessProbe initialDelaySeconds must be 10 (got '${INIT_D}')"
 [[ "$PERIOD" == "10" ]] || fail "livenessProbe periodSeconds must be 10 (got '${PERIOD}')"
 [[ "$FAIL_T" == "3" ]] || fail "livenessProbe failureThreshold must be 3 (got '${FAIL_T}')"
-[[ "$IMAGE" == *zombie-order-processor:1.0* ]] \
-  || fail "image must remain devsetu/zombie-order-processor:1.0 (got '${IMAGE}')"
+[[ "$IMAGE" == *zombie-order-svc:1.0* ]] \
+  || fail "image must remain devsetu/zombie-order-svc:1.0 (got '${IMAGE}')"
 # Mount is seeded lab plumbing (zombie marker); learners are not taught volumes yet.
 [[ "$MOUNT" == "/var/run/zombie" ]] || fail "do not remove seeded pod template mounts (got '${MOUNT}')"
 
@@ -60,7 +60,7 @@ while IFS= read -r line; do
     RESTARTED=$((RESTARTED + 1))
   fi
   READY_PODS=$((READY_PODS + 1))
-done < <(kubectl -n "$LEARNER_NS" get pods -l app=order-processor --no-headers 2>/dev/null || true)
+done < <(kubectl -n "$LEARNER_NS" get pods -l app=order-svc --no-headers 2>/dev/null || true)
 [[ "$READY_PODS" -ge "$WANT_REPLICAS" ]] || fail "need ${WANT_REPLICAS} Ready pods (got ${READY_PODS})"
 [[ "$RESTARTED" -ge 1 ]] || fail "expected at least one Pod with RESTARTS>=1 (liveness should have killed the hung /health)"
 

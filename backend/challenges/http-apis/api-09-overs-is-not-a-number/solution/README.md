@@ -1,1 +1,1 @@
-Serve /v1 with overs + Deprecation headers; /v2 with balls_bowled and over/ball_in_over integers.
+Serve `/v1` (and unversioned) with free-text `when` plus deprecation headers; `/v2` with typed `date_at`. One in-memory store; cross-version round trips must work.

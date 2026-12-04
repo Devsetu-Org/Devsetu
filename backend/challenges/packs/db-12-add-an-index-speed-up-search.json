@@ -2,16 +2,17 @@
   "id": "db-12-add-an-index-speed-up-search",
   "number": 631,
   "finalized": true,
-  "title": "Add an Index: Speed Up Search",
-  "description": "**SITUATION:**\n\nThe customer \"My orders\" lookup (`WHERE customer_id = ...`) is slow on production-sized data. `orders` holds about 300,000 rows here and has no index on `customer_id`, so Postgres reads every row.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Run `EXPLAIN ANALYZE` on the lookup from your ticket and note the `Seq Scan`.\n2. Create an index on `orders (customer_id)`.\n3. Run `EXPLAIN ANALYZE` again and confirm the plan uses the index.\n\n**SPEC:**\n\n- A valid, plain index on `orders` whose first column is `customer_id`\n- The lookup's plan uses `Index Scan` / `Bitmap Index Scan` / `Index Only Scan`, no `Seq Scan on orders`\n- The table keeps all its rows\n- Graded from the catalog and a live `EXPLAIN`\n",
+  "title": "Find Why the Seat Map Is Slow",
+  "description": "**SITUATION:**\n\nThe seat-map query for a busy show \u2014 which seats are already taken \u2014 feels slow. Before you guess, ask the database what it is doing.\n\n**EXPLAIN QUERY PLAN** (and friends) show whether a query walks a whole table or uses an index. For show `show_galaxy_fri_1930`, the path usually joins bookings to `booking_seats`. If `booking_seats` is scanned end-to-end, add an index that matches how you look up seats by booking (typically `booking_seats(booking_id)`).\n\nWrite what you saw in `~/answers/plan.txt`, put the DDL in `~/answers/index.sql`, and apply the index. Result rows for the seat map must stay the same \u2014 only the plan changes.\n\n**YOUR TASK:**\n\n1. Explain the seat-map access path for `show_galaxy_fri_1930`; record the slow step in `~/answers/plan.txt`.\n2. Add an index that helps `booking_seats` lookups; save and apply `~/answers/index.sql`.\n3. Keep seat-map results identical.\n",
   "difficulty": "L2",
   "tags": [
-    "databases",
     "l2",
     "sql",
-    "index",
     "explain",
-    "performance"
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-your-first-writes"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -21,22 +22,293 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "`CREATE INDEX idx_orders_customer_id ON orders (customer_id);`",
-      "`\\d orders` lists indexes.",
-      "Run the ticket's `EXPLAIN ANALYZE` before and after; compare `Execution Time`."
+      "Run EXPLAIN QUERY PLAN on a bookings\u2192booking_seats query for the show.",
+      "CREATE INDEX on booking_seats(booking_id) (or equivalent).",
+      "Save plan notes and DDL; apply the index on ShowSpot."
     ],
-    "overview": "Add an Index: Speed Up Search",
-    "brief": "Add an Index: Speed Up Search",
-    "solution": "## 1. See the problem\n\nUse the customer id from your ticket:\n\n```sql\nEXPLAIN ANALYZE\nSELECT id, status, total, created_at FROM orders WHERE customer_id = 1234;\n```\n\n```text\nSeq Scan on orders  (cost=0.00..6197.00 rows=120 ...)\n  Filter: (customer_id = 1234)\n  Rows Removed by Filter: 299880\nExecution Time: ~30 ms\n```\n\n`Seq Scan` means Postgres read every row. `Rows Removed by Filter` shows how much work was thrown away.\n\n## 2. Create the index\n\n```sql\nCREATE INDEX idx_orders_customer_id ON orders (customer_id);\n```\n\nCheck it exists:\n\n```sql\n\\d orders\n```\n\n## 3. See the fix\n\n```sql\nEXPLAIN ANALYZE\nSELECT id, status, total, created_at FROM orders WHERE customer_id = 1234;\n```\n\n```text\nBitmap Heap Scan on orders ...\n  ->  Bitmap Index Scan on idx_orders_customer_id\n        Index Cond: (customer_id = 1234)\nExecution Time: ~0.2 ms\n```\n\nIf the planner still seq-scans (rare on a fresh table), run `ANALYZE orders;` so it has fresh statistics.\n\n## Trade-offs\n\n- Indexes speed up reads on that column and slow down writes slightly (each `INSERT`/`UPDATE` maintains them) and use disk.\n- Index the columns you filter, join, or sort on a lot, not every column.\n\nThen **Submit**.\n",
+    "overview": "EXPLAIN the seat-map query and index booking_seats for selective lookups.",
+    "brief": "Diagnose seat-map plan; index booking_seats.",
+    "solution": "# Solution \u2014 Find Why the Seat Map Is Slow\n\nRun `EXPLAIN (ANALYZE, BUFFERS)` on the seat-map query. Add an index that matches the join/filter (often on `booking_seats(booking_id)` / show linkage via bookings). Re-EXPLAIN to confirm an index scan.\n",
     "idLabel": "12",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

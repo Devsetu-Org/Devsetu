@@ -1,12 +1,3 @@
-# Two Organisers, One Fixture
+# Two Tabs Editing One Trip
 
-Last-write-wins wiped a venue change. Add optimistic concurrency with `ETag` / `If-Match`.
-
-## Rules
-
-- GET and successful PATCH return `ETag`
-- PATCH without `If-Match` → **428**
-- Stale `If-Match` → **412** (no write)
-- Matching tag → apply patch, rotate ETag
-
-Match: `m_seed`. Edit, then **Submit**.
+Add `ETag` / `If-Match` (**412** / **428**) on trip and stop writes and `If-None-Match` (**304**) on stop-list polls. Expose `ETag` to the browser.

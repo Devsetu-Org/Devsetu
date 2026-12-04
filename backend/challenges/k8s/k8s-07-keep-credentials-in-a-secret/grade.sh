@@ -15,14 +15,14 @@ pass() {
   exit 0
 }
 
-CM="order-processor-config"
-SEC="order-processor-secrets"
-DEPLOY="order-processor-deploy"
+CM="order-svc-config"
+SEC="order-svc-secrets"
+DEPLOY="order-svc-deploy"
 WANT_REPLICAS="3"
-WANT_IMAGE="devsetu/order-processor:v1.2"
-WANT_CONTAINER="order-processor"
+WANT_IMAGE="devsetu/order-svc:v1.2"
+WANT_CONTAINER="order-svc"
 WANT_PORT="8000"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 WANT_VERSION="v1.2"
 WANT_KEY_B64="cWItbGl2ZS1nYXRld2F5LWtleS0yMDI2"
 
@@ -73,8 +73,8 @@ for p in $PORTS; do [[ "$p" == "$WANT_PORT" ]] && FOUND_PORT=1; done
 [[ "$FOUND_PORT" -eq 1 ]] || fail "containerPort must include ${WANT_PORT}"
 
 SPEC_JSON="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o json 2>/dev/null || true)"
-echo "$SPEC_JSON" | grep -q "order-processor-config" || fail "deployment must reference ConfigMap ${CM}"
-echo "$SPEC_JSON" | grep -q "order-processor-secrets" || fail "deployment must reference Secret ${SEC}"
+echo "$SPEC_JSON" | grep -q "order-svc-config" || fail "deployment must reference ConfigMap ${CM}"
+echo "$SPEC_JSON" | grep -q "order-svc-secrets" || fail "deployment must reference Secret ${SEC}"
 # PAYMENT_API_KEY from secret
 HAS_SECRET_ENV=0
 while IFS= read -r line; do

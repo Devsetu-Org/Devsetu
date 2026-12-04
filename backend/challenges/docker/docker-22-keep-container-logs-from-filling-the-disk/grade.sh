@@ -6,9 +6,9 @@ conf=/etc/docker/daemon.json
 
 wait_docker
 
-need_answer chatty-log-path "where notifier-chatty's log file lives on the box"
+[[ -n "$(answer chatty-log-path)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer chatty-log-path)" == "$(in_box 'cat /root/.lab/log-path')" ]] \
-  || fail "~/answers/chatty-log-path is not notifier-chatty's log file (docker inspect -f '{{.LogPath}}')"
+  || fail "Investigation chatty-log-path is not notifier-chatty's log file (docker inspect -f '{{.LogPath}}')"
 ! container_exists notifier-chatty || fail "remove notifier-chatty (and its 40 MB log with it)"
 ok "found and removed the chatty container's log"
 

@@ -1,3 +1,3 @@
-# Solution — Proto evolution
+# Solution — Query Trips with GraphQL
 
-Add `bool is_captain = 5;` (new number). Include captain in JSON responses. Write `answers/proto-evolution.md` explaining that reusing field `3` would decode batting_order as a bool on old/new clients and corrupt the wire.
+Wire a small schema (`trip(id)` → name + stops) at the planted GraphQL path and resolve from `store.py`. Unknown id → GraphQL error or null. Do not break REST `/trips`.

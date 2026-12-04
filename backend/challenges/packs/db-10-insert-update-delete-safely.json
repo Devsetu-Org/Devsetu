@@ -2,17 +2,17 @@
   "id": "db-10-insert-update-delete-safely",
   "number": 629,
   "finalized": true,
-  "title": "INSERT, UPDATE, DELETE Safely",
-  "description": "**SITUATION:**\n\nOps has three data fixes for `orders`: a phone order to add, one order to confirm, and cancelled orders to retire. Do them in `psql` so each statement touches exactly the rows it should.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. `INSERT` the phone order from the ticket with `RETURNING id`, and save the id to `~/answers/new_order_id.txt`.\n2. `UPDATE` the one order named in the ticket to `confirmed`.\n3. Soft-delete every cancelled order by setting `deleted_at` (no `DELETE`).\n\n**SPEC:**\n\n- New order: ticket customer, `status = 'pending'`, ticket total\n- `~/answers/new_order_id.txt` contains the id returned by `RETURNING`\n- The named order has `status = 'confirmed'`; no other order changes status\n- All `cancelled` orders have `deleted_at` set; non-cancelled orders keep `deleted_at IS NULL`\n- No row is physically removed\n- Graded on the database state\n",
-  "difficulty": "L1",
+  "title": "Refund a Booking All or Nothing",
+  "description": "**SITUATION:**\n\nA customer was charged for booking `book_refund_me`, then ops cancelled them at the door. Finance needs a clean **refund**: insert a `refunds` row, mark payment `pay_refund_target` as **refunded**, mark the booking **refunded**, and delete its `booking_seats` so those seats can sell again.\n\nIf you insert the refund and then fail before freeing seats, money and inventory disagree. A **transaction** groups several writes so they **commit** together or **roll back** together \u2014 all or nothing.\n\nSave the script under `~/answers/refund.sql` and apply it. Use `BEGIN` \u2026 `COMMIT` (and `ROLLBACK` if you are practising a failure path).\n\n**YOUR TASK:**\n\n1. In one transaction for `book_refund_me`: insert a refund, set the payment and booking to `refunded`, and delete `booking_seats` for that booking.\n2. Leave other bookings and payments untouched.\n",
+  "difficulty": "L2",
   "tags": [
-    "databases",
-    "l1",
+    "l2",
     "sql",
-    "insert",
-    "update",
-    "soft-delete",
-    "returning"
+    "transaction",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-your-first-writes"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -22,22 +22,293 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "`INSERT INTO orders (customer_id, status, total) VALUES (...) RETURNING id;`",
-      "`UPDATE orders SET status = 'confirmed' WHERE id = ...;` should report `UPDATE 1`.",
-      "`UPDATE orders SET deleted_at = now() WHERE status = 'cancelled' AND deleted_at IS NULL;`"
+      "BEGIN; INSERT refunds; UPDATE payments; UPDATE bookings; DELETE booking_seats; COMMIT;",
+      "Payment id is `pay_refund_target`; amount 35000 cents.",
+      "Save to `~/answers/refund.sql` and apply it against the ShowSpot Postgres database."
     ],
-    "overview": "INSERT, UPDATE, DELETE Safely",
-    "brief": "INSERT, UPDATE, DELETE Safely",
-    "solution": "Read your ticket for the customer, total, order number.\n\n```bash\npsql\n```\n\n## 1. INSERT ... RETURNING\n\n```sql\nINSERT INTO orders (customer_id, status, total)\nVALUES (17, 'pending', 640)\nRETURNING id;\n```\n\n`RETURNING` hands back the generated id without a second query. Save just the number:\n\n```bash\necho 221 > ~/answers/new_order_id.txt\n```\n\n## 2. UPDATE exactly one row\n\nLook first:\n\n```sql\nSELECT id, status FROM orders WHERE id = 57;\n```\n\nThen change it:\n\n```sql\nUPDATE orders SET status = 'confirmed' WHERE id = 57 RETURNING id, status;\n```\n\nYou should see `UPDATE 1`. If you see anything else, `ROLLBACK` if you opened a transaction.\n\n## 3. Soft delete\n\n```sql\nBEGIN;\nSELECT count(*) FROM orders WHERE status = 'cancelled' AND deleted_at IS NULL;\nUPDATE orders SET deleted_at = now()\nWHERE status = 'cancelled' AND deleted_at IS NULL;\n-- check the row count Postgres reports, then:\nCOMMIT;\n```\n\nA soft delete keeps the row (history, refunds, audits) and hides it from the app with a timestamp. `DELETE FROM orders ...` would lose that history.\n\n## 4. Verify\n\n```sql\nSELECT count(*) FROM orders WHERE status = 'cancelled' AND deleted_at IS NULL;  -- 0\nSELECT count(*) FROM orders WHERE status <> 'cancelled' AND deleted_at IS NOT NULL;  -- 0\n```\n\nThen **Submit**.\n",
+    "overview": "Refund a booking all or nothing in one transaction.",
+    "brief": "BEGIN\u2026COMMIT across refunds, payments, bookings, booking_seats.",
+    "solution": "# Solution \u2014 Refund a Booking All or Nothing\n\n```sql\nBEGIN;\nINSERT INTO refunds (id, booking_id, payment_id, amount_cents, created_at) VALUES (...);\nUPDATE payments SET status = 'refunded' WHERE booking_id = :id;\nUPDATE bookings SET status = 'refunded' WHERE id = :id;\nDELETE FROM booking_seats WHERE booking_id = :id;\nCOMMIT;\n```\n",
     "idLabel": "10",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

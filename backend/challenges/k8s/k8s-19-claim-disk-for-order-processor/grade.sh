@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade k8s-19-claim-disk-for-order-processor — PVC pins platform PV + Order Processor mount.
+# Grade k8s-19-claim-disk-for-order-processor — PVC pins platform PV + Order-svc mount.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -16,7 +16,7 @@ pass() {
 }
 
 PVC="order-archive-pvc"
-DEP="order-processor-deploy"
+DEP="order-svc-deploy"
 EXPECTED_PV="order-archive-pv-${LEARNER_NS}"
 
 kubectl -n "$LEARNER_NS" get pvc "$PVC" >/dev/null 2>&1 || fail "pvc/${PVC} not found"

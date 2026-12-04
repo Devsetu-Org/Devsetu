@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seeds the order box: an installed order-processor (release marker, config, logs)
+# Seeds the order-svc host: an installed order-svc (release marker, config, logs)
 # with per-session values, so answers cannot be copied between learners.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
@@ -8,13 +8,13 @@ port="$((8000 + RANDOM % 900))"
 big="orders-2026-09-$(printf '%02d' $((RANDOM % 28 + 1))).log"
 
 box_script <<EOF
-install -d -m 755 /opt/order-processor/bin /etc/order-processor /var/log/order-processor
-printf '%s\n' '#!/bin/sh' 'echo "order-processor $version"' > /opt/order-processor/bin/order-processor
-chmod 755 /opt/order-processor/bin/order-processor
-echo "$version" > /opt/order-processor/.release
+install -d -m 755 /opt/order-svc/bin /etc/order-svc /var/log/order-svc
+printf '%s\n' '#!/bin/sh' 'echo "order-svc $version"' > /opt/order-svc/bin/order-svc
+chmod 755 /opt/order-svc/bin/order-svc
+echo "$version" > /opt/order-svc/.release
 
-cat > /etc/order-processor/app.conf <<'CONF'
-# order-processor configuration
+cat > /etc/order-svc/app.conf <<'CONF'
+# order-svc configuration
 [server]
 host = 0.0.0.0
 port = $port
@@ -24,7 +24,7 @@ url = amqp://queue.internal:5672
 prefetch = 20
 CONF
 
-cd /var/log/order-processor
+cd /var/log/order-svc
 rm -f ./*.log
 for d in 03 07 11 15 19 23; do
   f="orders-2026-09-\$d.log"
@@ -37,6 +37,7 @@ for i in \$(seq 1 600); do
 done > "$big"
 chmod 644 ./*.log
 
-rm -rf /home/learner/notes
+install -d -o learner -g learner -m 755 /home/learner/answers
+rm -rf /home/learner/notes /home/learner/answers/*
 EOF
-ok "order box seeded"
+ok "order-svc host seeded"

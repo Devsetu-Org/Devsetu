@@ -1,0 +1,24 @@
+---
+description: Keep DE Spark blog explanations generic — never lean on lab/challenge storylines
+globs: frontend/src/constants/sparkDeReadings.ts
+alwaysApply: false
+---
+
+# DE Spark blogs: generic scenarios only
+
+Companion to `.cursor/rules/spark-de-blogs.mdc`. Same bar as Git generic-scenarios.
+
+## Do not use in body, lede, figures, or callouts
+
+- Challenge / lab plot: Vesper, District, Helix, Analytics-as-ticket-copy, planted overnight-sales puzzle answers.
+- Lab-matching columns/setups a student could copy-paste as the grade path: exact `store_id` skew recipes, `AUDIT-*` seed hunts, identical fee-settlement ticket names.
+- Phrases that assume the reader is inside a challenge inside concept sections (“in this lab you will…”).
+- Wiring teaching examples to challenge IDs beyond Related labs metadata.
+
+## Use instead
+
+- Generic pipeline situations: “overnight orders drop”, “you and Finance”, “a catalog dimension”, “a morning dashboard window”.
+- Neutral names with **different** values from the labs: `region_id`, `sku`, `line_total`, `catalog`, `category_name`, `dt=2026-03-01`.
+- Point to labs only at the edge: `relatedLabs`, or one sentence like “Practice this in the next lab.”
+
+`relatedLabs` / `gatedByChallengeId` metadata may still reference challenge IDs — that is wiring, not teaching narrative.

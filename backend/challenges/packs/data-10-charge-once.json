@@ -1,0 +1,52 @@
+{
+  "id": "data-10-charge-once",
+  "number": 672,
+  "finalized": false,
+  "title": "Charge Each Booking Only Once",
+  "description": "**SITUATION:**\n\nPayments flake. The mobile client times out, retries, and without protection ShowSpot captures the card twice for one booking \u2014 two rows in `payments`, one furious email to support.\n\n**Idempotency** means the same logical charge can be safely retried: the client sends an `Idempotency-Key` header. First success stores the outcome under that key. A retry with the same key and same body replays that outcome and must not insert a second payment. Same key with a different body is a conflict (**409**). No key at all is a client error (**400**).\n\nWire `POST /bookings/:id/charge` so Submit's missing-key and replay cases behave.\n\n**YOUR TASK:**\n\n1. Require `Idempotency-Key` on charge \u2014 missing key \u2192 **400**.\n2. Same key + same body \u2192 replay the first success; still one payment row.\n3. Same key + different body \u2192 **409**.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-opening-day",
+    "idempotent-charge"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Persist idempotency_key (unique) with the payment / response.",
+      "Missing header \u2192 400; replay identical retry \u2192 same outcome, one row.",
+      "Submit charges without a key, then retries with the same key."
+    ],
+    "overview": "Idempotent payment capture \u2014 retries must not double-charge.",
+    "brief": "Idempotency-Key on charge; replay or conflict.",
+    "solution": "# Solution \u2014 Charge Each Booking Only Once\n\nRequire `Idempotency-Key`. On first success, persist payment + key + response. Replay on same key+body. Conflict on same key+different body. Missing key \u2192 **400**.\n",
+    "idLabel": "10",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/repo.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

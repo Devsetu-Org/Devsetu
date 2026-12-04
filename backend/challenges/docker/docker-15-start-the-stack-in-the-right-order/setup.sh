@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# ~/order-stack with a schema migration job, the slow-booting order-processor build and
+# ~/order-stack with a schema migration job, the slow-booting order-svc build and
 # notification-service. The given compose.yaml starts everything at once and gives
-# order-processor a healthcheck too impatient for its 25 s boot.
+# order-svc a healthcheck too impatient for its 25 s boot.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull devsetu/slow-order-processor:1.0 devsetu/notification-service:v1.1 alpine:3.20
+prepull devsetu/slow-order-svc:1.0 devsetu/notification-service:v1.1 alpine:3.20
 
 box_script <<'EOF'
 rm -rf /home/learner/order-stack /tmp/migrate
@@ -36,8 +36,8 @@ services:
     volumes:
       - schema:/schema
 
-  order-processor:
-    image: devsetu/slow-order-processor:1.0
+  order-svc:
+    image: devsetu/slow-order-svc:1.0
     restart: unless-stopped
     ports:
       - "8080:8000"
@@ -55,7 +55,7 @@ services:
     image: devsetu/notification-service:v1.1
     restart: unless-stopped
     depends_on:
-      - order-processor
+      - order-svc
 
 volumes:
   schema:

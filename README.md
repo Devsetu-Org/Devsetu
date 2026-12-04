@@ -59,7 +59,7 @@ The app host is one EC2 instance: nginx, the API, Postgres, and Redis. See [depl
 
 ### Tracks
 
-**DevOps Engineer** is the open track. Labs run on a shared payments system (`order-processor`, `payment-handler`, `notification-service`). The ordered list is `frontend/src/constants/playCatalog.ts`.
+**DevOps Engineer** is the open track. Labs run on a shared payments system (`order-svc`, `payment-handler`, `notification-service`). The ordered list is `frontend/src/constants/playCatalog.ts`.
 
 | Path | What is open |
 | --- | --- |
@@ -77,7 +77,6 @@ The chaptered builds are in `frontend/src/fixtures/projectModules/`. They stay c
 | --- | --- |
 | LSM tree | A log-structured merge engine. Go, Python, and C++. |
 | B-tree | A B+ tree storage engine in Go: pager, tree, write-ahead log, buffer pool. |
-| Consensus | Raft in Go: election, replication, commit, persistence, and a small client. |
 | Query engine | A small SQL engine in Go: lexer, parser, catalog, and executor. |
 | Cinder | A key-value store, planned as a major. `status` is `planned` in `frontend/src/constants/projects.ts`. |
 

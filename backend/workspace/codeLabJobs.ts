@@ -49,6 +49,9 @@ function walkFiles(dir: string, prefix: string, out: Record<string, string>): vo
   if (!fs.existsSync(dir)) return;
   for (const name of fs.readdirSync(dir)) {
     if (name === '.' || name === '..') continue;
+    // Keep bytecode / caches out of the IDE tree.
+    if (name === '__pycache__' || name === '.pytest_cache' || name === 'node_modules') continue;
+    if (name.endsWith('.pyc') || name.endsWith('.pyo')) continue;
     const full = path.join(dir, name);
     const rel = prefix ? `${prefix}/${name}` : name;
     const st = fs.statSync(full);

@@ -6,7 +6,7 @@ limits() { inspect "$1" '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{if .H
 
 wait_docker
 
-for c in report-big report-small order-processor; do
+for c in report-big report-small order-svc; do
   container_exists "$c" || fail "no container named $c"
 done
 [[ "$(inspect report-big '{{.Config.Image}}')" == quickbyte/report-builder:1.0 ]] || fail "report-big must run quickbyte/report-builder:1.0"
@@ -16,8 +16,8 @@ read -r mem _ _ <<<"$(limits report-big)"
 (( mem == 128 * mib )) || fail "report-big needs a 128 MiB memory limit (--memory 128m)"
 [[ "$(inspect report-big '{{.State.Status}} {{.State.OOMKilled}} {{.State.ExitCode}}')" == "exited true 137" ]] \
   || fail "report-big should have been killed for running out of memory (docker inspect: State.OOMKilled); it is $(inspect report-big '{{.State.Status}}, OOMKilled={{.State.OOMKilled}}, exit {{.State.ExitCode}}')"
-need_answer report-big-exit-code "the exit code report-big stopped with"
-[[ "$(answer report-big-exit-code)" == 137 ]] || fail "~/answers/report-big-exit-code is not report-big's exit code"
+[[ -n "$(answer report-big-exit-code)" ]] || fail "Fill every field in the Investigation tab, then Submit"
+[[ "$(answer report-big-exit-code)" == 137 ]] || fail "Investigation report-big-exit-code is not report-big's exit code"
 ok "report-big hit its 128 MiB limit and was OOM-killed (137)"
 
 read -r mem cpus pids <<<"$(limits report-small)"
@@ -30,13 +30,13 @@ read -r mem cpus pids <<<"$(limits report-small)"
 dk logs report-small 2>&1 | grep -q '^report done' || fail "report-small didn't print 'report done'"
 ok "report-small fits in 128 MiB with 0.5 CPU and 64 PIDs"
 
-read -r mem cpus pids <<<"$(limits order-processor)"
-[[ "$(inspect order-processor '{{.Config.Image}}')" == devsetu/order-processor:v1.2 ]] || fail "order-processor must run devsetu/order-processor:v1.2"
-(( mem == 256 * mib )) || fail "order-processor needs --memory 256m"
-(( cpus == 1000000000 )) || fail "order-processor needs --cpus 1"
-(( pids == 128 )) || fail "order-processor needs --pids-limit 128"
-[[ "$(container_state order-processor)" == running ]] || fail "order-processor is not running"
-[[ "$(published_port order-processor 8000)" == 8080 ]] || fail "publish order-processor on 8080"
-ok "order-processor runs with 256 MiB, 1 CPU, 128 PIDs"
+read -r mem cpus pids <<<"$(limits order-svc)"
+[[ "$(inspect order-svc '{{.Config.Image}}')" == devsetu/order-svc:v1.2 ]] || fail "order-svc must run devsetu/order-svc:v1.2"
+(( mem == 256 * mib )) || fail "order-svc needs --memory 256m"
+(( cpus == 1000000000 )) || fail "order-svc needs --cpus 1"
+(( pids == 128 )) || fail "order-svc needs --pids-limit 128"
+[[ "$(container_state order-svc)" == running ]] || fail "order-svc is not running"
+[[ "$(published_port order-svc 8000)" == 8080 ]] || fail "publish order-svc on 8080"
+ok "order-svc runs with 256 MiB, 1 CPU, 128 PIDs"
 
 pass "every container on the box has limits"

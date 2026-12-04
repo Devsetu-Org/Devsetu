@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade k8s-06-config-without-rebuilding-images — ConfigMap + Order Processor Deployment.
+# Grade k8s-06-config-without-rebuilding-images — ConfigMap + Order-svc Deployment.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -15,13 +15,13 @@ pass() {
   exit 0
 }
 
-CM="order-processor-config"
-DEPLOY="order-processor-deploy"
+CM="order-svc-config"
+DEPLOY="order-svc-deploy"
 WANT_REPLICAS="3"
-WANT_IMAGE="devsetu/order-processor:v1.2"
-WANT_CONTAINER="order-processor"
+WANT_IMAGE="devsetu/order-svc:v1.2"
+WANT_CONTAINER="order-svc"
 WANT_PORT="8000"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 WANT_VERSION="v1.2"
 
 if ! kubectl -n "$LEARNER_NS" get cm "$CM" >/dev/null 2>&1; then
@@ -64,7 +64,7 @@ for p in $PORTS; do [[ "$p" == "$WANT_PORT" ]] && FOUND_PORT=1; done
 
 # ConfigMap must be referenced as env (envFrom or valueFrom)
 SPEC_JSON="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o json 2>/dev/null || true)"
-echo "$SPEC_JSON" | grep -q "order-processor-config" || fail "deployment must reference ConfigMap ${CM} for environment injection"
+echo "$SPEC_JSON" | grep -q "order-svc-config" || fail "deployment must reference ConfigMap ${CM} for environment injection"
 # Ensure each key appears somehow in env wiring OR envFrom covers all
 ENVFROM="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{.spec.template.spec.containers[0].envFrom[*].configMapRef.name}' 2>/dev/null || true)"
 if [[ "$ENVFROM" != *"$CM"* ]]; then

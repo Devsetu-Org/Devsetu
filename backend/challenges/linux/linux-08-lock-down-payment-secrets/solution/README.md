@@ -1,17 +1,4 @@
-# Solution — Lock Down Payment Secrets
-
-Everything under the payment-handler install is owned by `learner` and world-writable (`777` / `666`). Fix **ownership** with `chown`, **modes** with `chmod`, and give `learner` group access with `usermod -aG`. You need `sudo` for all of it — only root can give files away.
-
-Docs: `man chmod` · `man chown` · `man usermod`
-
-## Read the current state
-
-```bash
-ls -la /etc/payment-handler /var/log/payment-handler /opt/payment-handler/bin
-stat /etc/payment-handler/secrets.env
-id payment-handler
-getent group payments
-```
+Everything under the payment-handler install is owned by `learner` and world-writable. Fix **ownership** with `chown`, **modes** with `chmod`, and give `learner` group access with `usermod -aG`. You need `sudo` for all of it — only root can give files away.
 
 Mode digits are **owner / group / others**, each a sum of `r=4 w=2 x=1`. On a **directory**, `x` means "may enter" and `r` means "may list".
 
@@ -20,6 +7,14 @@ Mode digits are **owner / group / others**, each a sum of `r=4 w=2 x=1`. On a **
 | `750` | owner rwx, group r-x, others nothing |
 | `640` | owner rw-, group r--, others nothing |
 | `600` | owner rw-, nobody else |
+
+## Read the current state
+
+```bash
+ls -la /etc/payment-handler /var/log/payment-handler /opt/payment-handler/bin
+id payment-handler
+getent group payments
+```
 
 ## Config directory and files
 
@@ -54,15 +49,15 @@ sudo chmod 640 /var/log/payment-handler/payment-handler.log
 
 ```bash
 sudo usermod -aG payments learner
-id learner                      # payments listed (takes effect on next login)
+id learner
 ```
 
-Group membership only applies to new sessions. Test it without logging out:
+Group membership only applies to new sessions. Test without logging out:
 
 ```bash
-sg payments -c 'cat /etc/payment-handler/secrets.env'     # works
-sg payments -c 'cat /etc/payment-handler/signing.key'     # Permission denied
-sudo -u nobody ls /etc/payment-handler                     # Permission denied
+sg payments -c 'cat /etc/payment-handler/secrets.env'
+sg payments -c 'cat /etc/payment-handler/signing.key'
+sudo -u nobody ls /etc/payment-handler
 ```
 
 Then **Submit**.

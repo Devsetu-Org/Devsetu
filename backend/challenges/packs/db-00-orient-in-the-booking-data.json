@@ -1,0 +1,326 @@
+{
+  "id": "db-00-orient-in-the-booking-data",
+  "number": 605,
+  "finalized": true,
+  "title": "Get Oriented in the Booking Database",
+  "description": "**SITUATION:**\n\nYou just joined **ShowSpot** as a backend intern. ShowSpot sells cinema and event tickets; customers book in the app, and `booking-service` writes bookings, seats, and payments into the booking database. That database holds about the last year of booking history. Before support asks you for multi-table answers, your first job is simpler: **open the database, see what is there, and practice reading rows**.\n\nOpen the **Schema** tab for column layouts, or the **ER Diagram** tab for how ShowSpot tables connect. You will still query **one table at a time** in this lab \u2014 the map is so you know what the ids point at.\n\nYou land in `psql`. Meta-commands like `\\dt` and `\\d tablename` show structure (including primary and foreign keys). `SELECT` asks for columns; `WHERE` keeps only matching rows. Do **not** join tables yet \u2014 one table at a time.\n\nSupport left a short orientation checklist. Explore in the shell, fill the **Investigation** form with what you find (including what a primary key and a foreign key point at), and write your final movie list in the **SQL** tab (`query.sql` \u2014 already open; it autosaves). Read-only \u2014 do not change any rows.\n\n**YOUR TASK:**\n\n1. List the tables and peek at a few (`\\dt`, `SELECT \u2026 LIMIT \u2026`) so you know venues, movies, customers, and bookings exist.\n2. Record in **Investigation**: how many venues there are; the venue name in Hyderabad; the customer name for phone `9876543210`; how many bookings have status `cancelled`; the **primary key** on `bookings`; which table `bookings.show_id` references; which table `seats.venue_id` references; the runtime (minutes) of movie `Neon Express`.\n3. In the **SQL** tab, write a query that returns every movie's `id`, `title`, and `runtime_min`, ordered by `title` (saved as `query.sql`).\n4. Leave the database unchanged.\n",
+  "difficulty": "L0",
+  "tags": [
+    "l0",
+    "sql",
+    "select",
+    "where",
+    "investigation",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-first-week-with-the-data"
+  ],
+  "category": "databases",
+  "sandboxType": "linux",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "Schema tab lists every table. Use the ER Diagram tab (or Open ER diagram) for the full entity\u2013relationship map \u2014 click a table to see PK / FK notes.",
+      "You land in psql on database showspot. Try \\dt and \\d venues (or customers, movies, bookings, seats).",
+      "Investigation: COUNT venues; venue WHERE city = 'Hyderabad'; customer WHERE phone; COUNT cancelled bookings; Keys step (bookings PK, show_id \u2192 ?, venue_id \u2192 ?); runtime for Neon Express. One table at a time.",
+      "SQL tab \u2192 query.sql: SELECT id, title, runtime_min FROM movies ORDER BY title; \u2014 no JOIN. Incomplete Investigation fails on Submit."
+    ],
+    "overview": "Orient in ShowSpot: explore tables, fill Investigation, write a basic SELECT in the SQL tab (query.sql).",
+    "brief": "First look at the booking database \u2014 Investigation plus query.sql in the SQL tab.",
+    "solution": "# Solution \u2014 Get Oriented in the Booking Database\n\nYou are in **`psql`** on the ShowSpot Postgres database (`showspot`). This shift is about **seeing** the data, not joining it.\n\nUseful meta-commands (psql):\n\n| Command | What it does |\n| --- | --- |\n| `\\dt` | Lists tables |\n| `\\d tablename` | Describes one table (columns, types, PK / FK) |\n| `\\x` | Toggles expanded display |\n\n## Explore (Investigation)\n\n```sql\n\\dt\n\\d venues\n\\d customers\n\\d movies\n\\d bookings\n\\d seats\n\nSELECT COUNT(*) FROM venues;\n-- 3\n\nSELECT id, name, city FROM venues;\nSELECT name FROM venues WHERE city = 'Hyderabad';\n-- Forum Screens\n\nSELECT name FROM customers WHERE phone = '9876543210';\n-- Ria Mehta\n\nSELECT COUNT(*) FROM bookings WHERE status = 'cancelled';\n-- 3\n```\n\n### Keys (primary & foreign)\n\nA **primary key** uniquely identifies a row. A **foreign key** is a column that stores another table\u2019s primary key so rows can link later (you still do not JOIN in this lab).\n\n```text\n\\d bookings\n-- Primary key: id\n-- Foreign keys include show_id \u2192 shows(id), customer_id \u2192 customers(id)\n\n\\d seats\n-- Foreign key: venue_id \u2192 venues(id)\n```\n\nOr open the **Schema** / **ER Diagram** tabs: PK is marked on `id`; FK notes say `FK \u2192 shows` / `FK \u2192 venues`.\n\nInvestigation answers for Keys:\n\n| Field | Answer |\n| --- | --- |\n| Primary key on `bookings` | `id` |\n| `bookings.show_id` points at | `shows` |\n| `seats.venue_id` points at | `venues` |\n\n```sql\nSELECT runtime_min FROM movies WHERE title = 'Neon Express';\n-- 128\n```\n\nFill every **Investigation** field.\n\n## SQL tab \u2014 `query.sql`\n\nIn the **SQL** tab (autosaves to `~/answers/query.sql`), list every movie:\n\n```sql\nSELECT id, title, runtime_min\nFROM movies\nORDER BY title;\n```\n\nSubmit checks Investigation against the seeded database and runs `query.sql`.\n",
+    "idLabel": "00",
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
+  },
+  "platformSpec": {
+    "box": {
+      "hostname": "dev-box",
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
+    },
+    "setup": {
+      "script": "setup.sh"
+    },
+    "grade": {
+      "script": "grade.sh",
+      "timeoutSeconds": 90
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

@@ -8,7 +8,7 @@ Docs: [Compose file reference](https://docs.docker.com/reference/compose-file/) 
 
 ```bash
 cd ~/order-stack
-cat order-processor.env      # the settings ops gave you
+cat order-svc.env      # the settings ops gave you
 nano compose.yaml
 ```
 
@@ -25,12 +25,12 @@ services:
       retries: 3
       start_period: 5s
 
-  order-processor:
-    image: devsetu/order-processor:v1.2
+  order-svc:
+    image: devsetu/order-svc:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"
-    env_file: order-processor.env
+    env_file: order-svc.env
     networks: [orders-net]
     depends_on:
       payment-handler:
@@ -40,11 +40,11 @@ networks:
   orders-net:
 ```
 
-- **Project**: Compose names everything after the folder, `order-stack`. Containers become `order-stack-order-processor-1`, the network `order-stack_orders-net`.
-- **Service names are DNS names** on the network. order-processor reaches `http://payment-handler:8000` with no IPs and no `/etc/hosts`.
-- **Only order-processor has `ports:`**. payment-handler is reachable from orders-net but not from outside the box. Publish only what users need.
+- **Project**: Compose names everything after the folder, `order-stack`. Containers become `order-stack-order-svc-1`, the network `order-stack_orders-net`.
+- **Service names are DNS names** on the network. order-svc reaches `http://payment-handler:8000` with no IPs and no `/etc/hosts`.
+- **Only order-svc has `ports:`**. payment-handler is reachable from orders-net but not from outside the box. Publish only what users need.
 - **`env_file`** keeps settings (and the API key) out of `compose.yaml`, so the file can be committed and shared.
-- **`depends_on` with `condition: service_healthy`** starts order-processor only once payment-handler's healthcheck passes. Plain `depends_on` only waits for the container to *start*, not for the app to be ready.
+- **`depends_on` with `condition: service_healthy`** starts order-svc only once payment-handler's healthcheck passes. Plain `depends_on` only waits for the container to *start*, not for the app to be ready.
 - **`restart: unless-stopped`**: restart after crashes and reboots, but not if you stopped it on purpose.
 
 ## Bring it up
@@ -52,8 +52,8 @@ networks:
 ```bash
 docker compose config        # validate, and show the file with env_file values resolved
 docker compose up -d
-docker compose ps            # payment-handler (healthy), then order-processor Up
-docker compose logs -f order-processor     # Ctrl+C to stop following
+docker compose ps            # payment-handler (healthy), then order-svc Up
+docker compose logs -f order-svc     # Ctrl+C to stop following
 ```
 
 ## Try it
@@ -62,7 +62,7 @@ docker compose logs -f order-processor     # Ctrl+C to stop following
 curl http://127.0.0.1:8080/health
 curl -s -X POST http://127.0.0.1:8080/orders -H 'Content-Type: application/json' \
   -d '{"items":["chai"],"total":99}'
-docker compose exec order-processor python -c \
+docker compose exec order-svc python -c \
   "import urllib.request; print(urllib.request.urlopen('http://payment-handler:8000/health').read())"
 curl http://127.0.0.1:8000/health          # fails: payment-handler isn't published
 ```
@@ -70,7 +70,7 @@ curl http://127.0.0.1:8000/health          # fails: payment-handler isn't publis
 ## Day-2 commands
 
 ```bash
-docker compose restart order-processor
+docker compose restart order-svc
 docker compose down          # stop and remove containers + network (named volumes stay)
 docker compose up -d         # back again, identical
 ```

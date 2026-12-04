@@ -1,0 +1,51 @@
+---
+description: Structuring and voice rules for Docker track blogs (B0+)
+globs: frontend/src/constants/dockerReadings.ts,frontend/src/components/DockerReadingAnims.tsx
+alwaysApply: false
+---
+
+# Docker blogs (DevOps Engineer track)
+
+Apply when editing Docker reading copy or blog figures. Audience is beginners who finished Linux; scope stays teaching-complete, language stays plain. Curriculum and lab clubbing live in `docs/docker-blogs-curriculum.md`.
+
+## Voice
+
+- Prefer everyday words over jargon. Introduce the idea first, then the Docker term (`frozen template` → later `image`; `the app's own small world` → later `namespace`).
+- Lede under the title sets *why / what this post covers* — never open with commands that belong later in the series.
+- When a code sample introduces an opaque flag or path (`-p 127.0.0.1:8080:8000`, `--cap-drop`, `/var/lib/docker`, exit `137`), explain each part in plain language next to the sample.
+- **Code blocks: max 3–4 commands** (Dockerfile / compose snippets: keep under ~12 lines). Blank line between commands. Comment each non-obvious line.
+- Link back to Linux ideas the reader already knows (processes, signals, users, mounts, ports) instead of re-teaching them.
+
+## Structure
+
+- **Concept blogs, never lab mirrors.** A blog teaches an idea in depth (how it works, why it exists, what goes wrong). It never walks a specific lab, bug or graded task, and never has a capstone/incident write-up of its own.
+- One blog per topic, clubbing adjacent labs — never one blog per lab.
+- One job per `h2`: one question, one answer.
+- **Free-flowing narrative.** Each section opens from the question the previous one left, and its last paragraph hands off to the next. Start from the problem, then the idea, then the Docker term (B0 is the model: app is more than code → a container is a fenced process → image vs container → not a VM → what `docker run` does).
+- **Explain → figure → practice takeaway.**
+- **Figures: 2 animations per blog (the B0 opener may use up to 4), at most 1 static image.** Use the animation names planned in the curriculum doc.
+- **Callout boxes: max 2 per blog**, body 2–3 sentences (rule + why + what to do).
+- Takeaways: 3–4 concrete bullets in beginner language.
+- Next-step sections are a short bridge paragraph only.
+
+## Diagrams (`DockerReadingAnims`)
+
+- Same dark primer / brand-green language as Git and Linux.
+- Labels match the reader's world: `Your laptop`, `Host`, `Image v2`, `Container`, `Registry` — not raw IDs or hashes without a gloss.
+- Every animation teaches one idea in one of two shapes: a visible **asymmetry** (bad vs good, before vs after) or a **journey** (numbered steps lighting up in order, like `docker run` going client → engine → registry → host).
+- Caption restates the idea in one skimmable sentence; the thesis line above the figure says it in plain words.
+- Motion only when it teaches; still mode must remain readable.
+- The default (non-animated) styles are the finished frame. Animate only under `.docker-motion:not(.git-motion--still)`, one keyframe per sequential step. Don't put the shared `gm-phase-*` classes on whole panels: they blank the panel for part of every loop.
+
+## Examples
+
+```text
+❌ Lede: Run docker run -d --name x -p 8080:8000 --env-file prod.env --restart unless-stopped …
+✅ Lede: The same image has to run in dev and prod with different settings — without baking either into the image.
+
+❌ One blog per lab: "Named volumes", then "Bind mounts and tmpfs"
+✅ One blog: "Where container data lives" covering both labs
+
+❌ Figure shows sha256:3f9a… boxes with no explanation
+✅ Figure shows "tag v2" moving while "digest (exact bytes)" stays put
+```

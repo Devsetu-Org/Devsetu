@@ -15,13 +15,13 @@ pass() {
   exit 0
 }
 
-DEPLOY="order-processor-deploy"
+DEPLOY="order-svc-deploy"
 DB_DEPLOY="orders-db"
 DB_SVC="orders-db"
 WANT_REPLICAS="2"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 WANT_TIER="app"
-WANT_IMAGE="devsetu/order-processor:v1.2"
+WANT_IMAGE="devsetu/order-svc:v1.2"
 WANT_INIT_IMAGE="postgres:16-alpine"
 
 if ! kubectl -n "$LEARNER_NS" get deploy "$DB_DEPLOY" >/dev/null 2>&1; then
@@ -61,7 +61,7 @@ echo "$INIT_CMD" | grep -Eqi 'psql|pg_isready|CREATE TABLE' || fail "init comman
 MAIN="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{.spec.template.spec.containers[0].name}' 2>/dev/null || true)"
 MAIN_IMG="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
 PORTS="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{.spec.template.spec.containers[0].ports[*].containerPort}' 2>/dev/null || true)"
-[[ "$MAIN" == "order-processor" ]] || fail "main container must be order-processor (got '${MAIN}')"
+[[ "$MAIN" == "order-svc" ]] || fail "main container must be order-svc (got '${MAIN}')"
 [[ "$MAIN_IMG" == "$WANT_IMAGE" ]] || fail "image must be ${WANT_IMAGE} (got '${MAIN_IMG}')"
 [[ "$PORTS" == *"8000"* ]] || fail "containerPort must include 8000"
 

@@ -7,25 +7,25 @@ Docs: `docker image ls --help` · `docker history --help`
 ## What's running?
 
 ```bash
-docker ps                                  # order-processor  Up ...  0.0.0.0:8080->8000/tcp
+docker ps                                  # order-svc  Up ...  0.0.0.0:8080->8000/tcp
 curl -v http://127.0.0.1:8080/health       # Connection reset by peer
-docker inspect -f '{{.Config.Image}}' order-processor        # quickbyte/order-processor:latest
-docker images quickbyte/order-processor    # 1.8 and latest share an IMAGE ID
+docker inspect -f '{{.Config.Image}}' order-svc        # quickbyte/order-svc:latest
+docker images quickbyte/order-svc    # 1.8 and latest share an IMAGE ID
 ```
 
 `latest` tells you nothing: it's just the tag that was pushed last. Compare **image IDs** to find the real version.
 
 ```bash
-docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' quickbyte/order-processor:latest   # 1.8
+docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' quickbyte/order-svc:latest   # 1.8
 echo 1.8 > ~/answers/broken-version
 ```
 
 ## Why is it broken?
 
 ```bash
-docker logs order-processor
+docker logs order-svc
 # [INFO] Listening at: http://127.0.0.1:8000
-docker history --no-trunc quickbyte/order-processor:1.8 | head -3     # the changed CMD
+docker history --no-trunc quickbyte/order-svc:1.8 | head -3     # the changed CMD
 echo 127.0.0.1:8000 > ~/answers/listen-address
 ```
 
@@ -34,8 +34,8 @@ Inside a container, `127.0.0.1` is the **container's own** loopback. Docker forw
 ## Roll back
 
 ```bash
-docker rm -f order-processor
-docker run -d --name order-processor --restart unless-stopped -p 8080:8000 quickbyte/order-processor:1.7
+docker rm -f order-svc
+docker run -d --name order-svc --restart unless-stopped -p 8080:8000 quickbyte/order-svc:1.7
 curl http://127.0.0.1:8080/health        # {"status":"ok","version":"v1.7"}
 ```
 
@@ -44,10 +44,10 @@ Run by the **version tag**, not `latest`: anyone reading `docker ps` sees exactl
 ## Point latest back at the good release
 
 ```bash
-docker tag quickbyte/order-processor:1.7 quickbyte/order-processor:latest
-docker images quickbyte/order-processor
+docker tag quickbyte/order-svc:1.7 quickbyte/order-svc:latest
+docker images quickbyte/order-svc
 ```
 
-Keep `1.8` around for the post-mortem, and fix forward with a `1.9`. Kubernetes keeps this history for you: `kubectl rollout undo deployment/order-processor`.
+Keep `1.8` around for the post-mortem, and fix forward with a `1.9`. Kubernetes keeps this history for you: `kubectl rollout undo deployment/order-svc`.
 
 Then **Submit**.

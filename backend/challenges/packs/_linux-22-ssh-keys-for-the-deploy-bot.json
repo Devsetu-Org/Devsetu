@@ -3,7 +3,7 @@
   "number": 322,
   "finalized": true,
   "title": "SSH Keys for the Deploy Bot",
-  "description": "**SITUATION:**\n\nThe CI pipeline deploys order-processor by SSHing into the box as the `deploy` user, with a **password** stored in a CI variable. That password just turned up in a public build log. Security wants three things today: key-based login for the bot, no password logins at all, and no direct root logins. You're setting up the bot's key from your own account first.\n\n**YOUR TASK:**\n\n1. Generate an **ed25519** key pair for `learner` at `~/.ssh/id_ed25519`, with no passphrase (it's for a bot).\n2. Authorize the public key for the `deploy` account.\n3. Add a `Host order-box` entry to your `~/.ssh/config`, so `ssh order-box` logs in as `deploy` on `127.0.0.1` with that key.\n4. Harden sshd: no password authentication, no root login. Make sure the **running** daemon uses the new settings.\n\n**SPEC:**\n\n- `~/.ssh/id_ed25519` (mode 600) and `id_ed25519.pub`, type ed25519\n- `/home/deploy/.ssh` is `700`, and `authorized_keys` is `600`, both owned by `deploy`, containing your public key\n- `ssh order-box whoami` (as learner) prints `deploy`\n- `sshd -T` shows `passwordauthentication no` and `permitrootlogin no`\n- A login attempt without a key is refused with `Permission denied (publickey)`\n",
+  "description": "**SITUATION:**\n\nThe CI pipeline deploys order-svc by SSHing into the box as the `deploy` user, with a **password** stored in a CI variable. That password just turned up in a public build log. Security wants three things today: key-based login for the bot, no password logins at all, and no direct root logins. You're setting up the bot's key from your own account first.\n\n**YOUR TASK:**\n\n1. Generate an **ed25519** key pair for `learner` at `~/.ssh/id_ed25519`, with no passphrase (it's for a bot).\n2. Authorize the public key for the `deploy` account.\n3. Add a `Host order-box` entry to your `~/.ssh/config`, so `ssh order-box` logs in as `deploy` on `127.0.0.1` with that key.\n4. Harden sshd: no password authentication, no root login. Make sure the **running** daemon uses the new settings.\n\n**SPEC:**\n\n- `~/.ssh/id_ed25519` (mode 600) and `id_ed25519.pub`, type ed25519\n- `/home/deploy/.ssh` is `700`, and `authorized_keys` is `600`, both owned by `deploy`, containing your public key\n- `ssh order-box whoami` (as learner) prints `deploy`\n- `sshd -T` shows `passwordauthentication no` and `permitrootlogin no`\n- A login attempt without a key is refused with `Permission denied (publickey)`\n",
   "difficulty": "L1",
   "tags": [
     "linux",
@@ -31,7 +31,7 @@
   },
   "platformSpec": {
     "box": {
-      "hostname": "order-box"
+      "hostname": "ip-10-42-3-24.ap-south-1.compute.devsetu"
     },
     "setup": {
       "script": "setup.sh"

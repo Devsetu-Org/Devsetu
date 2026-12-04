@@ -1,36 +1,36 @@
 # Solution — Audit Trail with a Sidecar
 
-Stay in your lab namespace. Update Deployment `order-processor-deploy` so each Pod runs **order-processor** plus a **log-shipper** sidecar sharing emptyDir `order-logs` at `/var/log/orders`. The `emptyDir` is declared once under `spec.volumes` and mounted into **both** containers via `volumeMounts`, so what `order-processor` writes, `log-shipper` can read.
+Stay in your lab namespace. Update Deployment `order-svc-deploy` so each Pod runs **order-svc** plus a **log-shipper** sidecar sharing emptyDir `order-logs` at `/var/log/orders`. The `emptyDir` is declared once under `spec.volumes` and mounted into **both** containers via `volumeMounts`, so what `order-svc` writes, `log-shipper` can read.
 
 Docs: [DevSetu Blog — Multi-Container Pods](/play/devops-engineer/kubernetes/read/multi-container-pods) · [Sidecar containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)
 
 ## Solution YAML
 
-Save as `order-processor-sidecar-l8.yaml`:
+Save as `order-svc-sidecar-l8.yaml`:
 
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
       tier: app
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
         tier: app
     spec:
       volumes:
         - name: order-logs
           emptyDir: {}
       containers:
-        - name: order-processor
-          image: devsetu/order-processor:v1.2
+        - name: order-svc
+          image: devsetu/order-svc:v1.2
           ports:
             - containerPort: 8000
           volumeMounts:
@@ -47,9 +47,9 @@ spec:
 ## Declarative
 
 ```bash
-kubectl apply -f order-processor-sidecar-l8.yaml
-kubectl get deploy order-processor-deploy
-kubectl get pods -l app=order-processor,tier=app
+kubectl apply -f order-svc-sidecar-l8.yaml
+kubectl get deploy order-svc-deploy
+kubectl get pods -l app=order-svc,tier=app
 ```
 
 Wait until **2** Pods show `READY` **2/2**, then **Submit**.

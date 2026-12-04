@@ -4,7 +4,8 @@
 #   - controller role bound with EKS Pod Identity (kube-system/karpenter)
 #   - access entry so Karpenter-launched nodes can join
 #   - karpenter.sh/discovery tags on subnets + cluster security group
-#   - Helm chart on system-k8s nodes, then EC2NodeClass + NodePool (karpenter/nodepool.yaml)
+#   - Helm chart on system-k8s nodes, then system-elastic (t4g.small overflow) and
+#     optionally labs-elastic (karpenter/nodepool.yaml; skip with EKS_KARPENTER_LABS_POOL=0)
 #
 # Usage (repo root, admin creds, kubeconfig from eks-kubeconfig.sh):
 #   ./deploy/eks/eks-karpenter.sh
@@ -97,13 +98,17 @@ if kubectl -n dl-system get deploy dl-balloon >/dev/null 2>&1 \
   kubectl -n dl-system delete deploy dl-balloon dl-balloon-reserved --ignore-not-found --wait=true
 fi
 
-# EKS_KARPENTER_LABS_POOL=0 installs only the controller (e.g. a Docker-only cluster).
+# System overflow (t4g.small) is always installed — managed system-k8s stays max=1 medium.
+echo "==> EC2NodeClass + NodePool system-elastic (t4g.small overflow)"
+kubectl apply -f "$ROOT/karpenter/nodepool-system.yaml"
+
+# EKS_KARPENTER_LABS_POOL=0 installs controller + system overflow only (no labs-elastic).
 if [[ "${EKS_KARPENTER_LABS_POOL:-1}" == "1" ]]; then
-  echo "==> EC2NodeClass + NodePool"
+  echo "==> EC2NodeClass + NodePool labs-elastic"
   kubectl apply -f "$ROOT/karpenter/nodepool.yaml"
-  kubectl get ec2nodeclass,nodepool
 else
   echo "==> EKS_KARPENTER_LABS_POOL=0: skip labs-elastic NodePool"
 fi
+kubectl get ec2nodeclass,nodepool
 
 echo "==> done"

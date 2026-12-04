@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade k8s-08-audit-trail-with-a-sidecar — Order Processor sidecar.
+# Grade k8s-08-audit-trail-with-a-sidecar — Order-svc sidecar.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -15,11 +15,11 @@ pass() {
   exit 0
 }
 
-DEPLOY="order-processor-deploy"
+DEPLOY="order-svc-deploy"
 WANT_REPLICAS="2"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 WANT_TIER="app"
-WANT_IMAGE="devsetu/order-processor:v1.2"
+WANT_IMAGE="devsetu/order-svc:v1.2"
 WANT_SIDECAR_IMAGE="busybox:1.36"
 
 if ! kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" >/dev/null 2>&1; then
@@ -48,18 +48,18 @@ while IFS= read -r cname; do
   [[ -z "$cname" ]] && continue
   img="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath="{range .spec.template.spec.containers[?(@.name==\"$cname\")]}{.image}{end}" 2>/dev/null || true)"
   mnt="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath="{range .spec.template.spec.containers[?(@.name==\"$cname\")].volumeMounts[?(@.name==\"order-logs\")]}{.mountPath}{end}" 2>/dev/null || true)"
-  if [[ "$cname" == "order-processor" ]]; then
+  if [[ "$cname" == "order-svc" ]]; then
     MAIN_IMG="$img"; MAIN_MOUNT="$mnt"
   elif [[ "$cname" == "log-shipper" ]]; then
     SIDE_IMG="$img"; SIDE_MOUNT="$mnt"
   fi
 done < <(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{"\n"}{end}' 2>/dev/null || true)
 
-[[ -n "$MAIN_IMG" ]] || fail "container order-processor not found"
+[[ -n "$MAIN_IMG" ]] || fail "container order-svc not found"
 [[ -n "$SIDE_IMG" ]] || fail "container log-shipper not found"
-[[ "$MAIN_IMG" == "$WANT_IMAGE" ]] || fail "order-processor image must be ${WANT_IMAGE} (got '${MAIN_IMG}')"
+[[ "$MAIN_IMG" == "$WANT_IMAGE" ]] || fail "order-svc image must be ${WANT_IMAGE} (got '${MAIN_IMG}')"
 [[ "$SIDE_IMG" == "$WANT_SIDECAR_IMAGE" ]] || fail "log-shipper image must be ${WANT_SIDECAR_IMAGE} (got '${SIDE_IMG}')"
-[[ "$MAIN_MOUNT" == "/var/log/orders" ]] || fail "order-processor must mount order-logs at /var/log/orders (got '${MAIN_MOUNT}')"
+[[ "$MAIN_MOUNT" == "/var/log/orders" ]] || fail "order-svc must mount order-logs at /var/log/orders (got '${MAIN_MOUNT}')"
 [[ "$SIDE_MOUNT" == "/var/log/orders" ]] || fail "log-shipper must mount order-logs at /var/log/orders (got '${SIDE_MOUNT}')"
 
 # volume order-logs emptyDir
@@ -73,8 +73,8 @@ echo "$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o json)" | grep -q '"empt
 INIT="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.initContainers[*]}{.name}{"\n"}{end}' 2>/dev/null || true)"
 echo "$INIT" | grep -q "log-shipper" && fail "log-shipper must be a sidecar container, not an Init Container" || true
 
-PORT="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-processor")].ports[*]}{.containerPort}{end}' 2>/dev/null || true)"
-[[ "$PORT" == *"8000"* ]] || fail "order-processor containerPort must include 8000 (got '${PORT}')"
+PORT="$(kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" -o jsonpath='{range .spec.template.spec.containers[?(@.name=="order-svc")].ports[*]}{.containerPort}{end}' 2>/dev/null || true)"
+[[ "$PORT" == *"8000"* ]] || fail "order-svc containerPort must include 8000 (got '${PORT}')"
 
 READY_PODS=0
 while IFS= read -r line; do

@@ -5,6 +5,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
 box_script <<'EOF'
 rm -rf /home/learner/answers /etc/payment-handler
+install -d -o learner -g learner -m 755 /home/learner/answers
 install -d -m 755 /var/log/payment-handler /etc/payment-handler/conf.d /etc/payment-handler/gateways
 awk -v seed=$RANDOM 'BEGIN {
   srand(seed); n = 1500 + int(rand() * 1000);

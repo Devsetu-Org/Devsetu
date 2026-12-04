@@ -1,0 +1,34 @@
+---
+description: Keep HTTP & APIs blog explanations generic — never lean on lab/challenge storylines
+globs: frontend/src/constants/httpApisReadings.ts,frontend/src/components/HttpApisReadingAnims.tsx
+alwaysApply: false
+---
+
+# HTTP & APIs blogs: generic scenarios only
+
+Teaching copy and diagrams must stand alone. Do not explain concepts through the planted lab story, challenge IDs, or grader paths.
+
+## Do not use in body, lede, figures, or callouts
+
+- Challenge / lab plot details: TravelBuddy trip names (`trip_goa`, Calangute, Goa Weekend), planted `__fail__` dates, website_sim incident scripts, friend-app checklist wording.
+- Lab-matching routes or payloads a student could copy-paste as the graded answer when the blog is meant to teach the pattern generally.
+- Phrases that assume the reader is inside a challenge: “in this lab you will…”, “the grader checks…” inside concept sections.
+
+## Use instead
+
+- Generic API situations: “create an order”, “a booking API”, “a mobile client retries a slow create”.
+- Neutral example paths that teach the pattern: `/orders`, `/orders/42`, `/books/7`, `POST /items`.
+- Prefer **orders / books / items / profiles** from **B2 onward**. Avoid TravelBuddy-shaped examples (`/trips`, stops, Goa) in new blog copy even as “generic” stand-ins.
+- Point to labs only at the edge: Related labs links, or one sentence like “Practice this on the labs shelf.”
+
+`relatedLabs` / `gatedByChallengeId` metadata may still reference challenge IDs — that is wiring, not teaching narrative.
+
+## Concept depth, not lab mirrors
+
+- Write blogs so a learner understands the **integrity of the concept** (why it exists, how the pieces fit, what trade-offs mean).
+- Do **not** create a blog whose job is to shadow one challenge, one planted bug, or a capstone checklist. Those are labs.
+
+## Animations (B2+)
+
+- Aim for the conceptual clarity of B0/B1 (step reveal, before/after, labeled wire pieces) — **inspire, don’t replicate** those exact layouts.
+- Labels stay in the reader’s world: `Frontend`, `Backend`, `Path`, `Query`, `Body` — not lab pack ids.

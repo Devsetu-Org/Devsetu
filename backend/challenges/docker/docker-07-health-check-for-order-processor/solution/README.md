@@ -1,4 +1,4 @@
-# Solution — Health Check for Order Processor
+# Solution — Health Check for Order-svc
 
 Docker only knows whether the container's main **process** is alive. A hung app (process up, `/health` never answering) still shows `Up 9 hours`. A **HEALTHCHECK** tells Docker how to ask the app itself; `docker ps` then shows `(healthy)` or `(unhealthy)`, and Compose and orchestrators can act on it.
 
@@ -7,13 +7,13 @@ Docs: [HEALTHCHECK](https://docs.docker.com/reference/dockerfile/#healthcheck) �
 ## Add the health check and labels
 
 ```bash
-nano ~/order-processor/Dockerfile
+nano ~/order-svc/Dockerfile
 ```
 
 ```dockerfile
 FROM python:3.12-slim
 
-LABEL org.opencontainers.image.title="order-processor" \
+LABEL org.opencontainers.image.title="order-svc" \
       org.opencontainers.image.version="1.4" \
       com.quickbyte.team="orders"
 
@@ -43,17 +43,17 @@ CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "
 ## Build, run, watch
 
 ```bash
-docker build -t quickbyte/order-processor:1.4 ~/order-processor
-docker run -d --name op-14 -p 8082:8000 quickbyte/order-processor:1.4
+docker build -t quickbyte/order-svc:1.4 ~/order-svc
+docker run -d --name op-14 -p 8082:8000 quickbyte/order-svc:1.4
 docker ps                       # STATUS: Up 5 seconds (health: starting) ... then (healthy)
 docker inspect --format '{{json .State.Health}}' op-14 | jq
-docker inspect --format '{{json .Config.Labels}}' quickbyte/order-processor:1.4
+docker inspect --format '{{json .Config.Labels}}' quickbyte/order-svc:1.4
 ```
 
 ## See it fail
 
 ```bash
-docker run -d --name hc-demo --entrypoint sleep quickbyte/order-processor:1.4 infinity
+docker run -d --name hc-demo --entrypoint sleep quickbyte/order-svc:1.4 infinity
 sleep 45; docker ps --filter name=hc-demo     # (unhealthy): the process runs, the app doesn't
 docker rm -f hc-demo
 ```

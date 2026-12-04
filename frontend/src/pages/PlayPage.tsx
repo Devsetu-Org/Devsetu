@@ -42,7 +42,8 @@ import type { K8sTrackItem } from '../constants/k8sReadings';
 import { readingTrackForPanel } from '../constants/readingTracks';
 import type { ChallengePublic } from '../types/domain';
 import { isAdminUser, isReviewStaff, getCurrentUser } from '../services/authApi';
-import { ACCESS_LOCKED, ACCESS_LOCKED_OPEN_MSG } from '../constants/accessLock';
+import { ACCESS_LOCKED, ACCESS_LOCKED_OPEN_MSG, LABS_ADMIN_ONLY, LABS_ADMIN_ONLY_MSG } from '../constants/accessLock';
+import LabLockButton from '../components/LabLockButton';
 import { visibilityMark } from '../constants/roles';
 import ProjectLabWorkspace from '../components/ProjectLabWorkspace';
 import CodeLabWorkspace, { isCodeLabChallenge } from '../components/CodeLabWorkspace';
@@ -146,6 +147,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   const isDomainHub = Boolean(domainId && domain && !panel);
   const readingTrack = readingTrackForPanel(domainId, panel?.id);
   const contentLocked = ACCESS_LOCKED && !isAdmin;
+  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdmin;
 
   useEffect(() => {
     if (params.domainId && !domainId) {
@@ -649,7 +651,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                         const { challenge, trackId } = row;
                         const playable = Boolean(challenge.finalized);
                         const solved = Boolean(challenge.solved);
-                        const locked = Boolean(challenge.locked);
+                        const locked = labsAdminLocked || Boolean(challenge.locked);
                         const vis = visibilityMark(challenge.visibleTo);
                         const tokens =
                           typeof challenge.tokens === 'number' && Number.isFinite(challenge.tokens)
@@ -659,15 +661,15 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                           <li key={row.key}>
                             <button
                               type="button"
-                              className={`play-problem-row play-problem-row--lab${playable ? '' : ' disabled'}${solved ? ' is-solved' : ''}${locked ? ' is-locked' : ''}`}
-                              disabled={!playable}
+                              className={`play-problem-row play-problem-row--lab${playable && !locked ? '' : ' disabled'}${solved ? ' is-solved' : ''}${locked ? ' is-locked' : ''}`}
+                              disabled={!playable || locked}
                               title={
                                 locked
-                                  ? (ACCESS_LOCKED ? ACCESS_LOCKED_OPEN_MSG : 'Subscribe to unlock this lab')
+                                  ? (labsAdminLocked || ACCESS_LOCKED ? LABS_ADMIN_ONLY_MSG : 'Subscribe to unlock this lab')
                                   : undefined
                               }
                               onClick={() => {
-                                if (playable) void onSelectChallenge(challenge);
+                                if (playable && !locked) void onSelectChallenge(challenge);
                               }}
                             >
                               <span className="play-problem-id" title={challenge.id}>
@@ -675,7 +677,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                               </span>
                               <span className="play-problem-title">
                                 {displayChallengeTitle(challenge.id, challenge.title)}
-                                {locked ? (
+                                {locked && !labsAdminLocked ? (
                                   <span className="play-problem-lock" aria-label="Locked">
                                     <IconLock size={13} />
                                   </span>
@@ -693,7 +695,9 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                                     {vis.letter}
                                   </span>
                                 ) : null}
-                                {challenge.k8sPlatform?.practice ? null : (
+                                {labsAdminLocked ? (
+                                  <LabLockButton />
+                                ) : challenge.k8sPlatform?.practice ? null : (
                                   <span className="play-problem-tokens" title={`${tokens} tokens`}>
                                     <span className="play-problem-tokens-coin">
                                       <IconCoins size={14} />

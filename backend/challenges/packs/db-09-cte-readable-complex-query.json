@@ -2,16 +2,17 @@
   "id": "db-09-cte-readable-complex-query",
   "number": 628,
   "finalized": true,
-  "title": "CTE: Readable Complex Query",
-  "description": "**SITUATION:**\n\nThe legacy settlement query is a 60-line nest of subqueries nobody dares touch. Rewrite the per-customer settlement summary with named `WITH` steps. Watch for the join trap: items multiply order totals.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Write a query starting with `WITH` and at least two named CTEs.\n2. Produce one row per customer for delivered, non-deleted orders in the ticket's window.\n3. Save the SQL to `~/answers/query.sql`.\n\n**SPEC:**\n\n- Columns, in order: `customer_id`, `name`, `delivered_orders`, `item_units`, `gross`\n- `status = 'delivered'`, `deleted_at IS NULL`, inside the ticket's date window\n- `item_units` = sum of `qty`; `gross` = sum of `orders.total` (no fan-out)\n- Sorted by `gross` DESC, then `customer_id` ASC\n- At least two CTEs; orphan orders excluded\n- Read-only\n",
+  "title": "Fix a Wrong Price and Cancel a Show Safely",
+  "description": "**SITUATION:**\n\nTwo write tickets landed on your desk the same morning.\n\nFirst: show `show_galaxy_fri_1930` has the wrong `base_price_cents` (`99999`). Fix **only** that show to `52000`. Leave every other show's price alone. A missing WHERE would rewrite the whole schedule.\n\nSecond: ops is pulling the quiet midweek show `show_galaxy_wed_1100`. Set that show to **cancelled**, and set its **confirmed** bookings to **cancelled** so the door list and revenue reports stay honest. Do not touch bookings on other shows.\n\n**UPDATE** changes data; the WHERE clause is the safety rail. Save the SQL under `~/answers/writes.sql` and apply it to the ShowSpot database.\n\n**YOUR TASK:**\n\n1. Set `base_price_cents` to `52000` for `show_galaxy_fri_1930` only.\n2. Cancel `show_galaxy_wed_1100` and its confirmed bookings.\n3. Leave all other shows and bookings unchanged.\n",
   "difficulty": "L1",
   "tags": [
-    "databases",
     "l1",
     "sql",
-    "cte",
-    "with",
-    "aggregation"
+    "update",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-reports-the-team-runs-on"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -21,22 +22,293 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "Aggregate items first: `SELECT order_id, SUM(qty) FROM order_items GROUP BY order_id`.",
-      "`LEFT JOIN` the per-order units onto delivered orders.",
-      "Join `customers` last to drop orphan orders."
+      "UPDATE shows SET base_price_cents = \u2026 WHERE id = \u2026.",
+      "UPDATE shows / bookings with matching show_id; only confirmed bookings flip to cancelled.",
+      "Save to `~/answers/writes.sql` and apply with `psql < ~/answers/writes.sql`."
     ],
-    "overview": "CTE: Readable Complex Query",
-    "brief": "CTE: Readable Complex Query",
-    "solution": "## 1. Name each step\n\nA CTE is a named subquery you define up front with `WITH` and then use like a table. Break the report into steps:\n\n1. `delivered` — the orders in scope\n2. `units` — item quantity **per order**\n3. `per_customer` — roll the orders up to one row per customer\n\n## 2. Write it\n\n```sql\nWITH delivered AS (\n  SELECT id, customer_id, total\n  FROM orders\n  WHERE status = 'delivered'\n    AND deleted_at IS NULL\n    AND created_at >= DATE '2026-11-01'\n    AND created_at <  DATE '2026-11-09' + 1\n),\nunits AS (\n  SELECT order_id, SUM(qty) AS units\n  FROM order_items\n  GROUP BY order_id\n),\nper_customer AS (\n  SELECT d.customer_id,\n         COUNT(*)                  AS delivered_orders,\n         COALESCE(SUM(u.units), 0) AS item_units,\n         SUM(d.total)              AS gross\n  FROM delivered d\n  LEFT JOIN units u ON u.order_id = d.id\n  GROUP BY d.customer_id\n)\nSELECT c.id AS customer_id, c.name,\n       p.delivered_orders, p.item_units, p.gross\nFROM per_customer p\nJOIN customers c ON c.id = p.customer_id\nORDER BY p.gross DESC, c.id;\n```\n\nWhy `units` is its own step: `order_items` has several rows per order. If you join items straight onto orders and then `SUM(total)`, each order's total is added once **per item**. Collapse items to one row per order first, then join.\n\nThe final inner join to `customers` drops orphan orders.\n\n## 3. Save and test\n\n```bash\nnano ~/answers/query.sql\npsql -f ~/answers/query.sql | head\n```\n\nThen **Submit**.\n",
+    "overview": "Fix one show's base_price_cents and cancel one show \u2014 precise WHERE on UPDATE.",
+    "brief": "Targeted UPDATEs for price fix and show cancel.",
+    "solution": "# Solution \u2014 Fix a Wrong Price and Cancel a Show Safely\n\n```sql\nUPDATE shows\nSET base_price_cents = <ticket_price>\nWHERE id = '<price_show>';\n\nUPDATE shows SET status = 'cancelled' WHERE id = '<cancel_show>';\n\nUPDATE bookings\nSET status = 'cancelled'\nWHERE show_id = '<cancel_show>' AND status = 'confirmed';\n```\n",
     "idLabel": "09",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

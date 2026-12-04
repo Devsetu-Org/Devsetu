@@ -4,10 +4,10 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull python:3.12-slim devsetu/order-processor:v1.2
+prepull python:3.12-slim devsetu/order-svc:v1.2
 
 box_script <<'EOF'
-docker rm -f report-big report-small order-processor >/dev/null 2>&1 || true
+docker rm -f report-big report-small order-svc >/dev/null 2>&1 || true
 rm -rf /tmp/report && mkdir -p /tmp/report
 cat > /tmp/report/report.py <<'PY'
 import os, sys, time

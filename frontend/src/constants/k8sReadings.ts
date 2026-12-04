@@ -109,7 +109,119 @@ export type ReadingFigureAnimation =
   | 'linux-ssh-keys'
   | 'linux-ssh-login'
   | 'linux-script-flow'
-  | 'linux-bash-quotes';
+  | 'linux-bash-quotes'
+  | 'spark-de-scale'
+  | 'spark-de-job-vs-platform'
+  | 'spark-de-driver-executors'
+  | 'spark-de-pieces-map'
+  | 'spark-de-stage-shuffle'
+  | 'spark-de-lazy-action'
+  | 'spark-de-filter-project'
+  | 'spark-de-sample'
+  | 'spark-de-derive'
+  | 'spark-de-union'
+  | 'spark-de-groupby'
+  | 'spark-de-window'
+  | 'spark-de-inner-left'
+  | 'spark-de-anti-join'
+  | 'spark-de-skew'
+  | 'spark-de-salt'
+  | 'spark-de-broadcast-vs-smj'
+  | 'spark-de-shuffle-parts'
+  | 'spark-de-aqe'
+  | 'spark-de-coalesce'
+  | 'spark-de-prune'
+  | 'spark-de-small-files'
+  | 'spark-de-idempotent'
+  | 'spark-de-watermark'
+  | 'docker-drift-vs-image'
+  | 'docker-container-process'
+  | 'docker-vm-vs-container'
+  | 'docker-run-under-the-hood'
+  | 'docker-lifecycle'
+  | 'docker-run-vs-exec'
+  | 'docker-layer-stack'
+  | 'docker-cache-bust'
+  | 'docker-multistage'
+  | 'docker-pid1-signals'
+  | 'docker-health-states'
+  | 'docker-config-precedence'
+  | 'docker-secret-in-layers'
+  | 'docker-writable-layer-loss'
+  | 'docker-mount-types'
+  | 'docker-default-vs-user-bridge'
+  | 'docker-port-publish'
+  | 'docker-compose-up'
+  | 'docker-depends-healthy'
+  | 'docker-compose-merge'
+  | 'docker-tag-vs-digest'
+  | 'docker-rollback'
+  | 'docker-restart-policies'
+  | 'docker-memory-limit-oom'
+  | 'docker-hardening-rings'
+  | 'docker-disk-fill'
+  | 'docker-crashloop-triage'
+  | 'http-style-layers'
+  | 'http-same-job-styles'
+  | 'http-era-timeline'
+  | 'http-mixed-system'
+  | 'http-wire-message'
+  | 'http-server-listen'
+  | 'http-uvicorn-run'
+  | 'http-same-call'
+  | 'http-resource-tree'
+  | 'http-where-data-goes'
+  | 'http-method-grid'
+  | 'http-status-promise'
+  | 'http-contract-drift'
+  | 'http-openapi-anatomy'
+  | 'http-schema-gate'
+  | 'http-offset-drift'
+  | 'http-cursor-bookmark'
+  | 'http-retry-idempotent'
+  | 'http-rate-bucket'
+  | 'http-lost-update'
+  | 'http-additive-version'
+  | 'http-sse-stream'
+  | 'http-sse-resume'
+  | 'http-authn-authz'
+  | 'http-session-vs-token'
+  | 'http-cors-browser'
+  | 'http-csrf-block'
+  | 'http-ownership-gate'
+  | 'http-every-door'
+  | 'db-app-forgets'
+  | 'db-dbms-is-software'
+  | 'db-psql-client'
+  | 'db-sql-sentence'
+  | 'db-psql-meta'
+  | 'db-table-anatomy'
+  | 'db-select-where'
+  | 'db-ids-vs-details'
+  | 'db-fk-pointer'
+  | 'db-inner-vs-left'
+  | 'db-group-collapse'
+  | 'db-where-vs-having'
+  | 'db-window-vs-group'
+  | 'db-cte-pipeline'
+  | 'db-where-safety'
+  | 'db-txn-all-or-nothing'
+  | 'db-seq-vs-index'
+  | 'db-n-plus-one'
+  | 'db-request-to-rows'
+  | 'db-migrate-on-boot'
+  | 'db-constraint-wall'
+  | 'db-counter-drift'
+  | 'db-expand-contract'
+  | 'db-pool-hang'
+  | 'db-two-buyers'
+  | 'db-idempotent-charge'
+  | 'lsm-btree-in-place'
+  | 'lsm-append-merge'
+  | 'lsm-memtable-here'
+  | 'lsm-skiplist'
+  | 'lsm-tombstone'
+  | 'lsm-level0-walk'
 
 export interface K8sReadingFigure {
   /** Static image — omit when using `animation`. */
@@ -145,6 +257,11 @@ export interface K8sReadingCodeBlock {
 export interface K8sReadingFlow {
   title: string;
   steps: string[];
+  /**
+   * `chips` (default) — pill steps with arrows.
+   * `timeline` — horizontal line with dot nodes; labels alternate above / below.
+   */
+  layout?: 'chips' | 'timeline';
 }
 
 export interface K8sReadingSubsection {
@@ -160,6 +277,11 @@ export interface K8sReadingSection {
   body: string[];
   /** Optional h3 blocks within a section (e.g. split a long explainer). */
   subsections?: K8sReadingSubsection[];
+  /**
+   * Same shape as `subsections`, but rendered **after** the figure
+   * (use when the animation should come first, then the detail).
+   */
+  subsectionsAfter?: K8sReadingSubsection[];
   table?: K8sReadingTable;
   /** Optional second table (e.g. after elaboration). */
   tableAfter?: K8sReadingTable;
@@ -650,7 +772,7 @@ spec:
     relatedLabs: [
       {
         challengeId: 'l1-namespace-and-pod',
-        label: 'Migrate Order Processor',
+        label: 'Migrate Order-svc',
       },
     ],
   },
@@ -1153,7 +1275,7 @@ spec:
       },
       {
         challengeId: 'k8s-05-expose-order-processor-for-qa',
-        label: 'Expose Order Processor for QA',
+        label: 'Expose Order-svc for QA',
       },
     ],
   },
@@ -1948,7 +2070,7 @@ resources:
     relatedLabs: [
       {
         challengeId: 'k8s-11-cap-order-processor-cpu-and-memory',
-        label: 'Cap Order Processor CPU and Memory',
+        label: 'Cap Order-svc CPU and Memory',
       },
     ],
   },
@@ -2103,7 +2225,7 @@ resources:
     relatedLabs: [
       {
         challengeId: 'k8s-12-restart-dead-order-processor-pods',
-        label: 'Restart Dead Order Processor Pods',
+        label: 'Restart Dead Order-svc Pods',
       },
       {
         challengeId: 'k8s-13-keep-broken-pods-out-of-the-service',
@@ -2318,8 +2440,8 @@ resources:
         id: 'why-rbac',
         title: 'What problem are we solving?',
         body: [
-          'Ops wants a nightly health digest for Order Processor. A small Job — call it **order-digest** — should ask the cluster: “How many replicas did we want, and how many Pods are Ready?”',
-          'That means API calls: **get** the Deployment `order-processor`, and **list** / **get** Pods labeled `app=order-processor`. The Job must **not** delete Deployments, create other Jobs, or read Payment Secrets.',
+          'Ops wants a nightly health digest for Order-svc. A small Job — call it **order-digest** — should ask the cluster: “How many replicas did we want, and how many Pods are Ready?”',
+          'That means API calls: **get** the Deployment `order-svc`, and **list** / **get** Pods labeled `app=order-svc`. The Job must **not** delete Deployments, create other Jobs, or read Payment Secrets.',
           'Every API call needs two answers: **who is this?** and **is that allowed?** Without that you get **Forbidden** — or an overly broad `default` identity that can do far more than a digest Job should.',
           'Kubernetes’ answer for Pods is **RBAC** wired through three objects:',
         ],
@@ -2416,7 +2538,7 @@ rules:
           },
         ],
         after: [
-          '**ClusterRole** is the same shape of rules but **cluster-scoped** (or reusable across namespaces via binding). Use a namespaced **Role** when the work stays in one namespace — like `order-digest` watching Order Processor in its app namespace. Reach for ClusterRole when the task truly needs cluster scope (nodes, all namespaces, and so on).',
+          '**ClusterRole** is the same shape of rules but **cluster-scoped** (or reusable across namespaces via binding). Use a namespaced **Role** when the work stays in one namespace — like `order-digest` watching Order-svc in its app namespace. Reach for ClusterRole when the task truly needs cluster scope (nodes, all namespaces, and so on).',
           'A Role by itself is only a document. Nothing can use those permissions until a **binding** attaches it to a subject.',
         ],
         callout: {
@@ -2511,7 +2633,7 @@ subjects:
     takeaways: [
       'API calls need **who** (ServiceAccount + token) and **what is allowed** (Role + binding) — a running Pod alone is not enough.',
       'The **token** is the credential mounted for that SA — a byproduct of using the ServiceAccount, not a separate login you invent.',
-      'Story: **order-digest** reads Order Processor status; it should not hold Payment Secrets or delete Deployments.',
+      'Story: **order-digest** reads Order-svc status; it should not hold Payment Secrets or delete Deployments.',
       '**ServiceAccount** = Pod’s identity at the API; omit it and you get namespace **default**.',
       '**Role** / **ClusterRole** = permission rules; **RoleBinding** / **ClusterRoleBinding** attach them to subjects.',
       'Prefer dedicated SAs and **least privilege** over a shared **default** SA.',
@@ -2902,7 +3024,7 @@ spec:
     relatedLabs: [
       {
         challengeId: 'k8s-19-claim-disk-for-order-processor',
-        label: 'Claim Disk for Order Processor',
+        label: 'Claim Disk for Order-svc',
       },
       {
         challengeId: 'k8s-22-dynamic-disks-via-storageclass',
@@ -2924,7 +3046,7 @@ spec:
         id: 'why-statefulsets',
         title: 'What problem are we solving?',
         body: [
-          'QuickByte’s **Order Processor** can run as three Deployment Pods. Any healthy copy can take the next request. If one dies, a replacement with a **new random name** is fine — there is no “which Order Processor am I?” story that matters.',
+          'QuickByte’s **Order-svc** can run as three Deployment Pods. Any healthy copy can take the next request. If one dies, a replacement with a **new random name** is fine — there is no “which Order-svc am I?” story that matters.',
           'Now add **orders-db**: a small Postgres for order history. Copies are **not** interchangeable:',
         ],
         bullets: [
@@ -3003,7 +3125,7 @@ spec:
         table: {
           headers: ['Workload', 'Example Pod names'],
           rows: [
-            ['Deployment `order-processor`', '`order-processor-6cb64d76df-5rz5c` (random)'],
+            ['Deployment `order-svc`', '`order-svc-6cb64d76df-5rz5c` (random)'],
             ['StatefulSet `orders-db`', '`orders-db-0`, `orders-db-1` (ordinals)'],
           ],
         },
@@ -3026,7 +3148,7 @@ spec:
         id: 'headless-service',
         title: 'Why a headless Service (not a normal ClusterIP)',
         body: [
-          'For **Order Processor**, a normal **ClusterIP** Service is perfect: clients call one name, kube-proxy **load-balances** across any healthy Pod, and you do not care which replica answers.',
+          'For **Order-svc**, a normal **ClusterIP** Service is perfect: clients call one name, kube-proxy **load-balances** across any healthy Pod, and you do not care which replica answers.',
           'For **orders-db**, that pattern is often wrong. Ops and apps frequently need one specific member:',
         ],
         bullets: [
@@ -3264,7 +3386,7 @@ spec:
         bullets: [
           'Payment Handler must stay on **payment** workers (PCI / dedicated NICs)',
           'Notification prefers a tuned pool, but must still run if that pool is full',
-          'Under a lunch rush, Notification should sit **near** Order Processor when possible',
+          'Under a lunch rush, Notification should sit **near** Order-svc when possible',
           'Payment replicas should not all die when **one** node reboots',
           'Ordinary apps must **not** land on tainted PCI machines',
         ],
@@ -3405,7 +3527,7 @@ kubectl get pods -o wide`,
         body: [
           'Sometimes the rule is not “which **node pool**?” but “where is **that other app** already running?”',
           '**Pod affinity** scores (or requires) nodes based on **other Pods’ labels** in a topology domain — usually the same machine (`topologyKey: kubernetes.io/hostname`).',
-          'QuickByte Friday lunch rush: Order Processor is healthy, but confirmation SMS lags because Notification often lands on a **different** node. Soft **pod affinity** toward `app=order-processor` prefers the same hostname when capacity allows.',
+          'QuickByte Friday lunch rush: Order-svc is healthy, but confirmation SMS lags because Notification often lands on a **different** node. Soft **pod affinity** toward `app=order-svc` prefers the same hostname when capacity allows.',
         ],
         codes: [
           {
@@ -3418,7 +3540,7 @@ kubectl get pods -o wide`,
           topologyKey: kubernetes.io/hostname
           labelSelector:
             matchLabels:
-              app: order-processor`,
+              app: order-svc`,
           },
         ],
         callout: {
@@ -3426,7 +3548,7 @@ kubectl get pods -o wide`,
           title: 'Node affinity ≠ pod affinity',
           body: [
             '**Node affinity** → match **node** labels (`workload=notifications`).',
-            '**Pod affinity** → match **Pod** labels (`app=order-processor`) inside a topology (same node, same zone, …).',
+            '**Pod affinity** → match **Pod** labels (`app=order-svc`) inside a topology (same node, same zone, …).',
             'Same soft/hard verbs (`preferred…` / `required…`). Different question.',
           ],
         },
@@ -3506,7 +3628,7 @@ kubectl get pods -o wide`,
           ],
         },
         after: [
-          'QuickByte PCI pool: nodes are tainted `pci=true:NoSchedule` so Order Processor and Notification stay off. Payment Handler adds a **toleration** — the VIP pass — so only payments may join that pool.',
+          'QuickByte PCI pool: nodes are tainted `pci=true:NoSchedule` so Order-svc and Notification stay off. Payment Handler adds a **toleration** — the VIP pass — so only payments may join that pool.',
           'Toleration alone does **not** pull the Pod onto PCI nodes. It only **allows** them. To *prefer or require* those machines, combine with `nodeSelector` / affinity on a label such as `pci=true`.',
         ],
         codes: [
@@ -3563,7 +3685,7 @@ spec:
               'Pod affinity',
               'Other Pod labels + topology',
               'Both',
-              'Prefer Notification near Order Processor',
+              'Prefer Notification near Order-svc',
             ],
             [
               'Pod anti-affinity',

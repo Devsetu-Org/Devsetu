@@ -3,10 +3,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
 
-need_answer docker-version "the Docker Engine version, e.g. 29.1.0"
+[[ -n "$(answer docker-version)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 server="$(dk version -f '{{.Server.Version}}')"
 [[ "$(answer docker-version)" == "$server" ]] \
-  || fail "~/answers/docker-version should be the Server (Engine) version from docker version, not the Client's"
+  || fail "Investigation docker-version should be the Server (Engine) version from docker version, not the Client's"
 ok "engine version"
 
 [[ "$(container_state scratchpad)" == running ]] \
@@ -27,9 +27,9 @@ logs="$(dk logs hello-once 2>&1)"
 grep -qx 'order box ready' <<<"$logs" || fail "hello-once should print exactly: order box ready"
 ok "hello-once ran and exited"
 
-need_answer batch-id "the BATCH-ID printed by the old-batch container"
+[[ -n "$(answer batch-id)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 [[ "$(answer batch-id)" == "$(in_box 'cat /root/.lab/batch-id')" ]] \
-  || fail "~/answers/batch-id doesn't match the BATCH-ID in old-batch's logs (docker logs old-batch)"
+  || fail "Investigation batch-id doesn't match the BATCH-ID in old-batch's logs (docker logs old-batch)"
 ok "batch ID"
 if container_exists old-batch; then
   fail "old-batch still exists: remove it once you've read its logs (docker rm old-batch)"

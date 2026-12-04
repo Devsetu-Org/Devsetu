@@ -1,5 +1,6 @@
 /**
- * Opt-in ZubanLS for code-labs (Python). Pod start/stop/sync + WS URL helper.
+ * ZubanLS for code-labs (Python). Starts with the workspace by default; toggle can stop it.
+ * Pod start/stop/sync + WS URL helper.
  */
 
 import axios from 'axios';

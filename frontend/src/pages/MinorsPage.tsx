@@ -156,7 +156,7 @@ function LanguageSelect({
   );
 }
 
-/** Only ready minors with authored content are open — all minors are planned (Coming soon) for the pilot. */
+/** A minor opens only when it is marked ready and has authored chapter content. */
 function canOpen(minor: MinorEntry): boolean {
   return minor.status === 'ready' && hasAuthoredContent(minor);
 }

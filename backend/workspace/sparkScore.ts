@@ -26,6 +26,11 @@ export type ExecutionTimeScoring = {
   /** Extra points per second faster than target. 0 = no under-target bonus. */
   bonusPerSecond?: number;
   bands?: PaceBand[];
+  /**
+   * When set, Submit fails if Spark jobs wall exceeds this ceiling
+   * (after functional match). Prefer this for hard lab SLAs.
+   */
+  failAboveMs?: number;
 };
 
 export type ChallengeScoringSpec = {
@@ -115,7 +120,13 @@ export function parseScoringSpec(raw: unknown): ChallengeScoringSpec | null {
     ?? (asPositiveNumber(rec.targetSeconds) != null
       ? (asPositiveNumber(rec.targetSeconds) as number) * 1000
       : null);
-  if (!bands && (maxPoints == null || targetMs == null)) return null;
+  const failAboveMs =
+    asPositiveNumber(rec.failAboveMs)
+    ?? (asPositiveNumber(rec.failAboveSeconds) != null
+      ? (asPositiveNumber(rec.failAboveSeconds) as number) * 1000
+      : null)
+    ?? (rec.failAboveTarget === true && targetMs != null ? targetMs : null);
+  if (!bands && (maxPoints == null || targetMs == null) && failAboveMs == null) return null;
   const bonusRaw = rec.bonusPerSecond;
   const bonusPerSecond =
     bonusRaw == null || bonusRaw === ''
@@ -127,6 +138,7 @@ export function parseScoringSpec(raw: unknown): ChallengeScoringSpec | null {
       ...(maxPoints != null ? { maxPoints } : {}),
       bonusPerSecond,
       ...(bands ? { bands } : {}),
+      ...(failAboveMs != null ? { failAboveMs } : {}),
     },
   };
 }
@@ -204,6 +216,11 @@ export function attachExecutionScore<T extends ScoredGrade>(
     functionalPassed && execMs != null && spec.bands?.length
       ? resolvePace(execMs, spec.bands)
       : null;
+  const overLimit =
+    functionalPassed
+    && execMs != null
+    && spec.failAboveMs != null
+    && execMs > spec.failAboveMs;
   const score: GradeScore = {
     functionalPassed,
     executionMs: execMs,
@@ -216,18 +233,27 @@ export function attachExecutionScore<T extends ScoredGrade>(
   const checks = (grade.checks || []).filter((c) => c.id !== 'execution_time');
   const hasTime = score.executionMs != null;
   if (!functionalPassed || hasTime) {
+    const timePassed = functionalPassed && hasTime && !overLimit;
     checks.push({
       id: 'execution_time',
-      label: pace ? 'Execution pace' : 'Execution time vs target',
-      passed: functionalPassed && hasTime,
+      label: overLimit
+        ? 'Execution time within limit'
+        : (pace ? 'Execution pace' : 'Execution time vs target'),
+      passed: timePassed,
       detail: !functionalPassed
         ? (hasPoints ? '0 — output must match reference first' : 'Output must match reference first')
-        : executionTimeDetail(score, spec),
+        : overLimit
+          ? `${formatDurationMs(execMs as number)} exceeds limit ${formatDurationMs(spec.failAboveMs as number)}`
+          : executionTimeDetail(score, spec),
     });
   }
 
   let summary = String(grade.summary || '');
-  if (functionalPassed) {
+  if (functionalPassed && overLimit) {
+    summary =
+      `Output matched, but execution ${formatDurationMs(execMs as number)}`
+      + ` exceeds the ${formatDurationMs(spec.failAboveMs as number)} limit`;
+  } else if (functionalPassed) {
     if (!hasTime) {
       summary = 'Passed — waiting for History execution time';
     } else if (pace) {
@@ -242,8 +268,7 @@ export function attachExecutionScore<T extends ScoredGrade>(
 
   return {
     ...grade,
-    // Time never flips a functional pass into a fail.
-    passed: functionalPassed,
+    passed: functionalPassed && !overLimit,
     summary,
     checks,
     score,

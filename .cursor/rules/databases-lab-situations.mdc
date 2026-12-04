@@ -1,0 +1,61 @@
+---
+description: Titles, Situation / YOUR TASK structure, and ShowSpot world for Software Engineering Databases labs
+globs: backend/challenges/packs/db-*.json,backend/challenges/packs/data-*.json,backend/challenges/databases/**,backend/challenges/data-stores/**,SWE_DATABASES_CURRICULUM.md,SWE_DATABASES_LAB_GUIDE.md
+alwaysApply: false
+---
+
+# Databases lab situations (Software Engineer track)
+
+Same voice and shape as HTTP labs (`.cursor/rules/http-lab-situations.mdc`). Audience: beginners who first understand application data, then the code that writes it. Reference: [`SWE_DATABASES_LAB_GUIDE.md`](../../SWE_DATABASES_LAB_GUIDE.md). Specs: [`SWE_DATABASES_CURRICULUM.md`](../../SWE_DATABASES_CURRICULUM.md).
+
+## Chapter arc
+
+1. **Your First Week With the Data** — schema, SELECT, joins, orphans, revenue
+2. **Reports the Team Runs On** — HAVING, subquery, windows, CTEs, careful DML
+3. **Your First Writes** — transactions, indexes, EXPLAIN, N+1, add a column
+4. **The Booking Service Is Yours** — API → SQL, constraints, seats in step
+5. **Getting Ready for the Big Release** — safe migrations, backfills, indexes, pools
+6. **Opening Day** — concurrency, idempotent charge, holds, cancel under load
+
+**Engine.** ShowSpot only on this shelf (Part A lab DB + Part B `booking-service`). No second product story / orders-schema seed in Situation copy.
+
+## World
+
+- Product: **ShowSpot** (ticketing). Learner: **backend intern**.
+- Tickets come from **support**, **ops**, and **finance** — no friend cast.
+- Data is produced by `booking-service` writing to Postgres. Chapters 1–3 investigate existing rows; Chapter 4 implements the producer path.
+- Do **not** ask learners to redesign the ShowSpot model in Chapter 4 — persist against the established schema.
+- Money: integer **cents**.
+
+## Titles
+
+Imperative verb + what changes at ShowSpot. No SQL-keyword titles (`SELECT …`), questions, or puns.
+
+- ✅ Find a Customer's Cancelled Bookings at Galaxy Mall · Trace a Booking From API to Database
+- ❌ Your First SELECT · Model 22 Yards
+
+Keep pack file ids historical; only `title` / copy change.
+
+## Pack `description` shape
+
+```text
+**SITUATION:**
+
+<where you are as ShowSpot intern + what support/ops/finance/eng need>
+<define each new SQL / DB term the lab needs, in plain words>
+<what is planted / which tables matter>
+
+**YOUR TASK:**
+
+1. …
+2. …
+```
+
+### Rules
+
+- Concrete: name tables, filters, statuses, and exact columns.
+- Define each term once (`NULL`, HAVING, transaction, EXPLAIN).
+- 2–4 task steps. No “Submit” as a task step; put Submit behaviour in the last hint.
+- Hints: ShowSpot tables + SQL (`EXPLAIN`, joins, transactions). Do not mention a second product story or orders-schema seed.
+- Backticks for tables, columns, statuses, paths. Bold for status words and concepts.
+- No “this lab”, “the grader”, or “probe” in Situation or tasks.

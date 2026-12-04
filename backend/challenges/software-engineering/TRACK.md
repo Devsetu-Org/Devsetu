@@ -6,7 +6,7 @@ Software Engineer domain. Shelf: `frontend/src/constants/playCatalog.ts` → `so
 
 **Story (target).** **22 Yards** — cricket scoring + live scores (Cricbuzz × CricHeroes). Services: `match-service`, `scoring-service`, `scorecard-service`, `commentary-service`, `stats-service`, `notify-service`, `partner-feed`. Learner is Ada on the backend team.
 
-**Story (shipped today).** Subtrack 1 **Git** uses **TaskBuddy** / `taskbuddy` (beginner squad of four). Canonical map for the rest: repo-root [`SWE_CURRICULUM.md`](../../../SWE_CURRICULUM.md). HTTP & APIs: [`SWE_HTTP_APIS_CURRICULUM.md`](../../../SWE_HTTP_APIS_CURRICULUM.md). Databases (22 Yards `data-*`): [`SWE_DATABASES_CURRICULUM.md`](../../../SWE_DATABASES_CURRICULUM.md). Shelf **SQL** (`db-01`…`db-18`) is the QuickBite query refresher — not the Databases subtrack.
+**Story (shipped today).** Subtrack 1 **Git** uses **TaskBuddy** / `taskbuddy` (beginner squad of four). Canonical map for the rest: repo-root [`SWE_CURRICULUM.md`](../../../SWE_CURRICULUM.md). HTTP & APIs: [`SWE_HTTP_APIS_CURRICULUM.md`](../../../SWE_HTTP_APIS_CURRICULUM.md) · [`SWE_HTTP_APIS_LAB_GUIDE.md`](../../../SWE_HTTP_APIS_LAB_GUIDE.md). Databases (**ShowSpot**): [`SWE_DATABASES_CURRICULUM.md`](../../../SWE_DATABASES_CURRICULUM.md) · [`SWE_DATABASES_LAB_GUIDE.md`](../../../SWE_DATABASES_LAB_GUIDE.md).
 
 **Distinction from other tracks.**
 - DevOps runs the box and the container
@@ -22,8 +22,8 @@ Software Engineer domain. Shelf: `frontend/src/constants/playCatalog.ts` → `so
 | # | Subtrack | Labs | Focus | Status |
 | --- | --- | --- | --- | --- |
 | 1 | **Git** | 22 | Version control, branching, merging, collaboration | Shipped (TaskBuddy story) |
-| 2 | **HTTP & APIs** | 15 | Status/headers/CORS, REST, idempotency, gRPC, live score | Specced; **api-01** scaffolded (Python + Go variants, admin) |
-| 3 | **Databases** | 26 | Relational + non-relational in the app | Specced; **Ch1** data-01…04 shipped (admin) |
+| 2 | **HTTP & APIs** | ~20 | HTTP → REST → chaos → SSE → Auth → friend-app checklist | Ch1–3 + capstone scaffolded; Auth / rate-limit packs planned |
+| 3 | **Databases** | ~24 | ShowSpot SQL fluency → booking-service → opening day | Specced; Ch1–6 packs on shelf (Part A seed + rename booking-service TBD) |
 | 4 | **Security** | 13 | AuthN / AuthZ | Mapped |
 | 5 | **Caching** | 11 | HTTP + Redis, stampede, tenant-safe keys | Mapped |
 | 6 | **Queues & Workers** | 12 | Async jobs, outbox, fairness | Mapped |
@@ -116,13 +116,11 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 
 ---
 
-## Shelf — SQL (QuickBite refresher)
+## Shelf — SQL (archived draft)
 
-**Job.** SQL fluency on a planted QuickBite schema — queries, plans, a light migration, jsonb. Not the 22 Yards Databases subtrack (`data-*`).
+**Superseded.** Part A SQL fluency now lives on the **Databases** shelf as ShowSpot (`db-01`…`db-14`, `~/showspot.db`). Do not implement a separate `sql` panel from this section.
 
-**Shape.** `sandboxType: linux` on a `dev-box`. **PostgreSQL** via `ensure_postgres`; DB `quickbite`, role `learner`. Answers under `~/answers/`. Helpers: `backend/challenges/databases/_lib/lab.sh`. Shelf panel id **`sql`**; pack `category: sql`.
-
-**Status.** All 18 labs are **Open** (`finalized: true`, `visibleTo: users`). Lab numbers 620–637. Free: db-01, db-02.
+**Historical note.** Lab numbers 620–637; helpers in `backend/challenges/databases/_lib/lab.sh`.
 
 ### Chapter 1: SQL Fundamentals (5 labs)
 
@@ -166,79 +164,129 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 
 ## Subtrack 2 — HTTP & APIs
 
-**World.** Same **TaskBuddy** product as Git. Ada's squad grows **one** backend (`taskbuddy/`) so the website can share lists across browsers. Partner: **CampusHub** (college portal). A second process (`reminders/`) appears only in the gRPC chapter.
+**World.** **TravelBuddy** — a travel companion (trips, day stops, profile). Git stays on TaskBuddy; this module is a fresh product. You build **one** backend (`travelbuddy/`) the frontend calls. Capstone: a friend / mobile client checklist. Explore gRPC/GraphQL is **off the shelf** for now.
 
-**Job.** Own the HTTP APIs the website and partners call — start monolithic; add service-to-service RPC later.
+**Job.** Own the HTTP APIs the frontend (and later a friend app) call — one REST (+ SSE) service through the main chapters.
 
-**Shape.** `sandboxType: code-lab` — Spark DE–style coding workspace (`CodeLabWorkspace`: editor + Submit + Progress/Logs/Test cases). Multi-language starters (**Python = FastAPI + uvicorn**, Go = `net/http`). Runner needs `projects-lab:v0.3+`; LSP needs `zuban-lsp:v0.2+`. Auth stubbed; real AuthN/AuthZ is Subtrack 4. **Full track** (api-f1…f3, api-01…15) is on this runtime (admin).
+**Shape.** `sandboxType: code-lab` — Spark DE–style coding workspace (`CodeLabWorkspace`: editor + **Submit** + Progress/Logs/Test cases). **Python = FastAPI + uvicorn**. Runner needs `projects-lab:v0.3+`; LSP needs `zuban-lsp:v0.2+`. Shipped labs admin / not finalized. Auth chapter packs are planned (placeholder on the shelf).
 
-**Full specs.** Repo-root [`SWE_HTTP_APIS_CURRICULUM.md`](../../../SWE_HTTP_APIS_CURRICULUM.md) (Situation, planted setup, tasks, grading, pack slugs).
+**Full specs.** Repo-root [`SWE_HTTP_APIS_CURRICULUM.md`](../../../SWE_HTTP_APIS_CURRICULUM.md). Problem statements: [`SWE_HTTP_APIS_LAB_GUIDE.md`](../../../SWE_HTTP_APIS_LAB_GUIDE.md).
 
-### Chapter 1: Your first server (3)
-
-| Lab | Title | Diff | Description |
-| --- | --- | --- | --- |
-| api-f1 | Start the TaskBuddy Server | L0 | Starter quits on launch; keep `taskbuddy/` listening on loopback and answer `GET /health` → 200 `{"ok": true}`. |
-| api-f2 | Read the Request | L0 | Route `GET /lists/{id}` — 200 / 404 / 405. |
-| api-f3 | Send JSON Back | L0 | `POST /lists/{id}/tasks` → 201 JSON task; bad JSON → 400. |
-
-### Chapter 2: HTTP semantics (2)
+### Chapter 1: From HTTP to REST APIs (7)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| api-01 | "Saved" but the Task Is Gone | L0 | Handler returns 200 on failure; fix status codes the website trusts. |
-| api-02 | Headers the App Depends On | L1 | `Content-Type`, `Accept`, `Location` on create list. |
+| api-00 | Talk to a Server by Hand | L0 | Curl a black-box server; Investigation form (linux box). |
+| api-f1 | Start the TravelBuddy Server | L0 | Starter quits on launch; keep `travelbuddy/` listening and answer `GET /health` → 200 `{"ok": true}`. |
+| api-f1-design | Design the TravelBuddy API Contract | L1 | Write `travelbuddy/openapi.yaml` before implementing routes. |
+| api-f2 | Build the Trips API | L1 | First REST piece: trips only — `main.py`, `db.py`, `trips.py`. |
+| api-f3 | Add Stops and Profile | L1 | Second REST piece: stops + profile; trips already work. |
+| api-01 | Find Why Saved Stops Disappear | L1 | Frontend said Saved; store disagrees. False **2xx**, missing `Location`, **415**, off-contract path. |
+| api-04 | Give Every Error a Consistent Shape | L1 | Problem Details for domain + framework errors (Ch1 checkpoint). |
 
-### Chapter 3: REST resource design (7)
-
-| Lab | Title | Diff | Description |
-| --- | --- | --- | --- |
-| api-04 | Design the Lists Resource | L1 | REST lists: 201/404/409/422. |
-| api-05 | Errors the App Can Act On | L1 | RFC 9457 Problem Details + stable `code`. |
-| api-06 | Paging a List That Keeps Growing | L1 | Cursor pagination under concurrent inserts. |
-| api-07 | The Task Added Twice | L2 | `Idempotency-Key` on `POST /tasks`. |
-| api-08 | Two Friends, One List | L2 | ETag + `If-Match` → 412. |
-| api-09 | `due: "tomorrow 5pm"` Is Not a Date | L2 | v1 deprecate free-text `due`; v2 `due_at`. |
-| api-03 | Let the Website Call the API | L1 | CORS for `app.taskbuddy.local` with credentials; no `*`. |
-
-### Chapter 4: Service-to-service RPC (3)
+### Chapter 2: Local Chaos While Developing (5)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| api-10 | gRPC: Ask the Reminder Service | L1 | Proto + `GetReminders`. |
-| api-11 | One Slow Service Hangs Every List | L2 | Deadlines; retry only retryable codes. |
-| api-12 | Evolve the Proto Safely | L2 | Additive fields, `reserved`, old+new clients. |
+| api-06 | Fix the Trip Timeline | L2 | Cursor pagination under concurrent stop inserts; filters and limit cap. |
+| api-07 | Stop Flaky Retries From Doubling Stops | L2 | `Idempotency-Key` on create; set-state PATCH; defined second DELETE. |
+| api-05 | Slow Down the Hammering Client | L1 | Rate-limit stop create with **429** + `Retry-After` (pack planned). |
+| api-08 | Two Tabs Editing One Trip | L2 | ETag + `If-Match` → 412; `If-None-Match` → 304. |
+| api-09 | Ship v2 Without Breaking Old Tabs | L2 | Free-text `when` → typed `date_at`; path versioning + deprecation. |
 
-### Chapter 5: Realtime + capstone (3)
+### Chapter 3: Live Tabs Without Refresh (2)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| api-13 | Shared List Without Refresh | L1 | SSE or WebSocket push per shared list. |
-| api-14 | Tabs on the Metro | L2 | Heartbeats, reconnect, resume from last event id. |
-| api-15 | Capstone: CampusHub API Review | L2 | Partner checklist across status, paging, idempotency, versioning. |
+| api-13 | Update the Other Tab Without Refresh | L1 | Push stop changes over SSE so the other tab updates without refresh. |
+| api-14 | Resume the Stream After a Drop | L2 | Heartbeats + resume from Last-Event-ID; no full-trip duplicate replay. |
+
+### Chapter 4: Who Is Asking (5 — packs planned)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| api-16 | Log In to TravelBuddy | L1 | Login / logout; protect trips, stops, profile with **401**. |
+| api-03 | Let the Browser Send Credentials | L2 | Credentialed CORS for `localhost:5173` (after login). |
+| api-17 | Only Owners Change Their Trips | L2 | Ownership on every route and side channel. |
+| api-19 | Stop Cross-Site Requests From Riding the Session | L2 | Cookie flags + CSRF token on state changes. |
+| api-18 | Sign In Across the Stream and Retries | L2 | Authenticate SSE / resume / polls per user. |
+
+### Chapter 5: Friend App Checklist (1)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| api-15 | Capstone: Pass the Friend App Checklist | L2 | Friend mobile client checklist across Ch1–3 (+ Auth when shipped) until green. |
+
 
 ---
 
-## Subtrack 3 — Databases (22 Yards)
+## Subtrack 3 — Databases (ShowSpot)
 
-**Job.** How a database lives inside an application — migrations as files, repository SQL, transactions — then polyglot stores. Not the SQL query refresher.
+**World.** **ShowSpot** — ticketing for cinemas / venues. Ch1–3: SQL fluency as a backend intern. Ch4–6: own `booking-service` through opening day.
 
-**Shape.** `sandboxType: code-lab` (same chrome as HTTP). Python/Go `match-service` with `migrations/*.up.sql`, migrate-on-boot, `repo/` SQL. Submit starts learner-owned Postgres on `projects-lab:v0.2+`, migrates, probes HTTP + catalog. Helpers: `backend/challenges/data-stores/_lib/`. Shelf panel **`databases`**. Lab numbers **655–679**.
+**Job.** Speak SQL fluently, then put Postgres inside the booking service — migrations, constraints, access patterns, concurrency.
 
-**Shelf order.** Git → HTTP & APIs → Databases (numbered path). SQL fluency is Databases Chapters 1–3 (no separate SQL card).
+**Shape.** Six chapters on one shelf panel **`databases`**. **Postgres only** (no SQLite). Part A (`db-01`…`db-14`): SQL client / Schema tab against ShowSpot seed. Part B (`data-*` + planned packs): `code-lab` + Postgres on `projects-lab:v0.2+` · `booking-service`. Helpers: `backend/challenges/databases/_lib/`, `backend/challenges/data-stores/_lib/`.
 
-**Full specs.** Repo-root [`SWE_DATABASES_CURRICULUM.md`](../../../SWE_DATABASES_CURRICULUM.md).
+**Docs.** [`SWE_DATABASES_LAB_GUIDE.md`](../../../SWE_DATABASES_LAB_GUIDE.md) · [`SWE_DATABASES_CURRICULUM.md`](../../../SWE_DATABASES_CURRICULUM.md).
 
-**Status.** Chapter 1 shipped as code-labs (admin / not finalized): data-01…04. Requires `projects-lab:v0.2` (Postgres + psycopg2).
+**Status.** Ch1–6 on shelf. Part A seed/runtime is ShowSpot-only (`~/showspot.db`). Ch4 entryFile still `match-service` (rename to booking-service later). Optional: Postgres code-lab for Part A.
 
-### Chapter 1: Schema from cricket rules (4)
+### Chapter 1: Your First Week With the Data (4)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| data-01 | Open the Connection | L0 | Empty server → create `yards` + bootstrap schema → `/db/ping`. |
-| data-02 | Model 22 Yards | L1 | Write `0001_init` migration; FKs + multi-season squads. |
-| data-03 | Let the Database Say No | L1 | Constraints migration + map unique violation → HTTP 409. |
-| data-04 | The Score That Drifted | L2 | Keep `total_runs` honest in the same DB transaction as the ball insert. |
+| db-01 | Find a Customer's Cancelled Bookings at Galaxy Mall | L0 | SELECT + joins for one support ticket. |
+| db-02 | Build the Door List for a Show | L0 | INNER JOIN bookings → customers → seats. |
+| db-03 | Find Payments With No Booking | L1 | LEFT JOIN orphans (payments + never-sold seats). |
+| db-04 | Report Daily Revenue per Venue | L1 | COUNT / SUM / GROUP BY day + venue. |
+
+### Chapter 2: Reports the Team Runs On (5)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| db-05 | Flag Shows That Are Mostly Empty | L1 | GROUP BY + HAVING occupancy. |
+| db-06 | Find Customers Who Spend Above Average | L1 | Subquery vs lifetime average. |
+| db-07 | Track Opening-Night Sales Hour by Hour | L2 | Window: running sales + top movie per city. |
+| db-08 | Build the Weekly Founders Report | L2 | CTEs for occupancy / revenue / refund rate. |
+| db-09 | Fix a Wrong Price and Cancel a Show Safely | L1 | Precise UPDATE / cancel. |
+
+### Chapter 3: Your First Writes (5)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| db-10 | Refund a Booking All or Nothing | L2 | Transaction across refund / payment / booking / seats. |
+| db-11 | Speed Up Booking Search by Phone | L1 | Index on `customers.phone`. |
+| db-12 | Find Why the Seat Map Is Slow | L2 | EXPLAIN + fix access path. |
+| db-13 | Load My Bookings in One Query | L2 | Kill N+1. |
+| db-14 | Add a Convenience Fee to Bookings | L1 | Add column with default. |
+
+### Chapter 4: The Booking Service Is Yours (3–4 interim)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| data-01 | Trace a Booking From API to Database | L0 | Connect Postgres, migrate ShowSpot schema, persist booking+seats, `/db/ping`. |
+| data-02 | Apply the ShowSpot Booking Schema | L1 | Init migration for established ShowSpot tables (merge into data-01 later). |
+| data-03 | Let the Database Reject Bad Bookings | L1 | Constraints → **409**. |
+| data-04 | Keep Seats Sold in Step With Bookings | L2 | Counter + seats one transaction. |
+
+### Chapter 5: Getting Ready for the Big Release (4)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| data-05 | Move Seat Categories Without Downtime | L1 | Expand / migrate / contract without locking sales. |
+| data-06 | Backfill Booking Codes Without Blocking Sales | L2 | Batched unique code backfill under live inserts. |
+| data-07 | Index the Queries Opening Day Will Hit | L2 | Hot-path indexes; prefer non-blocking builds. |
+| data-08 | Stop Requests Hanging When Bookings Open | L2 | Pool / timeouts — fail fast, don’t hang. |
+
+### Chapter 6: Opening Day (4)
+
+| Lab | Title | Diff | Description |
+| --- | --- | --- | --- |
+| data-09 | Stop Two People Booking the Same Seat | L2 | Concurrent seat confirm — one winner, **409** loser. |
+| data-10 | Charge Each Booking Only Once | L2 | Idempotent payment capture. |
+| data-11 | Handle a Seat Hold That Expires Mid-Payment | L2 | Hold expiry vs late payment — no oversell. |
+| data-12 | Cancel a Booking While Sales Continue | L2 | Transactional cancel while other seats still sell. |
 
 ---
 
@@ -411,8 +459,8 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 | Subtrack | Labs | Chapters |
 | --- | --- | --- |
 | Git | 22 | Commits & Branches → Merging & Rebasing → History & Recovery → Collaboration → Releases |
-| HTTP & APIs | 15 | HTTP on the wire → REST → gRPC → Realtime + FantasyXI capstone |
-| Databases | 25 | Relational (schema → migrations → pools → txns) → Non-relational (doc / KV / search / polyglot) |
+| HTTP & APIs | ~20 | From HTTP to REST APIs → Local Chaos → Live Tabs → Who Is Asking → Friend App Checklist |
+| Databases | ~24 | Your First Week → Reports → Writes → Booking Service → Big Release → Opening Day |
 | Security | 13 | AuthN → AuthZ → Trust between systems |
 | Caching | 11 | Where caches live → Patterns & bugs → Redis beyond cache |
 | Queues & Workers | 12 | Why async → Failure → Throughput & scheduling |
@@ -420,7 +468,7 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 | Capstones | 6 | Milestones → India/Pak night → Cascade → Design + ship |
 | **Total** | **114** | |
 
-Canonical detail for subtracks 2–8: [`SWE_CURRICULUM.md`](../../../SWE_CURRICULUM.md). Sections below titled "Subtrack 2 — Databases" / Async / Caching / Auth / Testing are **legacy drafts** (QuickBite/order SQL path) and will be replaced; do not implement from them.
+Canonical detail for subtracks 2–8: [`SWE_CURRICULUM.md`](../../../SWE_CURRICULUM.md). Sections below titled "Subtrack 2 — Databases" / Async / Caching / Auth / Testing are **legacy drafts** and will be replaced; do not implement from them. Databases Part A is ShowSpot — see the Databases section above.
 
 ---
 
@@ -438,8 +486,8 @@ Canonical detail for subtracks 2–8: [`SWE_CURRICULUM.md`](../../../SWE_CURRICU
 
 ```
 1. Git              ← Shipped
-2. HTTP & APIs      ← Shipped (SWE_HTTP_APIS_CURRICULUM.md; api-01…15)
-3. Databases        ← Ch1 shipped (SWE_DATABASES_CURRICULUM.md; data-01…04); SQL refresher is shelf `sql`
+2. HTTP & APIs      ← Ch1–3 + capstone scaffolded (Auth packs planned; see SWE_HTTP_APIS_LAB_GUIDE.md)
+3. Databases        ← ShowSpot lab guide; Ch1–6 packs + Ch5–6 scaffolds on shelf
 4. Security
 5. Caching
 6. Queues & Workers
@@ -454,8 +502,8 @@ Canonical detail for subtracks 2–8: [`SWE_CURRICULUM.md`](../../../SWE_CURRICU
 | Subtrack | Shape | Stack |
 | --- | --- | --- |
 | Git | `linux` (`dev-box`) | Bare remote via `git.forgeboard.internal` (pod IP + sshd); clone/push over SSH (no Gitea UI) |
-| HTTP & APIs | `code-lab` | `CodeLabWorkspace` + `projects-lab:v0.3+` (FastAPI/uvicorn) + `zuban-lsp:v0.2+`; Progress / Logs / Test cases |
-| Databases | `code-lab` | `projects-lab:v0.2+` (Postgres + psycopg2); SQL migrations + repo; Mongo/KV/search later |
+| HTTP & APIs | `code-lab` | `CodeLabWorkspace` + `projects-lab:v0.3+` (FastAPI/uvicorn) + `zuban-lsp:v0.2+`; Submit + Progress / Logs / Test cases |
+| Databases | `code-lab` / linux SQL | Part A: Postgres ShowSpot (target; interim seed may still be linux) · Part B: `projects-lab:v0.2+` + booking-service |
 | Security | `linux` (`dev-box`) | Mock OIDC + protected APIs |
 | Caching | `linux` (`dev-box`) | Redis + scorecard read path |
 | Queues & Workers | `linux` (`dev-box`) | Queue + workers + MinIO + fake push provider |

@@ -2,13 +2,13 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 trap grade_cleanup EXIT
 
-image=quickbyte/order-processor:1.6
+image=quickbyte/order-svc:1.6
 run=op-16
 uid=10001
 
 wait_docker
 
-image_exists "$image" || fail "no image $image (docker build -t $image ~/order-processor)"
+image_exists "$image" || fail "no image $image (docker build -t $image ~/order-svc)"
 [[ "$(container_env "$image" APP_VERSION)" == v1.6 ]] || fail "$image must have APP_VERSION=v1.6"
 user="$(inspect "$image" '{{.Config.User}}')"
 [[ "$user" =~ ^$uid(:[0-9]+)?$ ]] \
@@ -41,4 +41,4 @@ container_exists "$run" || fail "no container named $run"
 [[ "$(box_json http://127.0.0.1:8084/health .version)" == v1.6 ]] || fail "http://127.0.0.1:8084/health doesn't report v1.6"
 ok "$run serves v1.6 on 8084"
 
-pass "order-processor runs as an unprivileged user"
+pass "order-svc runs as an unprivileged user"

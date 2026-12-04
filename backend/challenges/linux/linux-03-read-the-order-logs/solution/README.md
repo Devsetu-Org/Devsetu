@@ -1,6 +1,6 @@
-You just took the order box, and the outgoing engineer has left. Yesterday's log is a finished file of thousands of lines. The live log is still being written, and every 45 seconds it prints a **shift handoff code** so they can see you are watching the live file, not an old copy.
+You just took the order-svc host, and the outgoing engineer has left. Yesterday's log is a finished file of thousands of lines. The live log is still being written, and every 45 seconds it prints a **shift handoff code** so they can see you are watching the live file, not an old copy.
 
-You do not edit either log. You read them and save small answers under `~/answers/`.
+You do not edit either log. You read them and record the facts in the **Investigation** tab before Submit.
 
 | Command | What it does |
 | --- | --- |
@@ -10,11 +10,10 @@ You do not edit either log. You read them and save small answers under `~/answer
 | `tail` | Prints the end of a file. `tail -f` keeps printing new lines as they are written. |
 | `sed -n 1500p` | Prints one numbered line. |
 
-`>` sends a command's output into a file (and replaces that file if it already exists). Create the answers folder first:
+Paste command output into Investigation (multi-line fields accept an exact paste):
 
 ```bash
-mkdir -p ~/answers
-cd /var/log/order-processor
+cd /var/log/order-svc
 ls -lh
 ```
 
@@ -40,15 +39,15 @@ Nothing from this step is saved. It is only so you know the file before you cut 
 `wc -l` prints the count. If you pass the filename, `wc` also prints the name. `<` feeds the file on standard input, so the output is the number alone:
 
 ```bash
-wc -l < orders-2026-09-30.log > ~/answers/line-count
+wc -l < orders-2026-09-30.log # paste into Investigation → line-count
 cat ~/answers/line-count
 ```
 
 ## 3. Save the first 10 lines and the last 5
 
 ```bash
-head -n 10 orders-2026-09-30.log > ~/answers/first-10.txt
-tail -n 5 orders-2026-09-30.log > ~/answers/last-5.txt
+head -n 10 orders-2026-09-30.log # paste into Investigation → first-10.txt
+tail -n 5 orders-2026-09-30.log # paste into Investigation → last-5.txt
 ```
 
 `head -n 10` is the first 10 lines. `tail -n 5` is the last 5. Check both files with `cat` before you submit. They must match the log exactly, including blank lines.
@@ -58,7 +57,7 @@ tail -n 5 orders-2026-09-30.log > ~/answers/last-5.txt
 Line numbers start at 1. This prints only line 1500:
 
 ```bash
-sed -n 1500p orders-2026-09-30.log > ~/answers/line-1500
+sed -n 1500p orders-2026-09-30.log # paste into Investigation → line-1500
 ```
 
 The same line, built from `head` and `tail`:
@@ -84,7 +83,7 @@ NOTICE shift handoff code=K3X9QA
 The six characters after `code=` are the handoff code. Write the **newest** one you see:
 
 ```bash
-echo 'K3X9QA' > ~/answers/handoff-code
+echo 'K3X9QA' # paste into Investigation → handoff-code
 ```
 
 Use the code from your terminal, not the example. Then **Submit** before it rotates again. The grader accepts the latest code or the one just before it.

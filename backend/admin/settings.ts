@@ -4,8 +4,6 @@ const pool = require('../db/pool');
 
 const WATCHER_KEY = 'spark_job_watcher_enabled';
 const REGISTRATION_OPEN_KEY = 'registration_open';
-const PLATFORM_API =
-  process.env.SPARK_PLATFORM_API_URL || 'http://192.168.1.2:30088';
 
 function parseEnabled(raw: unknown, fallback = true): boolean {
   if (raw == null) return fallback;
@@ -49,34 +47,17 @@ async function setRegistrationOpen(enabled: boolean): Promise<boolean> {
   return enabled;
 }
 
-async function pushWatcherToPlatform(enabled: boolean): Promise<boolean> {
-  const url = `${PLATFORM_API.replace(/\/$/, '')}/api/watcher`;
-  try {
-    const res = await fetch(url, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled }),
-      signal: AbortSignal.timeout(4000),
-    });
-    return res.ok;
-  } catch (e: unknown) {
-    console.warn('[admin] spark watcher cluster sync failed:', (e as Error).message);
-    return false;
-  }
-}
-
+/** Hard-timeout is enforced in-app on job refresh (no Platform API NLB). */
 async function setSparkJobWatcherEnabled(enabled: boolean): Promise<{
   sparkJobWatcherEnabled: boolean;
   clusterSynced: boolean;
 }> {
   await saveSparkJobWatcherEnabled(enabled);
-  const clusterSynced = await pushWatcherToPlatform(enabled);
-  return { sparkJobWatcherEnabled: enabled, clusterSynced };
+  return { sparkJobWatcherEnabled: enabled, clusterSynced: true };
 }
 
 async function syncSparkJobWatcherToPlatform(): Promise<boolean> {
-  const enabled = await getSparkJobWatcherEnabled();
-  return pushWatcherToPlatform(enabled);
+  return true;
 }
 
 /** DB-only read — never blocks on the Spark cluster (that made the admin page hang). */

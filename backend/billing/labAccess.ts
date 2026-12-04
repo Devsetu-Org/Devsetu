@@ -18,6 +18,7 @@ const PAID_TRACKS = new Set<string>([
   'kafka',
   'spark',
   'k8s-platform',
+  'sql',
   'databases',
 ]);
 
@@ -39,6 +40,7 @@ const FREE_LAB_IDS = new Set<string>([
   'kafka-02-open-a-topic-the-platform-way',
   'spark-01-stand-up-the-cluster-and-find-everything-on-disk',
   'spark-02-read-the-master-ui-and-a-worker-ui-as-instruments',
+  'db-00-orient-in-the-booking-data',
   'db-01-your-first-select',
   'db-02-where-with-multiple-conditions',
 ]);
@@ -82,6 +84,7 @@ async function getFeatures(user: LabUser | null | undefined): Promise<Set<string
       'kafka',
       'spark',
       'k8s-platform',
+      'sql',
       'databases',
     ]);
   }
@@ -116,10 +119,22 @@ async function unlockedTracks(user: LabUser | null | undefined): Promise<Set<str
   return out;
 }
 
+/** Closed pilot: non-admins cannot open any lab. Admins can. Flip off on 15 Dec. */
+const PILOT_LABS_ADMIN_ONLY = true;
+
+const PILOT_LABS_MESSAGE = 'Pilot starting 15th Dec. Labs are open for admins until then.';
+
+function viewerIsAdmin(user: LabUser | null | undefined): boolean {
+  const { isAdminUser } = require('../auth/middleware');
+  return Boolean(isAdminUser(user));
+}
+
 function isLabLocked(
   challenge: { id: string; category?: string | null },
   unlocked: Set<string>,
+  admin = false,
 ): boolean {
+  if (PILOT_LABS_ADMIN_ONLY && !admin) return true;
   // Public pilot tracks stay open even while ACCESS_LOCKED gates the rest.
   if (isOpenTrackLab(challenge)) return false;
   const { isAccessLocked } = require('../accessLock');
@@ -136,6 +151,18 @@ async function assertLabUnlocked(
   user: LabUser | null | undefined,
   challenge: { id: string; category?: string | null },
 ): Promise<void> {
+  if (PILOT_LABS_ADMIN_ONLY) {
+    if (!viewerIsAdmin(user)) {
+      const err = new Error(PILOT_LABS_MESSAGE) as Error & {
+        status?: number;
+        code?: string;
+      };
+      err.status = 403;
+      err.code = 'ACCESS_LOCKED';
+      throw err;
+    }
+    return;
+  }
   if (isOpenTrackLab(challenge)) return;
   const { isAccessLocked, ACCESS_LOCKED_MESSAGE } = require('../accessLock');
   if (isAccessLocked() && !(await isStaff(user))) {
@@ -191,6 +218,9 @@ module.exports = {
   FREE_PROJECT_IDS,
   PAID_TRACKS,
   OPEN_TRACKS,
+  PILOT_LABS_ADMIN_ONLY,
+  PILOT_LABS_MESSAGE,
+  viewerIsAdmin,
   paidTrackOf,
   isOpenTrackLab,
   unlockedTracks,

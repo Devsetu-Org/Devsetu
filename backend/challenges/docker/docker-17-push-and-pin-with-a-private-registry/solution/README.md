@@ -1,6 +1,6 @@
 # Solution — Push and Pin with a Private Registry
 
-A **registry** stores images; `docker push` uploads, `docker pull` downloads. Docker Hub is one registry, but companies keep their own images in a private one (ECR, GCR, Harbor, or the open-source `registry`). An image's full name says where it lives: `localhost:5000/quickbyte/order-processor:1.2` means *registry* `localhost:5000`, *repository* `quickbyte/order-processor`, *tag* `1.2`.
+A **registry** stores images; `docker push` uploads, `docker pull` downloads. Docker Hub is one registry, but companies keep their own images in a private one (ECR, GCR, Harbor, or the open-source `registry`). An image's full name says where it lives: `localhost:5000/quickbyte/order-svc:1.2` means *registry* `localhost:5000`, *repository* `quickbyte/order-svc`, *tag* `1.2`.
 
 Docs: [Registry](https://distribution.github.io/distribution/) · `docker push --help`
 
@@ -17,12 +17,12 @@ Docker only talks plain HTTP to registries on `localhost`; anything else needs T
 ## Tag and push
 
 ```bash
-docker tag devsetu/order-processor:v1.2 localhost:5000/quickbyte/order-processor:1.2
-docker tag devsetu/order-processor:v1.2 localhost:5000/quickbyte/order-processor:stable
-docker push localhost:5000/quickbyte/order-processor:1.2
+docker tag devsetu/order-svc:v1.2 localhost:5000/quickbyte/order-svc:1.2
+docker tag devsetu/order-svc:v1.2 localhost:5000/quickbyte/order-svc:stable
+docker push localhost:5000/quickbyte/order-svc:1.2
 # 1.2: digest: sha256:4f8a... size: 1993
-docker push localhost:5000/quickbyte/order-processor:stable     # layers already exist: instant
-curl http://127.0.0.1:5000/v2/quickbyte/order-processor/tags/list
+docker push localhost:5000/quickbyte/order-svc:stable     # layers already exist: instant
+curl http://127.0.0.1:5000/v2/quickbyte/order-svc/tags/list
 ```
 
 `docker tag` doesn't copy anything; it adds another name for the same image ID.
@@ -32,10 +32,10 @@ curl http://127.0.0.1:5000/v2/quickbyte/order-processor/tags/list
 A **tag** is a label anyone can move: tomorrow `stable` (or even `1.2`) can point at a different image. A **digest** (`sha256:...`) is the hash of the image manifest: it can only ever mean those exact bytes.
 
 ```bash
-docker inspect -f '{{json .RepoDigests}}' localhost:5000/quickbyte/order-processor:1.2 | jq
-# [ "devsetu/order-processor@sha256:a66b...",
-#   "localhost:5000/quickbyte/order-processor@sha256:be4f..." ]
-docker inspect -f '{{json .RepoDigests}}' localhost:5000/quickbyte/order-processor:1.2 \
+docker inspect -f '{{json .RepoDigests}}' localhost:5000/quickbyte/order-svc:1.2 | jq
+# [ "devsetu/order-svc@sha256:a66b...",
+#   "localhost:5000/quickbyte/order-svc@sha256:be4f..." ]
+docker inspect -f '{{json .RepoDigests}}' localhost:5000/quickbyte/order-svc:1.2 \
   | jq -r '.[] | select(startswith("localhost:5000/")) | split("@")[1]' > ~/answers/digest
 ```
 
@@ -45,7 +45,7 @@ One image, **two digests**: a digest belongs to a manifest **in a registry**. Do
 
 ```bash
 DIGEST=$(cat ~/answers/digest)
-docker run -d --name op-pinned -p 8087:8000 localhost:5000/quickbyte/order-processor@$DIGEST
+docker run -d --name op-pinned -p 8087:8000 localhost:5000/quickbyte/order-svc@$DIGEST
 curl http://127.0.0.1:8087/health
 ```
 

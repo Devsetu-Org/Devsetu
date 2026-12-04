@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: order-svc-rs
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: order-svc
+      version: v1.0
+  template:
+    metadata:
+      labels:
+        app: order-svc
+        version: v1.0
+    spec:
+      containers:
+        - name: order-svc
+          image: devsetu/order-svc:v1.0
+          ports:
+            - containerPort: 8000

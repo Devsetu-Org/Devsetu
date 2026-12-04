@@ -1,35 +1,20 @@
-# Solution — Aggregations: Daily Revenue
-
-## 1. Read the window
-
-```bash
-cat ~/ticket/TASK.md
-```
-
-## 2. Bucket by day with GROUP BY
+# Solution — Flag Shows That Are Mostly Empty
 
 ```sql
-SELECT created_at::date AS day,
-       COUNT(*)         AS orders,
-       SUM(total)       AS revenue
-FROM orders
-WHERE status <> 'cancelled'
-  AND created_at >= DATE '2026-11-01'
-  AND created_at <  DATE '2026-11-07' + 1
-GROUP BY created_at::date
-ORDER BY day;
+SELECT
+  sh.id AS show_id,
+  m.title AS movie_title,
+  sh.starts_at,
+  COUNT(DISTINCT bs.seat_id) AS seats_sold,
+  COUNT(DISTINCT seats.id) AS seat_capacity,
+  COUNT(DISTINCT bs.seat_id)::numeric / COUNT(DISTINCT seats.id) AS occupancy
+FROM shows sh
+JOIN movies m ON m.id = sh.movie_id
+JOIN seats ON seats.venue_id = sh.venue_id
+LEFT JOIN bookings b ON b.show_id = sh.id AND b.status = 'confirmed'
+LEFT JOIN booking_seats bs ON bs.booking_id = b.id
+WHERE sh.status = 'scheduled'
+GROUP BY sh.id, m.title, sh.starts_at
+HAVING COUNT(DISTINCT bs.seat_id)::numeric / COUNT(DISTINCT seats.id) < 0.20
+ORDER BY occupancy, sh.id;
 ```
-
-- `created_at::date` truncates the timestamp to a date; group by that same expression.
-- `WHERE` filters rows **before** grouping, so cancelled orders never reach the aggregates.
-- `COUNT(*)` counts rows per group, `SUM(total)` adds their totals.
-- Don't `ROUND` the revenue unless you must: the grader compares exact sums.
-
-## 3. Save and test
-
-```bash
-nano ~/answers/query.sql
-psql -f ~/answers/query.sql
-```
-
-Then **Submit**.

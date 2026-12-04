@@ -22,9 +22,13 @@ ensure_nodegroup() {
   max="$(eks_ng max "$ng")"
   local taint_args=()
   [[ -n "$taints" ]] && taint_args=(--taints "$taints")
-  # Learner groups carry maxPods / kubeReserved in a launch template; disk size moves into it.
+  # Learner + system groups carry maxPods / kubeReserved in a launch template; disk size moves into it.
   local node_args=(--disk-size "$EKS_NODE_DISK_GB")
   case "$ng" in
+    system-k8s)
+      ensure_launch_template system-k8s
+      node_args=(--launch-template "name=${EKS_SYSTEM_LAUNCH_TEMPLATE}")
+      ;;
     labs-k8s)
       ensure_launch_template labs-k8s
       node_args=(--launch-template "name=${EKS_LABS_LAUNCH_TEMPLATE}")
@@ -82,6 +86,10 @@ ensure_nodegroup() {
 ensure_launch_template() {
   local ng="$1" name max_pods reserved disk pool extra=""
   case "$ng" in
+    system-k8s)
+      name="$EKS_SYSTEM_LAUNCH_TEMPLATE"; max_pods="$EKS_SYSTEM_MAX_PODS"
+      reserved="$EKS_SYSTEM_KUBE_RESERVED_MEMORY"; disk="$EKS_SYSTEM_DISK_GB"; pool=system
+      ;;
     labs-k8s)
       name="$EKS_LABS_LAUNCH_TEMPLATE"; max_pods="$EKS_LABS_MAX_PODS"
       reserved="$EKS_LABS_KUBE_RESERVED_MEMORY"; disk="$EKS_NODE_DISK_GB"; pool=labs

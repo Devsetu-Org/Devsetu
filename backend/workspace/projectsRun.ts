@@ -8,7 +8,7 @@
  * run verify commands (make test / race / …), collect logs, delete the pod.
  *
  * Env:
- *   PROJECTS_LAB_IMAGE — default devsetu/projects-lab:v0.1
+ *   PROJECTS_LAB_IMAGE — default ECR projects-lab:v0.3
  *   PROJECTS_RUN_TIMEOUT_S — wall clock for the whole run (default 300)
  *   PROJECTS_RUN_CMD_TIMEOUT_S — per-command timeout (default 180)
  */
@@ -22,7 +22,9 @@ const path = require('path');
 const k8s = require('./k8sCluster');
 const { sanitizeOwner } = require('./workspaceStore');
 
-const IMAGE = process.env.PROJECTS_LAB_IMAGE || 'devsetu/projects-lab:v0.1';
+const IMAGE =
+  process.env.PROJECTS_LAB_IMAGE
+  || '204098850303.dkr.ecr.ap-south-2.amazonaws.com/devlabs/projects-lab:v0.3';
 const RUN_TIMEOUT_MS = Math.max(60, Number(process.env.PROJECTS_RUN_TIMEOUT_S || 300)) * 1000;
 const CMD_TIMEOUT_MS = Math.max(30, Number(process.env.PROJECTS_RUN_CMD_TIMEOUT_S || 180)) * 1000;
 const READY_TIMEOUT_S = Math.max(60, Number(process.env.PROJECTS_RUN_READY_TIMEOUT_S || 300));
@@ -584,6 +586,17 @@ function getRun(userId: string, runId: string): Record<string, unknown> {
   return publicRun(run);
 }
 
+/** Resolve when a run reaches a terminal status (or immediately if already done). */
+function whenSettled(runId: string): Promise<Record<string, unknown> | null> {
+  const run = runs.get(String(runId || ''));
+  if (!run) return Promise.resolve(null);
+  if (run.finishedAt != null) return Promise.resolve(publicRun(run));
+  return (run.promise || Promise.resolve()).then(() => {
+    const latest = runs.get(run.id);
+    return latest ? publicRun(latest) : null;
+  });
+}
+
 async function cancelRun(userId: string, runId: string): Promise<Record<string, unknown>> {
   const owner = sanitizeOwner(userId || '');
   const run = runs.get(String(runId || ''));
@@ -604,6 +617,7 @@ async function cancelRun(userId: string, runId: string): Promise<Record<string, 
 module.exports = {
   startRun,
   getRun,
+  whenSettled,
   cancelRun,
   publicRun,
 };

@@ -3,7 +3,7 @@
   "number": 507,
   "finalized": true,
   "title": "Find one key in an LSM tree",
-  "description": "order-processor asks for a single order by ID. Trace the lookup through memtables and SSTables to the newest version.",
+  "description": "order-svc asks for a single order by ID. Trace the lookup through memtables and SSTables to the newest version.",
   "difficulty": "L1",
   "tags": [
     "data-systems",
@@ -16,7 +16,7 @@
   "category": "data-systems",
   "sandboxType": "board",
   "problemStatement": {
-    "overview": "Writes to an LSM tree are cheap because nothing is updated in place. The cost shows up on reads: the same key may exist in the memtable and in several SSTables, each holding a different version.\n\nThe engine answers that by searching newest to oldest and stopping at the first hit. Bloom filters and block indexes keep it from opening files that can't contain the key.\n\norder-processor just asked for `order_id=88213`. The outline of the lookup is on the board. Fill the blocks. Traps return stale data or read far too much.",
+    "overview": "Writes to an LSM tree are cheap because nothing is updated in place. The cost shows up on reads: the same key may exist in the memtable and in several SSTables, each holding a different version.\n\nThe engine answers that by searching newest to oldest and stopping at the first hit. Bloom filters and block indexes keep it from opening files that can't contain the key.\n\norder-svc just asked for `order_id=88213`. The outline of the lookup is on the board. Fill the blocks. Traps return stale data or read far too much.",
     "yourTask": "Order the steps of a point lookup in an LSM-tree store, from the memtable to returning a value.",
     "yourTaskSteps": [
       "Read every card.",

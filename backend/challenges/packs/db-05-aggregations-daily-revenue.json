@@ -2,16 +2,17 @@
   "id": "db-05-aggregations-daily-revenue",
   "number": 624,
   "finalized": true,
-  "title": "Aggregations: Daily Revenue",
-  "description": "**SITUATION:**\n\nThe CFO wants a one-line-per-day revenue view for a date window given in your ticket. Cancelled orders are not revenue.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Group orders by calendar day.\n2. Return the number of orders and the sum of totals per day, excluding cancelled orders.\n3. Save the SQL to `~/answers/query.sql`.\n\n**SPEC:**\n\n- Columns, in order: `day` (date), `orders` (count), `revenue` (`SUM(total)`, not rounded)\n- Exclude `status = 'cancelled'`\n- Only the ticket's date window (inclusive)\n- Sorted by `day` ascending\n- Read-only\n",
+  "title": "Flag Shows That Are Mostly Empty",
+  "description": "**SITUATION:**\n\nOps wants to cancel underperforming shows before more marketing spend hits them. Flag every **scheduled** show whose confirmed bookings fill **under 20%** of that venue's seats.\n\n**Occupancy** here means: count of distinct seats on confirmed bookings for the show, divided by how many seats the venue has. A show at 5% full is a candidate; a nearly sold-out house is not.\n\n**GROUP BY** builds one row per show. **HAVING** filters those groups after the aggregates run \u2014 like WHERE, but it can use `COUNT` / ratios. Filtering with WHERE before you aggregate would drop seats incorrectly.\n\nSchema tab shows `shows`, `seats`, `bookings`, `booking_seats`, `movies`. Read-only.\n\n**YOUR TASK:**\n\n1. List scheduled shows under 20% occupancy: show id, movie title, `starts_at`, seats sold, seat capacity, occupancy ratio.\n2. Only `shows.status = 'scheduled'`. Order by occupancy ascending, then show id.\n3. Leave the database unchanged.\n",
   "difficulty": "L1",
   "tags": [
-    "databases",
     "l1",
     "sql",
-    "group-by",
-    "sum",
-    "count"
+    "having",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-reports-the-team-runs-on"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -21,22 +22,294 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "`SELECT created_at::date AS day, COUNT(*) AS orders, SUM(total) AS revenue`",
-      "`GROUP BY created_at::date` then `ORDER BY day`.",
-      "Exclude cancelled orders in the `WHERE` clause."
+      "Occupancy = confirmed distinct seats / venue seat count.",
+      "HAVING filters groups after aggregation \u2014 not WHERE before GROUP BY.",
+      "Join shows \u2192 movies; seats on the show's venue; LEFT JOIN confirmed bookings \u2192 booking_seats.",
+      "Save to `~/answers/query.sql`. Submit runs it on the seeded ShowSpot database."
     ],
-    "overview": "Aggregations: Daily Revenue",
-    "brief": "Aggregations: Daily Revenue",
-    "solution": "## 1. Read the window\n\n```bash\ncat ~/ticket/TASK.md\n```\n\n## 2. Bucket by day with GROUP BY\n\n```sql\nSELECT created_at::date AS day,\n       COUNT(*)         AS orders,\n       SUM(total)       AS revenue\nFROM orders\nWHERE status <> 'cancelled'\n  AND created_at >= DATE '2026-11-01'\n  AND created_at <  DATE '2026-11-07' + 1\nGROUP BY created_at::date\nORDER BY day;\n```\n\n- `created_at::date` truncates the timestamp to a date; group by that same expression.\n- `WHERE` filters rows **before** grouping, so cancelled orders never reach the aggregates.\n- `COUNT(*)` counts rows per group, `SUM(total)` adds their totals.\n- Don't `ROUND` the revenue unless you must: the grader compares exact sums.\n\n## 3. Save and test\n\n```bash\nnano ~/answers/query.sql\npsql -f ~/answers/query.sql\n```\n\nThen **Submit**.\n",
+    "overview": "Flag scheduled shows under 20% occupancy with GROUP BY + HAVING.",
+    "brief": "Scheduled shows with confirmed occupancy under 20%.",
+    "solution": "# Solution \u2014 Flag Shows That Are Mostly Empty\n\n```sql\nSELECT\n  sh.id AS show_id,\n  m.title AS movie_title,\n  sh.starts_at,\n  COUNT(DISTINCT bs.seat_id) AS seats_sold,\n  COUNT(DISTINCT seats.id) AS seat_capacity,\n  COUNT(DISTINCT bs.seat_id)::numeric / COUNT(DISTINCT seats.id) AS occupancy\nFROM shows sh\nJOIN movies m ON m.id = sh.movie_id\nJOIN seats ON seats.venue_id = sh.venue_id\nLEFT JOIN bookings b ON b.show_id = sh.id AND b.status = 'confirmed'\nLEFT JOIN booking_seats bs ON bs.booking_id = b.id\nWHERE sh.status = 'scheduled'\nGROUP BY sh.id, m.title, sh.starts_at\nHAVING COUNT(DISTINCT bs.seat_id)::numeric / COUNT(DISTINCT seats.id) < 0.20\nORDER BY occupancy, sh.id;\n```\n",
     "idLabel": "05",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

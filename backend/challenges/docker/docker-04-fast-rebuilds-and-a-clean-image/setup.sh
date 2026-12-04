@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ~/order-processor as a real working copy: source, wheels, plus git metadata, logs, tests,
+# ~/order-svc as a real working copy: source, wheels, plus git metadata, logs, tests,
 # bytecode and a .env holding a key. The Dockerfile copies everything before installing.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
@@ -8,10 +8,10 @@ key="pk_live_$(printf '%04x%04x%04x' $RANDOM $RANDOM $RANDOM)"
 wait_docker
 prepull python:3.12-slim
 
-in_box 'rm -rf /home/learner/order-processor'
-box_copy_dir "$DOCKER_ASSETS/order-processor" /home/learner/order-processor
+in_box 'rm -rf /home/learner/order-svc'
+box_copy_dir "$DOCKER_ASSETS/order-svc" /home/learner/order-svc
 box_script <<EOF
-cd /home/learner/order-processor
+cd /home/learner/order-svc
 cp -r /opt/devsetu/wheelhouse wheels
 mkdir -p .git/objects logs tests __pycache__
 echo 'ref: refs/heads/main' > .git/HEAD
@@ -33,7 +33,7 @@ EXPOSE 8000
 
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "app:app"]
 DOCKERFILE
-chown -R learner:learner /home/learner/order-processor
+chown -R learner:learner /home/learner/order-svc
 EOF
 fresh_answers
-ok "~/order-processor ready"
+ok "~/order-svc ready"

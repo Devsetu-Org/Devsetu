@@ -2,7 +2,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
 log=/home/learner/batch-export.log
-pids="$(in_box "pgrep -f '^(/bin/bash |bash )?/opt/order-processor/bin/batch-export'" || true)"
+pids="$(in_box "pgrep -f '^(/bin/bash |bash )?/opt/order-svc/bin/batch-export'" || true)"
 [[ -n "$pids" ]] || fail "batch-export is not running"
 [[ "$(wc -l <<<"$pids" | tr -d ' ')" == 1 ]] || fail "more than one batch-export is running; keep exactly one (kill the extras)"
 pid="$pids"

@@ -35,6 +35,7 @@ const { catalogSettingsLocked, writePackSettings } = require('../challenges/cata
 const reviewStore = require('../challenges/reviewStore');
 const pool = require('../db/pool');
 const k8sGrade = require('../workspace/k8sGrade');
+const codeLabJobs = require('../workspace/codeLabJobs');
 
 const router = express.Router();
 
@@ -88,7 +89,7 @@ router.get('/', optionalAuth, async (req: ExpressRequest, res: ExpressResponse, 
         const viewedAt = solutionViews.get(c.id) ?? null;
         return {
           ...c,
-          locked: isLabLocked(c, unlocked),
+          locked: isLabLocked(c, unlocked, isAdminUser(req.user)),
           paidTrack: paidTrackOf(c),
           solved: solvedAt != null,
           earnedTokens: earnedTokens(tokensOf(c), solvedAt, viewedAt),
@@ -560,7 +561,10 @@ router.get('/:id/submissions', requireInterviewer, async (req: ExpressRequest, r
       return res.status(404).json({ error: 'challenge not found' });
     }
     const userId = requestUserId(req);
-    const submissions = await k8sGrade.listK8sSubmissionsForChallenge(req.params.id, userId);
+    const sandbox = String((c as { sandboxType?: string }).sandboxType || '');
+    const submissions = sandbox === 'code-lab'
+      ? await codeLabJobs.listSubmissionsForChallenge(req.params.id, userId)
+      : await k8sGrade.listK8sSubmissionsForChallenge(req.params.id, userId);
     res.json({ challengeId: req.params.id, submissions });
   } catch (e) {
     next(e);

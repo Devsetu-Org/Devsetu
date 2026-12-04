@@ -3,25 +3,24 @@
   "number": 635,
   "finalized": true,
   "title": "Document Store: Order as JSON",
-  "description": "**SITUATION:**\n\nThe order page always reads one order with everything on it. The team prototypes a document model using PostgreSQL `jsonb` in a table `order_docs(id, doc jsonb)` (the same ideas as a MongoDB collection). Insert a nested order and query by nested fields.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Insert the nested order document from your ticket as **one row** of `order_docs`.\n2. Write a query returning the `order_id` of orders in the ticket's city that contain the ticket's SKU.\n3. Save it to `~/answers/query.sql`.\n\n**SPEC:**\n\n- `order_docs` has exactly one new document for the ticket's order id, with the nested `customer` and a 2-element `items` array\n- Query output: one column, `doc ->> 'order_id'`\n- Matches orders where `customer.city` equals the ticket city AND some item has the ticket sku\n- The new document must appear in the result\n",
+  "description": "**SITUATION:**\n\nThe order page always reads one order with everything on it. The team prototypes a document model using PostgreSQL `jsonb` in a table `order_docs(id, doc jsonb)` (the same ideas as a MongoDB collection). Insert a nested order and query by nested fields.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `showspot`, role `learner`).\n\n**YOUR TASK:**\n\n1. Insert the nested order document from your ticket as **one row** of `order_docs`.\n2. Write a query returning the `order_id` of orders in the ticket's city that contain the ticket's SKU.\n3. Save it to `~/answers/query.sql`.\n\n**SPEC:**\n\n- `order_docs` has exactly one new document for the ticket's order id, with the nested `customer` and a 2-element `items` array\n- Query output: one column, `doc ->> 'order_id'`\n- Matches orders where `customer.city` equals the ticket city AND some item has the ticket sku\n- The new document must appear in the result\n",
   "difficulty": "L1",
   "tags": [
-    "databases",
     "l1",
     "sql",
     "jsonb",
     "document",
     "nosql"
   ],
-  "category": "databases",
+  "category": "sql",
   "sandboxType": "linux",
   "play": {
     "domainId": "software-engineer",
-    "panelId": "databases"
+    "panelId": "sql"
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
+      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `showspot` database (PGDATABASE=showspot is already set).",
       "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
       "`INSERT INTO order_docs (doc) VALUES ('{...}');` — copy the JSON from the ticket.",
       "`doc #>> '{customer,city}' = 'Pune'`",
@@ -36,7 +35,8 @@
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

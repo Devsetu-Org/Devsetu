@@ -7,6 +7,10 @@ export type SparkInvestigationField = {
   section: string;
   /** When set, the field is a dropdown; value stored is the option `id`. */
   options?: Array<{ id: string; label: string }>;
+  /** Multi-line paste (log excerpts, path lists). Written to ~/answers as-is. */
+  multiline?: boolean;
+  /** Textarea row count when multiline (default 3 — keep compact like Lab 1 inputs). */
+  rows?: number;
 };
 
 /** Optional paced UI — one page at a time. Grade keys stay the same. */
@@ -613,9 +617,9 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
           { id: 'wrong-rpc-port', label: 'The Worker was sending heartbeats to port 8080 instead of 7077' },
           {
             id: 'timeout-too-large',
-            label: 'That host’s spark.worker.timeout was huge — Worker heartbeats (timeout/4) were rarer than the Master’s 30s budget',
+            label: 'That host\'s spark.worker.timeout was huge — Worker heartbeats (timeout/4) were rarer than the Master\'s 30s budget',
           },
-          { id: 'master-timeout-too-small', label: 'The Master’s spark.worker.timeout was deleted entirely' },
+          { id: 'master-timeout-too-small', label: 'The Master\'s spark.worker.timeout was deleted entirely' },
         ],
       },
       {
@@ -625,7 +629,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         options: [
           { id: 'restart-master', label: 'Restarted the Master on ds-spark-01' },
           { id: 'start-worker-only', label: 'Only ran start-worker.sh and left conf unchanged' },
-          { id: 'raise-timeout', label: 'Raised the Master’s spark.worker.timeout so DEAD never happens' },
+          { id: 'raise-timeout', label: 'Raised the Master\'s spark.worker.timeout so DEAD never happens' },
           {
             id: 'timeout-30-restart',
             label: 'Set spark.worker.timeout back to 30 on that Worker host and restarted the Worker',
@@ -987,16 +991,16 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
           { id: 'random', label: 'Master always prefers ds-spark-03 for every app' },
           {
             id: 'request-exceeds-small',
-            label: 'Its 1024m request exceeds ds-spark-02’s 768m offer — only B can take it',
+            label: 'Its 1024m request exceeds ds-spark-02\'s 768m offer — only B can take it',
           },
           { id: 'needs-2-cores', label: 'The hold requires 2 cores and A only has 1' },
-          { id: 'disk', label: 'A’s disk was full so Master skipped it' },
+          { id: 'disk', label: 'A\'s disk was full so Master skipped it' },
         ],
       },
       {
         section: 'Hold on B',
         key: 'holdUsageClue',
-        label: 'What did Storage / Executors show for the hold’s real footprint?',
+        label: 'What did Storage / Executors show for the hold\'s real footprint?',
         options: [
           { id: 'fully-used', label: 'Storage near 1024m — the ask was fully justified' },
           {
@@ -1012,7 +1016,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         key: 'victimNeedsBig',
         label: 'Why can store-rollup-mem not simply run on the small Worker?',
         options: [
-          { id: 'victim-request-gt-small', label: 'Its 1024m ask is larger than ds-spark-02’s 768m offer' },
+          { id: 'victim-request-gt-small', label: 'Its 1024m ask is larger than ds-spark-02\'s 768m offer' },
           { id: 'name-blacklist', label: 'Master blacklists store-rollup-mem on ds-spark-02' },
           { id: 'needs-python3', label: 'A does not have Python installed' },
           { id: 'can-run-a', label: 'It can — A is large enough for 1024m' },
@@ -1795,7 +1799,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         options: [
           {
             id: 'ask-exceeds-default-share',
-            label: 'Its resource ask did not fit default’s absolute share of the cluster',
+            label: 'Its resource ask did not fit default\'s absolute share of the cluster',
           },
           { id: 'rm-down', label: 'The ResourceManager was down' },
           { id: 'no-nms', label: 'No NodeManagers were registered' },
@@ -2028,7 +2032,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
             label: 'Rebalanced existing sibling queues (for example trimmed adhoc) so the root still sums to 100',
           },
           { id: 'print-extra', label: 'Printed extra percent on top of 10+70+20 without rebalancing' },
-          { id: 'steal-prod-job', label: 'Stole capacity by killing someone else’s ApplicationMaster' },
+          { id: 'steal-prod-job', label: 'Stole capacity by killing someone else\'s ApplicationMaster' },
           { id: 'no-capacity', label: 'Gave analytics 0% capacity — name only' },
         ],
       },
@@ -2059,7 +2063,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         options: [
           {
             id: 'design-not-borrow',
-            label: 'Design the queue the team needs — do not borrow another tenant’s lane',
+            label: 'Design the queue the team needs — do not borrow another tenant\'s lane',
           },
           { id: 'any-queue', label: 'Any queue is fine if the job eventually finishes' },
           { id: 'ui-only', label: 'Queue design is only a Spark UI checkbox' },
@@ -2249,7 +2253,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
       {
         section: 'Fix',
         key: 'fix',
-        label: 'What did you change for this lab’s graded path?',
+        label: 'What did you change for this lab\'s graded path?',
         options: [
           {
             id: 'disable-dyn-alloc',
@@ -2326,7 +2330,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         options: [
           { id: 'namespace', label: 'Wrong / blocked namespace (staging)' },
           { id: 'image', label: 'Wrong image / missing module' },
-          { id: 'memory', label: 'Executor memory under-spec’d' },
+          { id: 'memory', label: 'Executor memory under-spec\'d' },
           { id: 'shuffle', label: 'Dynamic allocation shuffle only' },
         ],
       },
@@ -2337,7 +2341,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         options: [
           { id: 'image', label: 'Wrong image / missing module (+ pullSecrets)' },
           { id: 'namespace', label: 'Wrong namespace again' },
-          { id: 'memory', label: 'Executor memory under-spec’d' },
+          { id: 'memory', label: 'Executor memory under-spec\'d' },
           { id: 'shuffle', label: 'Dynamic allocation shuffle only' },
         ],
       },
@@ -2346,7 +2350,7 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         key: 'layer3',
         label: 'Third fault (executors die during shuffle)?',
         options: [
-          { id: 'memory', label: 'Executor memory under-spec’d (overhead + limit)' },
+          { id: 'memory', label: 'Executor memory under-spec\'d (overhead + limit)' },
           { id: 'namespace', label: 'Wrong namespace' },
           { id: 'image', label: 'Wrong image' },
           { id: 'shuffle', label: 'Dynamic allocation shuffle only' },
@@ -2356,8 +2360,956 @@ const SPARK_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
   },
 };
 
+/** Linux order-svc labs — same Investigation tab + ~/answers grade path as Spark. */
+const LINUX_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
+  'linux-00-first-shift-on-the-order-box': {
+    intro:
+      'Read the host in the terminal, then record what you found. Values differ every session — copy what is on your machine. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'bearings',
+        title: 'Bearings',
+        blurb: 'Who you are, which host this is, and where you landed after login.',
+        fieldKeys: ['bearings'],
+      },
+      {
+        id: 'app',
+        title: 'order-svc',
+        blurb: 'Release marker under /opt/order-svc and listen port under /etc/order-svc.',
+        fieldKeys: ['version', 'port'],
+      },
+      {
+        id: 'logs',
+        title: 'Logs',
+        blurb: 'Biggest file name only under /var/log/order-svc — not the full path.',
+        fieldKeys: ['biggestLog'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Bearings',
+        key: 'bearings',
+        label: 'Account, host, and landing directory (comma-separated)',
+        hint: 'Three values in order, e.g. learner, ip-10-42-3-18.ap-south-1.compute.devsetu, /home/learner.',
+      },
+      {
+        section: 'order-svc',
+        key: 'version',
+        label: 'Release version from the hidden file under /opt/order-svc',
+        hint: 'Hidden names need ls -a. Use the value on your box, not a sample from a blog.',
+      },
+      {
+        section: 'order-svc',
+        key: 'port',
+        label: 'Port from config under /etc/order-svc',
+        hint: 'Digits only — not the whole config line.',
+      },
+      {
+        section: 'Logs',
+        key: 'biggestLog',
+        label: 'Biggest log file name in /var/log/order-svc',
+        hint: 'File name only, e.g. orders-2026-09-14.log',
+      },
+    ],
+  },
+  'linux-02-find-the-misplaced-configs': {
+    intro:
+      'Find the orders-owned configs in the terminal, then record the paths here. Dumps and ~/recent are still done on the machine. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'orders-configs',
+        title: 'orders configs',
+        blurb: 'Full paths to every .conf under /srv owned by the orders account — one per line.',
+        fieldKeys: ['orders-configs'],
+      },
+    ],
+    fields: [
+      {
+        section: 'orders configs',
+        key: 'orders-configs',
+        label: '.conf paths under /srv owned by orders',
+        hint: 'Full paths, one per line. Order does not matter.',
+        multiline: true,
+        rows: 4,
+      },
+    ],
+  },
+  'linux-03-read-the-order-logs': {
+    intro:
+      'Read the logs in the terminal, then record what you found. Values differ every session — copy what is on your machine. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'start',
+        title: 'Start of the log',
+        blurb: 'Line count and the first 10 lines from /var/log/order-svc/orders-2026-09-30.log.',
+        fieldKeys: ['line-count', 'first-10.txt'],
+      },
+      {
+        id: 'middle-end',
+        title: 'Middle and end',
+        blurb: 'Line 1500 and the last 5 lines from the same finished log.',
+        fieldKeys: ['line-1500', 'last-5.txt'],
+      },
+      {
+        id: 'live',
+        title: 'Live handoff',
+        blurb: 'Latest six-character shift handoff code from /var/log/order-svc/live.log.',
+        fieldKeys: ['handoff-code'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Start of the log',
+        key: 'line-count',
+        label: 'Number of lines',
+        hint: 'Digits only.',
+      },
+      {
+        section: 'Start of the log',
+        key: 'first-10.txt',
+        label: 'First 10 lines',
+        hint: 'Paste exactly — no numbering or summaries.',
+        multiline: true,
+        rows: 4,
+      },
+      {
+        section: 'Middle and end',
+        key: 'line-1500',
+        label: 'Line 1500',
+        hint: 'That one line only.',
+      },
+      {
+        section: 'Middle and end',
+        key: 'last-5.txt',
+        label: 'Last 5 lines',
+        hint: 'Paste exactly.',
+        multiline: true,
+        rows: 3,
+      },
+      {
+        section: 'Live handoff',
+        key: 'handoff-code',
+        label: 'Latest handoff code',
+        hint: 'Six characters from the live log.',
+      },
+    ],
+  },
+  'linux-04-grep-the-failed-payments': {
+    intro:
+      'Read the payment-handler log and configs in the terminal, then record what you found. Values differ every session — copy what is on your machine. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'failures',
+        title: 'Failures',
+        blurb: 'Failed lines and the exact E402 count from /var/log/payment-handler/payments.log.',
+        fieldKeys: ['failed.txt', 'e402-count'],
+      },
+      {
+        id: 'declines',
+        title: 'Declines',
+        blurb: 'Unique ORD-###### IDs from lines that say declined — not predeclined.',
+        fieldKeys: ['declined-orders'],
+      },
+      {
+        id: 'timeouts',
+        title: 'Timeouts',
+        blurb: 'Configs under /etc/payment-handler that assign a timeout value.',
+        fieldKeys: ['timeout-configs'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Failures',
+        key: 'failed.txt',
+        label: 'Lines containing failed (any case)',
+        hint: 'Exact matching lines, in log order.',
+        multiline: true,
+        rows: 4,
+      },
+      {
+        section: 'Failures',
+        key: 'e402-count',
+        label: 'Count of code=E402',
+        hint: 'Digits only. E4021 does not count.',
+      },
+      {
+        section: 'Declines',
+        key: 'declined-orders',
+        label: 'Unique declined order IDs',
+        hint: 'One ORD-###### per line, no duplicates.',
+        multiline: true,
+        rows: 3,
+      },
+      {
+        section: 'Timeouts',
+        key: 'timeout-configs',
+        label: 'Config paths that set a timeout',
+        hint: 'Full paths, one per line.',
+        multiline: true,
+        rows: 3,
+      },
+    ],
+  },
+  'linux-05-pipeline-for-the-daily-order-report': {
+    intro:
+      'Build the daily numbers from the CSV dump and order-export in the terminal, then record them here. Values differ every session — copy what is on your machine. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'regions-total',
+        title: 'Regions and total',
+        blurb: 'Top 3 completed regions and the sum of completed amounts from /srv/orders/orders.csv.',
+        fieldKeys: ['top-regions', 'completed-total'],
+      },
+      {
+        id: 'failed',
+        title: 'Failed customers',
+        blurb: 'Each customer with at least one failed order — once, sorted.',
+        fieldKeys: ['failed-customers'],
+      },
+      {
+        id: 'export',
+        title: 'Export streams',
+        blurb: 'How many lines order-export prints on stdout vs how many warnings on stderr.',
+        fieldKeys: ['export-count', 'warning-count'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Regions and total',
+        key: 'top-regions',
+        label: 'Top 3 regions (completed orders)',
+        hint: 'Three count region lines, highest first.',
+        multiline: true,
+        rows: 3,
+      },
+      {
+        section: 'Regions and total',
+        key: 'completed-total',
+        label: 'Sum of completed amounts',
+        hint: 'Number only, e.g. 12345.67.',
+      },
+      {
+        section: 'Failed customers',
+        key: 'failed-customers',
+        label: 'Customers with a failed order',
+        hint: 'One customer per line, sorted, no duplicates. Cancelled does not count.',
+        multiline: true,
+        rows: 4,
+      },
+      {
+        section: 'Export streams',
+        key: 'export-count',
+        label: 'Completed-order lines from order-export',
+        hint: 'Line count of normal output (stdout). Digits only.',
+      },
+      {
+        section: 'Export streams',
+        key: 'warning-count',
+        label: 'Warning lines from order-export',
+        hint: 'Line count of stderr. Digits only.',
+      },
+    ],
+  },
+};
+
+/** Docker order-box labs — Investigation tab + ~/answers grade path (same as Linux). */
+const DOCKER_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
+  'docker-00-first-container-on-the-order-box': {
+    intro:
+      'Use Docker in the terminal, then record what you found. Values differ every session — copy what is on your machine. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'engine',
+        title: 'Engine',
+        blurb: 'Docker Engine (Server) version on this host.',
+        fieldKeys: ['docker-version'],
+      },
+      {
+        id: 'batch',
+        title: 'old-batch',
+        blurb: 'Batch ID from the stopped old-batch container logs.',
+        fieldKeys: ['batch-id'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Engine',
+        key: 'docker-version',
+        label: 'Docker Engine (Server) version',
+        hint: 'From docker version — the Server line, e.g. 29.1.0. Not the Client version.',
+      },
+      {
+        section: 'old-batch',
+        key: 'batch-id',
+        label: 'Batch ID from old-batch logs',
+        hint: 'Value after BATCH-ID: only, e.g. B-1234-ABCD.',
+      },
+    ],
+  },
+  'docker-01-run-order-processor-in-a-container': {
+    intro:
+      'Run order-svc in the terminal, place the test order, then record what you found. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'order',
+        title: 'Test order',
+        blurb: 'order_id returned by the POST /orders call.',
+        fieldKeys: ['order-id'],
+      },
+      {
+        id: 'user',
+        title: 'App user',
+        blurb: 'User name the app process runs as inside the container.',
+        fieldKeys: ['app-user'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Test order',
+        key: 'order-id',
+        label: 'order_id from POST /orders',
+        hint: 'Just the ID, e.g. ORD-1A2B3C4D — not the whole JSON.',
+      },
+      {
+        section: 'App user',
+        key: 'app-user',
+        label: 'User inside the container',
+        hint: 'Username only from inside order-svc (docker exec …).',
+      },
+    ],
+  },
+  'docker-02-inspect-and-manage-payment-handler': {
+    intro:
+      'Inspect the containers in the terminal, then record merchant ID, IP, and settlement exit code here. Copy the receipt file on the machine. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'payment',
+        title: 'payment-handler',
+        blurb: 'Merchant account and container IP.',
+        fieldKeys: ['merchant-id', 'payment-ip'],
+      },
+      {
+        id: 'settlement',
+        title: 'settlement-job',
+        blurb: 'Exit code before you remove the container.',
+        fieldKeys: ['settlement-exit-code'],
+      },
+    ],
+    fields: [
+      {
+        section: 'payment-handler',
+        key: 'merchant-id',
+        label: 'MERCHANT_ID',
+        hint: 'Value of MERCHANT_ID in payment-handler’s environment.',
+      },
+      {
+        section: 'payment-handler',
+        key: 'payment-ip',
+        label: 'Container IP address',
+        hint: 'payment-handler’s IP from docker inspect.',
+      },
+      {
+        section: 'settlement-job',
+        key: 'settlement-exit-code',
+        label: 'Exit code',
+        hint: 'Digits only — how settlement-job stopped.',
+      },
+    ],
+  },
+  'docker-09-keep-the-payment-key-out-of-the-image': {
+    intro:
+      'Find the key baked into the hotfix image, then record it here. Lock down the secret and Compose on the machine. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'leak',
+        title: 'Leaked key',
+        blurb: 'API key baked into quickbyte/payment-handler:1.1-hotfix.',
+        fieldKeys: ['leaked-key'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Leaked key',
+        key: 'leaked-key',
+        label: 'API key from the hotfix image',
+        hint: 'Exact key string from image history or inspect — then delete that image.',
+      },
+    ],
+  },
+  'docker-10-move-orders-db-to-a-named-volume': {
+    intro:
+      'Count the orders in the terminal before you move data, then record the count here. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'count',
+        title: 'Orders',
+        blurb: 'Row count in the orders table.',
+        fieldKeys: ['order-count'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Orders',
+        key: 'order-count',
+        label: 'Rows in the orders table',
+        hint: 'Digits only.',
+      },
+    ],
+  },
+  'docker-12-connect-services-on-a-user-defined-network': {
+    intro:
+      'Wire quickbyte-net in the terminal, then record payment-handler’s address on that network. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'ip',
+        title: 'payment-handler',
+        blurb: 'IP on quickbyte-net.',
+        fieldKeys: ['payment-ip'],
+      },
+    ],
+    fields: [
+      {
+        section: 'payment-handler',
+        key: 'payment-ip',
+        label: 'IP address on quickbyte-net',
+        hint: 'From docker inspect on the quickbyte-net attachment.',
+      },
+    ],
+  },
+  'docker-17-push-and-pin-with-a-private-registry': {
+    intro:
+      'Push to the local registry, then record the digest of tag 1.2 here before you pin the deploy. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'digest',
+        title: 'Digest',
+        blurb: 'Registry digest for localhost:5000/quickbyte/order-svc:1.2.',
+        fieldKeys: ['digest'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Digest',
+        key: 'digest',
+        label: 'sha256 digest of tag 1.2',
+        hint: 'Full sha256:… from this registry (push or RepoDigests).',
+      },
+    ],
+  },
+  'docker-18-roll-back-a-bad-release': {
+    intro:
+      'Diagnose the bad deploy in the terminal, then record the broken version and listen address here. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'broken',
+        title: 'Broken release',
+        blurb: 'Which tag broke order-svc and where it listened inside the container.',
+        fieldKeys: ['broken-version', 'listen-address'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Broken release',
+        key: 'broken-version',
+        label: 'Broken release version',
+        hint: '1.7 or 1.8 — the release that caused connection reset.',
+      },
+      {
+        section: 'Broken release',
+        key: 'listen-address',
+        label: 'Listen address:port inside the container',
+        hint: 'Where the broken release’s server bound, e.g. 127.0.0.1:8000.',
+      },
+    ],
+  },
+  'docker-20-memory-and-cpu-limits': {
+    intro:
+      'Run report-big under the memory limit, then record its exit code here. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'oom',
+        title: 'report-big',
+        blurb: 'Exit code after the OOM kill.',
+        fieldKeys: ['report-big-exit-code'],
+      },
+    ],
+    fields: [
+      {
+        section: 'report-big',
+        key: 'report-big-exit-code',
+        label: 'Exit code',
+        hint: 'Digits only — how report-big stopped under --memory 128m.',
+      },
+    ],
+  },
+  'docker-22-keep-container-logs-from-filling-the-disk': {
+    intro:
+      'Locate notifier-chatty’s log file on the host, then record the path here before you remove the container. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'path',
+        title: 'Log path',
+        blurb: 'Host path of notifier-chatty’s log file.',
+        fieldKeys: ['chatty-log-path'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Log path',
+        key: 'chatty-log-path',
+        label: 'notifier-chatty log file path',
+        hint: 'Full path from docker inspect LogPath.',
+      },
+    ],
+  },
+  'docker-23-docker-disk-full-on-the-order-box': {
+    intro:
+      'Inspect Docker disk use in the terminal, then record the biggest unused volume name here before you prune. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'volume',
+        title: 'Biggest volume',
+        blurb: 'Unused volume using the most space.',
+        fieldKeys: ['biggest-volume'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Biggest volume',
+        key: 'biggest-volume',
+        label: 'Volume name',
+        hint: 'Name only — from docker system df -v. Do not delete orders-backup.',
+      },
+    ],
+  },
+  'docker-24-rescue-a-crashlooping-container': {
+    intro:
+      'Read how notification-service is failing, then record the exit code here before you fix the config. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'exit',
+        title: 'Crash',
+        blurb: 'Exit code the crashlooping container stops with.',
+        fieldKeys: ['exit-code'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Crash',
+        key: 'exit-code',
+        label: 'Exit code',
+        hint: 'Digits only from docker ps -a / inspect.',
+      },
+    ],
+  },
+  'docker-25-order-stack-incident': {
+    intro:
+      'Find what held port 8080, then record that container name here. Fix Compose and the stack on the machine. Values differ every session. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'thief',
+        title: 'Port 8080',
+        blurb: 'Container that was holding the customer port.',
+        fieldKeys: ['port-thief'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Port 8080',
+        key: 'port-thief',
+        label: 'Container name',
+        hint: 'Name of the container that held port 8080 — it must be gone before Submit.',
+      },
+    ],
+  },
+};
+
+/** HTTP & APIs — Investigation answers for curl / honesty labs (code-lab or linux). */
+const HTTP_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
+  'api-00-say-it-in-http': {
+    intro:
+      'Use curl -v against the server on port 8000 in your lab, then record what you saw. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'get',
+        title: 'GET /',
+        blurb: 'Response status for GET / on port 8000.',
+        fieldKeys: ['get-status'],
+      },
+      {
+        id: 'post',
+        title: 'POST and Content-Type',
+        blurb: 'Compare POST without Content-Type to POST with application/json.',
+        fieldKeys: ['post-no-content-type', 'post-with-json'],
+      },
+      {
+        id: 'paths',
+        title: 'Path case',
+        blurb: 'Are /hello and /HELLO the same resource?',
+        fieldKeys: ['path-case'],
+      },
+      {
+        id: 'put',
+        title: 'PUT /',
+        blurb: 'Status code and the header that lists accepted methods.',
+        fieldKeys: ['put-status', 'allow-header'],
+      },
+      {
+        id: 'parts',
+        title: 'HTTP parts',
+        blurb: 'Four short questions — what each piece of an HTTP message tells you.',
+        fieldKeys: [
+          'http-part-request-line',
+          'http-part-header',
+          'http-part-status-line',
+          'http-part-content-type',
+        ],
+      },
+    ],
+    fields: [
+      {
+        section: 'GET /',
+        key: 'get-status',
+        label: 'Response status for GET /',
+        hint: 'Copy-paste the first line from the response',
+      },
+      {
+        section: 'POST and Content-Type',
+        key: 'post-no-content-type',
+        label: 'Status when POSTing JSON with no Content-Type header',
+        hint: 'Digits or full status line from curl -v',
+      },
+      {
+        section: 'POST and Content-Type',
+        key: 'post-with-json',
+        label: 'Status when POSTing with Content-Type: application/json',
+        hint: 'Digits or full status line from curl -v',
+      },
+      {
+        section: 'Path case',
+        key: 'path-case',
+        label: 'Are /hello and /HELLO the same resource?',
+        hint: 'YES or NO',
+      },
+      {
+        section: 'PUT /',
+        key: 'put-status',
+        label: 'Response status for PUT /',
+        hint: 'e.g. 405',
+      },
+      {
+        section: 'PUT /',
+        key: 'allow-header',
+        label: 'Header that lists accepted methods (name and/or values)',
+        hint: 'Look for Allow on the PUT response',
+      },
+      {
+        section: 'HTTP parts',
+        key: 'http-part-request-line',
+        label: 'What does the request line tell you?',
+        options: [
+          { id: 'body-bytes', label: 'The raw bytes of the response body' },
+          { id: 'method-path-version', label: 'Method, path, and HTTP version' },
+          { id: 'only-status', label: 'Only the response status code' },
+          { id: 'server-port', label: 'Which port the server is listening on' },
+        ],
+      },
+      {
+        section: 'HTTP parts',
+        key: 'http-part-header',
+        label: 'What does a request header tell you?',
+        options: [
+          { id: 'url-path', label: 'The URL path alone' },
+          { id: 'status-code', label: 'The response status code' },
+          { id: 'metadata', label: 'Metadata about the message (e.g. Host, Content-Type)' },
+          { id: 'listen-state', label: 'Whether the server process is running' },
+        ],
+      },
+      {
+        section: 'HTTP parts',
+        key: 'http-part-status-line',
+        label: 'What does the status line tell you?',
+        options: [
+          { id: 'request-method', label: 'The request method the client sent' },
+          { id: 'json-keys', label: 'The keys inside the JSON body' },
+          { id: 'content-type-only', label: 'Only the Content-Type header' },
+          { id: 'outcome', label: 'The outcome of the request (version, status code, reason)' },
+        ],
+      },
+      {
+        section: 'HTTP parts',
+        key: 'http-part-content-type',
+        label: 'What does Content-Type tell you?',
+        options: [
+          { id: 'port-number', label: 'The TCP port number' },
+          { id: 'path-case', label: 'Whether the path is case-sensitive' },
+          { id: 'how-to-parse', label: 'How to parse the message body (the media type)' },
+          { id: 'allow-methods', label: 'Which methods the server accepts' },
+        ],
+      },
+    ],
+  },
+  'api-01-saved-but-the-ball-is-gone': {
+    intro:
+      'Run travelbuddy/clients/website_sim.py against your server, then record each incident. Fix the code in the Editor. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'calangute',
+        title: 'Calangute',
+        blurb: 'Create response vs follow-up GET /trips/trip_goa/stops.',
+        fieldKeys: ['calangute-create', 'calangute-followup'],
+      },
+      {
+        id: 'goa-weekend',
+        title: 'Goa Weekend',
+        blurb: 'POST /trips create — status and Location.',
+        fieldKeys: ['goa-weekend'],
+      },
+      {
+        id: 'media',
+        title: 'Media type',
+        blurb: 'Wrong Content-Type on create — status and whether the store changed.',
+        fieldKeys: ['media-type'],
+      },
+      {
+        id: 'shortcut',
+        title: 'Shortcut route',
+        blurb: 'Undocumented path from the simulator (do not guess).',
+        fieldKeys: ['shortcut-path'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Calangute',
+        key: 'calangute-create',
+        label: 'Calangute create: method, path, status (and body gist)',
+        hint: 'From the simulator [Calangute] POST line',
+        multiline: true,
+        rows: 2,
+      },
+      {
+        section: 'Calangute',
+        key: 'calangute-followup',
+        label: 'Follow-up GET /trips/trip_goa/stops — is Calangute present?',
+        hint: 'Status and whether the stop appears in the list',
+        multiline: true,
+        rows: 2,
+      },
+      {
+        section: 'Goa Weekend',
+        key: 'goa-weekend',
+        label: 'Goa Weekend POST /trips — status and Location header',
+        hint: 'What URL is missing for the frontend?',
+        multiline: true,
+        rows: 2,
+      },
+      {
+        section: 'Media type',
+        key: 'media-type',
+        label: 'text/plain (or missing JSON) create — status and store effect',
+        hint: 'Compare Content-Type to response and whether a trip was stored',
+        multiline: true,
+        rows: 2,
+      },
+      {
+        section: 'Shortcut route',
+        key: 'shortcut-path',
+        label: 'Undocumented create path from the simulator',
+        hint: 'Copy the path the simulator printed (e.g. POST /stops)',
+      },
+    ],
+  },
+};
+
+const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
+  'db-opt-01-er-model-quickcart': {
+    intro:
+      'QuickCart has no schema yet. Name the entities, pick modelling choices, and sketch relationships below. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'entities',
+        title: 'Entities',
+        blurb: 'List the tables / entity names your model needs (comma-separated is fine).',
+        fieldKeys: ['entitiesList'],
+      },
+      {
+        id: 'choices',
+        title: 'Modelling choices',
+        blurb:
+          'Pick the shape that keeps history and many-to-many relationships honest — same ideas you will turn into DDL next.',
+        fieldKeys: ['addressModel', 'priceHistory', 'cartManyProducts'],
+      },
+      {
+        id: 'relationships',
+        title: 'Relationships',
+        blurb: 'Short ER note: primary keys and 1:1 / 1:N / N:M links (words are enough).',
+        fieldKeys: ['modelNotes'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Entities',
+        key: 'entitiesList',
+        label: 'Entity / table names for QuickCart',
+        hint: 'e.g. customers, addresses, categories, products, product_prices, carts, cart_items, orders, order_items, payments, refunds, warehouses, inventory',
+        multiline: true,
+        rows: 3,
+      },
+      {
+        section: 'Modelling choices',
+        key: 'addressModel',
+        label: 'How should multiple delivery addresses per customer be stored?',
+        hint: 'One customer can have many addresses.',
+        options: [
+          { id: 'addresses_fk', label: 'Separate addresses table with customer_id FK' },
+          { id: 'columns_on_customer', label: 'address_1 / address_2 columns on customers' },
+          { id: 'json_blob', label: 'One JSON blob column on customers' },
+        ],
+      },
+      {
+        section: 'Modelling choices',
+        key: 'priceHistory',
+        label: 'When a product price changes, how do past orders keep what was charged?',
+        hint: 'Catalog price tomorrow must not rewrite yesterday’s receipt.',
+        options: [
+          { id: 'line_price', label: 'Store the charged price on each order line' },
+          { id: 'always_join_product', label: 'Always join to today’s product.price' },
+          { id: 'update_old_orders', label: 'Update old order rows when the catalog price changes' },
+        ],
+      },
+      {
+        section: 'Modelling choices',
+        key: 'cartManyProducts',
+        label: 'How should a cart hold many products (and a product appear in many carts)?',
+        hint: 'Classic many-to-many.',
+        options: [
+          { id: 'cart_items', label: 'cart_items (or similar) junction table' },
+          { id: 'array_on_cart', label: 'product_ids array column on carts' },
+          { id: 'product_fk_only', label: 'One product_id column on carts' },
+        ],
+      },
+      {
+        section: 'Relationships',
+        key: 'modelNotes',
+        label: 'Relationship sketch (PKs + 1:1 / 1:N / N:M)',
+        hint: 'e.g. customers 1—N addresses; carts N—M products via cart_items; order_items store unit_price_cents…',
+        multiline: true,
+        rows: 5,
+      },
+    ],
+  },
+  'db-00-orient-in-the-booking-data': {
+    intro:
+      'Explore ShowSpot in the terminal (psql), then record what you found. One table at a time — no JOIN yet. Incomplete Investigation fails on Submit.',
+    steps: [
+      {
+        id: 'venues',
+        title: 'Venues',
+        blurb: 'How many venues exist, and which one sits in Hyderabad?',
+        fieldKeys: ['venueCount', 'hyderabadVenue'],
+      },
+      {
+        id: 'customers-bookings',
+        title: 'Customers & bookings',
+        blurb: 'Find a customer by phone, then count cancelled bookings.',
+        fieldKeys: ['phoneCustomer', 'cancelledCount'],
+      },
+      {
+        id: 'keys',
+        title: 'Keys',
+        blurb:
+          'A primary key uniquely identifies a row. A foreign key is a column that points at another table’s primary key — that is how ShowSpot links bookings to shows and seats to venues. Use \\d tablename, the Schema tab, or the ER Diagram.',
+        fieldKeys: ['bookingsPk', 'showFkTarget', 'seatFkTarget'],
+      },
+      {
+        id: 'movies',
+        title: 'Movies',
+        blurb: 'Runtime for Neon Express, then write the movies list in the SQL tab (query.sql).',
+        fieldKeys: ['neonRuntime'],
+      },
+    ],
+    fields: [
+      {
+        section: 'Venues',
+        key: 'venueCount',
+        label: 'How many rows are in venues?',
+        hint: '\\dt then SELECT COUNT(*) FROM venues;',
+      },
+      {
+        section: 'Venues',
+        key: 'hyderabadVenue',
+        label: 'Name of the venue in Hyderabad',
+        hint: 'venues has a city column — e.g. WHERE city = \'Hyderabad\'.',
+      },
+      {
+        section: 'Customers & bookings',
+        key: 'phoneCustomer',
+        label: 'Customer name for phone 9876543210',
+        hint: 'SELECT name FROM customers WHERE phone = \'9876543210\';',
+      },
+      {
+        section: 'Customers & bookings',
+        key: 'cancelledCount',
+        label: 'How many bookings have status cancelled?',
+        hint: 'COUNT(*) FROM bookings WHERE status = \'cancelled\'.',
+      },
+      {
+        section: 'Keys',
+        key: 'bookingsPk',
+        label: 'Primary key column on bookings',
+        hint: '\\d bookings — look for PRIMARY KEY (often marked PK on the Schema / ER tab).',
+        options: [
+          { id: 'id', label: 'id' },
+          { id: 'show_id', label: 'show_id' },
+          { id: 'customer_id', label: 'customer_id' },
+          { id: 'status', label: 'status' },
+        ],
+      },
+      {
+        section: 'Keys',
+        key: 'showFkTarget',
+        label: 'bookings.show_id is a foreign key to which table?',
+        hint: 'FK → … on Schema / ER, or Foreign-key constraints under \\d bookings.',
+        options: [
+          { id: 'shows', label: 'shows' },
+          { id: 'movies', label: 'movies' },
+          { id: 'venues', label: 'venues' },
+          { id: 'customers', label: 'customers' },
+        ],
+      },
+      {
+        section: 'Keys',
+        key: 'seatFkTarget',
+        label: 'seats.venue_id is a foreign key to which table?',
+        hint: '\\d seats, or click seats on the ER Diagram and follow the venue_id link.',
+        options: [
+          { id: 'venues', label: 'venues' },
+          { id: 'shows', label: 'shows' },
+          { id: 'bookings', label: 'bookings' },
+          { id: 'movies', label: 'movies' },
+        ],
+      },
+      {
+        section: 'Movies',
+        key: 'neonRuntime',
+        label: 'runtime_min for Neon Express',
+        hint: 'SELECT runtime_min FROM movies WHERE title = \'Neon Express\';',
+      },
+    ],
+  },
+};
+
 export function sparkInvestigation(challengeId: string): SparkInvestigationSpec | null {
-  return SPARK_INVESTIGATIONS[challengeId] || null;
+  const spec =
+    SPARK_INVESTIGATIONS[challengeId]
+    || LINUX_INVESTIGATIONS[challengeId]
+    || DOCKER_INVESTIGATIONS[challengeId]
+    || HTTP_INVESTIGATIONS[challengeId]
+    || DATABASES_INVESTIGATIONS[challengeId]
+    || null;
+  // Action-only labs must not register an empty Investigation tab.
+  if (spec && (!spec.fields || spec.fields.length === 0)) return null;
+  return spec;
 }
 
 export function emptyInvestigation(challengeId: string): Record<string, string> {
@@ -2370,7 +3322,9 @@ export function emptyInvestigation(challengeId: string): Record<string, string> 
 
 export function investigationComplete(value: Record<string, string>): boolean {
   const fields = Object.values(value);
-  return fields.length > 0 && fields.every((field) => field.trim() !== '');
+  // Labs with no Investigation fields (empty-state tab) are complete by default.
+  if (fields.length === 0) return true;
+  return fields.every((field) => field.trim() !== '');
 }
 
 export function loadInvestigation(challengeId: string): Record<string, string> {
@@ -2420,7 +3374,7 @@ function InvestigationFields({
   onChange: (value: Record<string, string>) => void;
 }): JSX.Element {
   const set = (key: string) => (
-    event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+    event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
   ) => {
     onChange({ ...value, [key]: event.target.value });
   };
@@ -2439,6 +3393,14 @@ function InvestigationFields({
                 </option>
               ))}
             </select>
+          ) : field.multiline ? (
+            <textarea
+              value={value[field.key] || ''}
+              onChange={set(field.key)}
+              rows={field.rows ?? 3}
+              spellCheck={false}
+              autoComplete="off"
+            />
           ) : (
             <input value={value[field.key] || ''} onChange={set(field.key)} autoComplete="off" />
           )}
@@ -2475,15 +3437,18 @@ function WizardInvestigationForm({
   const doneCount = steps.filter((s) =>
     s.fieldKeys.every((key) => fieldFilled(value, key)),
   ).length;
+  const allDone = doneCount === steps.length && steps.length > 0;
 
   return (
     <form
       className="k8s-lab-investigation-form k8s-lab-investigation-form--wizard"
-      onSubmit={(event) => event.preventDefault()}
+      onSubmit={(event) => {
+        event.preventDefault();
+      }}
     >
       <p>{spec.intro}</p>
 
-      <nav className="k8s-lab-investigation-steps" aria-label="Investigation pages">
+      <nav className="k8s-lab-investigation-steps" aria-label="Pages">
         {steps.map((s, index) => {
           const complete = s.fieldKeys.every((key) => fieldFilled(value, key));
           return (
@@ -2521,11 +3486,13 @@ function WizardInvestigationForm({
       <footer className="k8s-lab-investigation-wizard-nav">
         <button
           type="button"
-          className="k8s-lab-investigation-wizard-btn"
+          className="k8s-lab-investigation-wizard-btn k8s-lab-investigation-wizard-btn--icon"
           disabled={safeIndex <= 0}
           onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+          aria-label="Previous page"
+          title="Previous page"
         >
-          Back
+          ←
         </button>
         <span className="k8s-lab-investigation-wizard-status">
           {doneCount}/{steps.length} pages filled
@@ -2534,15 +3501,17 @@ function WizardInvestigationForm({
         {safeIndex < steps.length - 1 ? (
           <button
             type="button"
-            className="k8s-lab-investigation-wizard-btn is-primary"
+            className="k8s-lab-investigation-wizard-btn k8s-lab-investigation-wizard-btn--icon is-primary"
             disabled={!stepDone}
             onClick={() => setStepIndex((i) => Math.min(steps.length - 1, i + 1))}
+            aria-label="Next page"
+            title="Next page"
           >
-            Next
+            →
           </button>
         ) : (
-          <span className={`k8s-lab-investigation-wizard-done${doneCount === steps.length ? ' is-ready' : ''}`}>
-            {doneCount === steps.length ? 'Ready to Submit' : 'Last page'}
+          <span className={`k8s-lab-investigation-wizard-done${allDone ? ' is-ready' : ''}`}>
+            {allDone ? 'All pages filled' : 'Last page'}
           </span>
         )}
       </footer>
@@ -2558,9 +3527,27 @@ export default function SparkInvestigationForm({
   spec: SparkInvestigationSpec;
   value: Record<string, string>;
   onChange: (value: Record<string, string>) => void;
+  /** @deprecated Submit lives in the lab chrome, not the Investigation panel. */
+  onSubmit?: () => void;
+  submitDisabled?: boolean;
+  submitBusy?: boolean;
 }): JSX.Element {
+  if (!spec.fields.length) {
+    return (
+      <div className="k8s-lab-investigation-form k8s-lab-investigation-form--empty">
+        <p className="k8s-lab-investigation-empty">{spec.intro || 'Nothing to investigate.'}</p>
+      </div>
+    );
+  }
+
   if (spec.steps?.length) {
-    return <WizardInvestigationForm spec={spec} value={value} onChange={onChange} />;
+    return (
+      <WizardInvestigationForm
+        spec={spec}
+        value={value}
+        onChange={onChange}
+      />
+    );
   }
 
   return (

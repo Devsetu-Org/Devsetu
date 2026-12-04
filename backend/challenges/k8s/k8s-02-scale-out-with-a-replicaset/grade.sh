@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grade k8s-02-scale-out-with-a-replicaset — Order Processor ReplicaSet.
+# Grade k8s-02-scale-out-with-a-replicaset — Order-svc ReplicaSet.
 set -euo pipefail
 
 : "${LEARNER_NS:?LEARNER_NS required}"
@@ -15,12 +15,12 @@ pass() {
   exit 0
 }
 
-RS_NAME="order-processor-rs"
+RS_NAME="order-svc-rs"
 WANT_REPLICAS="3"
-WANT_IMAGE="devsetu/order-processor:v1.0"
-WANT_CONTAINER="order-processor"
+WANT_IMAGE="devsetu/order-svc:v1.0"
+WANT_CONTAINER="order-svc"
 WANT_PORT="8000"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 WANT_VERSION="v1.0"
 
 # Must be a ReplicaSet — Deployments are the next lab.

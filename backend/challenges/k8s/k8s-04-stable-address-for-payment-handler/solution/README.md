@@ -1,6 +1,6 @@
 # Solution — Stable Address for Payment Handler
 
-Stay in your lab namespace. Payment Handler Pods are already running with label `app=payment-handler`. Create ClusterIP Service `handler` so Order Processor can dial a stable DNS name instead of a Pod IP.
+Stay in your lab namespace. Payment Handler Pods are already running with label `app=payment-handler`. Create ClusterIP Service `handler` so Order-svc can dial a stable DNS name instead of a Pod IP.
 
 Docs: [DevSetu Blog — Services, DNS, and Endpoints](/play/devops-engineer/kubernetes/read/services) · [Services](https://kubernetes.io/docs/concepts/services-networking/service/)
 

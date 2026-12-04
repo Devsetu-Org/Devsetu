@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# ~/order-processor with the source, the offline wheelhouse and lab 03's working
+# ~/order-svc with the source, the offline wheelhouse and lab 03's working
 # Dockerfile (1.3), which has no HEALTHCHECK yet.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
 prepull python:3.12-slim
 
-in_box 'rm -rf /home/learner/order-processor /home/learner/answers'
-box_copy_dir "$DOCKER_ASSETS/order-processor" /home/learner/order-processor
+in_box 'rm -rf /home/learner/order-svc /home/learner/answers'
+box_copy_dir "$DOCKER_ASSETS/order-svc" /home/learner/order-svc
 box_script <<'EOF'
-cp -r /opt/devsetu/wheelhouse /home/learner/order-processor/wheels
-cat > /home/learner/order-processor/Dockerfile <<'DOCKERFILE'
+cp -r /opt/devsetu/wheelhouse /home/learner/order-svc/wheels
+cat > /home/learner/order-svc/Dockerfile <<'DOCKERFILE'
 FROM python:3.12-slim
 
 WORKDIR /app
@@ -27,7 +27,7 @@ EXPOSE 8000
 
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "app:app"]
 DOCKERFILE
-chown -R learner:learner /home/learner/order-processor
+chown -R learner:learner /home/learner/order-svc
 EOF
 fresh_answers
-ok "source and Dockerfile in ~/order-processor"
+ok "source and Dockerfile in ~/order-svc"

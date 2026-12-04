@@ -37,7 +37,7 @@
       {
         "id": "global-txid",
         "title": "Start a global transaction",
-        "blurb": "The coordinator assigns a global transaction ID. order-processor writes to both databases under that ID.",
+        "blurb": "The coordinator assigns a global transaction ID. order-svc writes to both databases under that ID.",
         "kind": "stage",
         "gold": "required",
         "parent": null,

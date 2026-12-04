@@ -1,46 +1,24 @@
-# Solution — Your First SELECT
+# Solution — Find a Customer's Cancelled Bookings at Galaxy Mall
 
-## 1. Read the ticket
-
-```bash
-cat ~/ticket/TASK.md
-```
-
-Note the business date. It is different in every session.
-
-## 2. Look around
-
-```bash
-psql
-```
+`bookings` stores ids. Join to the tables that hold the details, then filter.
 
 ```sql
-\dt
-\d orders
-SELECT * FROM orders LIMIT 5;
+SELECT
+  b.id AS booking_id,
+  m.title AS movie_title,
+  s.starts_at,
+  b.created_at
+FROM bookings b
+JOIN customers c ON c.id = b.customer_id
+JOIN shows s ON s.id = b.show_id
+JOIN movies m ON m.id = s.movie_id
+JOIN venues v ON v.id = s.venue_id
+WHERE c.phone = '9876543210'
+  AND v.name = 'Galaxy Mall Cinema'
+  AND b.status = 'cancelled'
+  AND b.created_at >= '2026-11-28 00:00:00'
+  AND b.created_at <  '2026-11-30 00:00:00'
+ORDER BY b.created_at, b.id;
 ```
 
-`created_at` is a `timestamp`, so "the whole day" means from midnight up to (but not including) the next midnight.
-
-## 3. Write the query
-
-Replace the date with the one from your ticket:
-
-```sql
-SELECT id, status, total
-FROM orders
-WHERE created_at >= DATE '2026-11-03'
-  AND created_at <  DATE '2026-11-03' + 1
-ORDER BY id;
-```
-
-`created_at::date = '2026-11-03'` also returns the right rows. The range form is the habit to build: it lets Postgres use an index on `created_at` later.
-
-## 4. Save and test
-
-```bash
-nano ~/answers/query.sql
-psql -f ~/answers/query.sql
-```
-
-Then **Submit**.
+Submit runs this against the seeded ShowSpot **Postgres** database.

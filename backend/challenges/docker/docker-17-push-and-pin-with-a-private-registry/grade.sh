@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
-repo=quickbyte/order-processor
+repo=quickbyte/order-svc
 ref=localhost:5000/$repo
 accept='application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json'
 
@@ -27,8 +27,8 @@ digest_of() {
 }
 d12="$(digest_of 1.2)"
 [[ "$(digest_of stable)" == "$d12" ]] || fail "stable must point at the same image as 1.2"
-need_answer digest "the digest of $ref:1.2"
-[[ "$(answer digest)" == "$d12" ]] || fail "~/answers/digest is not the registry digest of 1.2 (sha256:..., shown by docker push or docker inspect RepoDigests)"
+[[ -n "$(answer digest)" ]] || fail "Fill every field in the Investigation tab, then Submit"
+[[ "$(answer digest)" == "$d12" ]] || fail "Investigation digest is not the registry digest of 1.2 (sha256:..., shown by docker push or docker inspect RepoDigests)"
 ok "digest $d12"
 
 container_exists op-pinned || fail "no container named op-pinned"
@@ -39,4 +39,4 @@ container_exists op-pinned || fail "no container named op-pinned"
 [[ "$(box_json http://127.0.0.1:8087/health .status)" == ok ]] || fail "http://127.0.0.1:8087/health doesn't answer"
 ok "op-pinned runs the exact image by digest"
 
-pass "order-processor is published to the private registry and deployed by digest"
+pass "order-svc is published to the private registry and deployed by digest"

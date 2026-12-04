@@ -1,0 +1,53 @@
+{
+  "id": "data-04-the-score-that-drifted",
+  "number": 658,
+  "finalized": false,
+  "title": "Keep Seats Sold in Step With Bookings",
+  "description": "**SITUATION:**\n\nShowSpot keeps a fast **seats sold** (or similar) figure next to each show for ops dashboards. After a rush, that counter drifted from the real `booking_seats` rows. Ops trusted the counter; finance trusted the seats table. They must stay equal.\n\nInsert the booking, insert its seat rows, and bump the show counter in **one** database transaction. If any step fails, none of it should stick \u2014 otherwise you recreate the drift.\n\n**YOUR TASK:**\n\n1. Write booking + `booking_seats` + show sold-counter update in a single transaction.\n2. On failure mid-way, leave seats and counter unchanged.\n3. A successful booking leaves counter equal to actual sold seats for that show.\n",
+  "difficulty": "L2",
+  "tags": [
+    "databases",
+    "l2",
+    "showspot",
+    "code-lab",
+    "postgres",
+    "chapter-booking-service-is-yours",
+    "transactions"
+  ],
+  "category": "databases",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "BEGIN \u2192 insert booking \u2192 insert booking_seats \u2192 update show counter \u2192 COMMIT.",
+      "Any error must ROLLBACK all three.",
+      "Submit checks counter against COUNT of booking_seats after creates."
+    ],
+    "overview": "Keep seats_sold in step with booking_seats via one transaction.",
+    "brief": "Booking, seats, and counter commit together.",
+    "solution": "# Solution \u2014 Keep Seats Sold in Step With Bookings\n\nPerform booking insert, seat inserts, and counter update inside a single transaction. Commit only when all succeed.\n",
+    "idLabel": "04",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python",
+      "go"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "match-service/main.py",
+      "lsp": {
+        "python": true
+      }
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

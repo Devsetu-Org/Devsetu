@@ -8,7 +8,7 @@ Docs: [Bridge networks](https://docs.docker.com/engine/network/drivers/bridge/) 
 
 ```bash
 docker network ls                     # bridge, host, none
-docker exec order-processor python -c \
+docker exec order-svc python -c \
   "import urllib.request; print(urllib.request.urlopen('http://payment-handler:8000/health').read())"
 # urllib.error.URLError: <urlopen error [Errno -2] Name or service not known>
 docker inspect -f '{{.NetworkSettings.IPAddress}}' payment-handler   # works by IP, until it changes
@@ -18,7 +18,7 @@ docker inspect -f '{{.NetworkSettings.IPAddress}}' payment-handler   # works by 
 
 ```bash
 docker network create quickbyte-net
-docker network connect quickbyte-net order-processor
+docker network connect quickbyte-net order-svc
 docker network connect --alias payments quickbyte-net payment-handler
 docker network disconnect bridge payment-handler
 ```
@@ -37,9 +37,9 @@ docker run -d --name notification-service --network quickbyte-net devsetu/notifi
 
 ```bash
 docker network inspect quickbyte-net | jq '.[0].Containers'
-docker exec order-processor python -c "import urllib.request as u; print(u.urlopen('http://payments:8000/health').read())"
-docker exec order-processor python -c "import urllib.request as u; print(u.urlopen('http://notification-service:8080/health').read())"
-docker exec order-processor cat /etc/resolv.conf     # nameserver 127.0.0.11: Docker's embedded DNS
+docker exec order-svc python -c "import urllib.request as u; print(u.urlopen('http://payments:8000/health').read())"
+docker exec order-svc python -c "import urllib.request as u; print(u.urlopen('http://notification-service:8080/health').read())"
+docker exec order-svc cat /etc/resolv.conf     # nameserver 127.0.0.11: Docker's embedded DNS
 docker inspect -f '{{(index .NetworkSettings.Networks "quickbyte-net").IPAddress}}' payment-handler > ~/answers/payment-ip
 ```
 

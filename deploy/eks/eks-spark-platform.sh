@@ -77,6 +77,15 @@ ensure_s3_secret() {
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
+# HistoryServer requires the event-log "directory" to exist (S3A getFileStatus).
+ensure_event_log_prefix() {
+  local key="${EVENT_LOG_DIR#s3a://${S3_BUCKET}/}"
+  key="${key#s3://${S3_BUCKET}/}"
+  key="${key%/}/"
+  echo "==> ensure s3://${S3_BUCKET}/${key} exists (HistoryServer needs it)"
+  aws s3api put-object --bucket "$S3_BUCKET" --key "$key" --region "$AWS_REGION" >/dev/null
+}
+
 wait_lb() {
   local svc="$1" port="$2" tries=60 host=""
   echo "==> waiting for Internal NLB on $svc"
@@ -114,9 +123,10 @@ render_apply() {
 
   local tmp
   tmp="$(mktemp)"
+  # SPARK_IMAGE_PLACEHOLDER before IMAGE_PLACEHOLDER (substring trap).
   sed \
-    -e "s|IMAGE_PLACEHOLDER|${IMAGE}|g" \
     -e "s|SPARK_IMAGE_PLACEHOLDER|${S3A_IMAGE}|g" \
+    -e "s|IMAGE_PLACEHOLDER|${IMAGE}|g" \
     -e "s|EVENT_LOG_DIR_PLACEHOLDER|${EVENT_LOG_DIR}|g" \
     -e "s|S3_ENDPOINT_PLACEHOLDER|${S3_ENDPOINT}|g" \
     -e "s|HISTORY_UI_PLACEHOLDER|${history_url}|g" \
@@ -177,6 +187,7 @@ install_operator() {
 install_platform() {
   ensure_ns
   ensure_s3_secret
+  ensure_event_log_prefix
   echo "==> RBAC"
   kubectl apply -f "$MANIFEST_DIR/platform-rbac.yaml"
   echo "==> History Server (s3a event logs)"

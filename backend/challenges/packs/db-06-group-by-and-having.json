@@ -2,16 +2,17 @@
   "id": "db-06-group-by-and-having",
   "number": 625,
   "finalized": true,
-  "title": "GROUP BY and HAVING",
-  "description": "**SITUATION:**\n\nMarketing wants to thank the QuickBite regulars. Find customers who placed more than N orders; N is in your ticket and differs per session.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Group orders by customer and count them.\n2. Filter the groups with `HAVING`.\n3. Join to `customers` for the name.\n4. Save the SQL to `~/answers/query.sql`.\n\n**SPEC:**\n\n- Columns, in order: `customer_id`, `name`, `order_count`\n- Customers with strictly more than N orders (any status)\n- Sorted by `order_count` DESC, then `customer_id` ASC\n- Orders pointing at missing customers must not appear\n- Read-only\n",
+  "title": "Find Customers Who Spend Above Average",
+  "description": "**SITUATION:**\n\nGrowth wants a short VIP list: customers whose **lifetime spend** is above average. Lifetime spend means the sum of `total_cents` on their **confirmed** bookings. Customers who never confirmed a booking are out of both the average and the result.\n\nA **subquery** (or CTE) can compute that average once; the outer query keeps only customers above it. Hard-coding yesterday's average fails when the seed changes \u2014 derive it from the data.\n\nRead-only. Schema: `customers`, `bookings`.\n\n**YOUR TASK:**\n\n1. List customers whose confirmed lifetime spend is above the average among customers with at least one confirmed booking.\n2. Columns: `customer_id`, `name`, `lifetime_cents` \u2014 order by lifetime spend descending, then customer id.\n3. Leave the database unchanged.\n",
   "difficulty": "L1",
   "tags": [
-    "databases",
     "l1",
     "sql",
-    "group-by",
-    "having",
-    "join"
+    "subquery",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-reports-the-team-runs-on"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -21,22 +22,293 @@
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
-      "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
-      "`HAVING COUNT(*) > N`",
-      "Join `customers c ON c.id = o.customer_id` and group by `c.id, c.name`.",
-      "Sort with `ORDER BY order_count DESC, c.id`."
+      "Build per-customer SUM of confirmed `total_cents`, then compare to AVG of those sums.",
+      "Exclude customers with zero confirmed bookings from the average and the result.",
+      "Save to `~/answers/query.sql`. Submit runs it on the seeded ShowSpot database."
     ],
-    "overview": "GROUP BY and HAVING",
-    "brief": "GROUP BY and HAVING",
-    "solution": "## 1. Read N from the ticket\n\n```bash\ncat ~/ticket/TASK.md\n```\n\n## 2. Aggregate, then filter the groups\n\n```sql\nSELECT c.id AS customer_id,\n       c.name,\n       COUNT(*) AS order_count\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nGROUP BY c.id, c.name\nHAVING COUNT(*) > 12\nORDER BY order_count DESC, c.id;\n```\n\n- `WHERE` runs before grouping and sees rows; `HAVING` runs after and sees aggregates. `WHERE COUNT(*) > 12` is an error.\n- Every selected column must be in `GROUP BY` or inside an aggregate.\n- The inner join to `customers` also drops the orphan orders from the earlier labs.\n- \"More than 12\" means `> 12`, not `>=`.\n\n## 3. Save and test\n\n```bash\nnano ~/answers/query.sql\npsql -f ~/answers/query.sql\n```\n\nThen **Submit**.\n",
+    "overview": "Customers whose confirmed lifetime spend beats the average spender.",
+    "brief": "Above-average lifetime confirmed spend via subquery/CTE.",
+    "solution": "# Solution \u2014 Find Customers Who Spend Above Average\n\n```sql\nWITH spend AS (\n  SELECT c.id, c.name, SUM(b.total_cents) AS lifetime_cents\n  FROM customers c\n  JOIN bookings b ON b.customer_id = c.id AND b.status = 'confirmed'\n  GROUP BY c.id, c.name\n)\nSELECT id AS customer_id, name, lifetime_cents\nFROM spend\nWHERE lifetime_cents > (SELECT AVG(lifetime_cents) FROM spend)\nORDER BY lifetime_cents DESC, customer_id;\n```\n",
     "idLabel": "06",
-    "theory": ""
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable \u2014 orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK \u2192 payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
   },
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

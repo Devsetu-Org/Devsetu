@@ -10,7 +10,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export KUBECONFIG="${KUBECONFIG:-$ROOT/kube/k8s-lab.kubeconfig}"
 NS="${VALIDATE_GIT_NS:-dl-git-validate}"
-IMAGE="${LINUX_LAB_IMAGE:-devsetu/linux-lab:v0.6}"
+IMAGE="${LINUX_LAB_IMAGE:-devsetu/linux-lab:v0.7}"
 BOX_POD=box
 BOX_CONTAINER=box
 

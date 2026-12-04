@@ -2,17 +2,17 @@
   "id": "api-03-let-the-fan-website-call-the-api",
   "number": 642,
   "finalized": false,
-  "title": "Let the Website Call the API",
-  "description": "**SITUATION:**\n\nThe TaskBuddy website ships at `https://app.taskbuddy.local`. The API is at `https://api.taskbuddy.local`. Browsers block the XHR. Someone \"fixed\" it in staging with `Access-Control-Allow-Origin: *` and cookies broke. Configure CORS properly for the app origin (and only that origin in this lab).\n\n**YOUR TASK:**\n\n1. Allow the app origin only (not `*` when credentials are used).\n2. Handle **OPTIONS** preflight for `GET`/`POST` used by the website.\n3. Allow credentials; reflect the right `Allow-Headers` / `Allow-Methods`.\n4. Confirm a random origin is denied.\n5. **Submit**.\n",
-  "difficulty": "L1",
+  "title": "Let the Browser Send Credentials",
+  "description": "**SITUATION:**\n\nTravelBuddy now has login and logout. The frontend runs at `http://localhost:5173`, while the API runs at `http://localhost:8080`. They are different origins because the ports differ. When the frontend tries to load a signed-in user's trips, the browser blocks the response. The API works when called directly with `curl`, but that does not prove a browser is allowed to read its response.\n\nThe frontend uses the session cookie established by login. For a cross-origin request, the browser must be told that credentials are allowed, and the frontend must explicitly include credentials. A wildcard origin (`Access-Control-Allow-Origin: *`) cannot be used for credentialed requests. CORS is a browser-enforced access rule; it does not authenticate a user or decide whether that user owns a trip.\n\n`travelbuddy/clients/browser_sim.py` sends preflight and credentialed requests from `http://localhost:5173`, and also tests a different origin that must remain blocked.\n\n**YOUR TASK:**\n\n1. Allow the frontend origin `http://localhost:5173` to call the API with credentials. Do not use a wildcard origin.\n2. Handle the browser's preflight request and allow only the methods and headers the frontend actually uses.\n3. Configure the frontend request to include credentials so the session cookie is sent, and configure the API response to allow credentials.\n4. Ensure a different origin is not granted access. Do not treat CORS as a substitute for login or authorization checks.\n5. Run `browser_sim.py` and verify the allowed origin, preflight response, credentialed request, and rejected origin.\n",
+  "difficulty": "L2",
   "tags": [
     "http-apis",
-    "l1",
-    "http",
-    "cors",
-    "chapter-http-on-the-wire",
+    "l2",
     "code-lab",
-    "taskbuddy"
+    "cors",
+    "credentials",
+    "travelbuddy",
+    "chapter-who-is-asking"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -22,27 +22,31 @@
   },
   "problemStatement": {
     "hints": [
-      "Credentials and Access-Control-Allow-Origin: * cannot pass together.",
-      "Preflight is an OPTIONS request — answer it before the real GET/POST.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Credentials and `Access-Control-Allow-Origin: *` cannot pass together. Reflect the exact frontend origin `http://localhost:5173`.",
+      "Preflight is an OPTIONS request for the methods and headers the frontend sends — answer it before the real call.",
+      "The browser only sends the session cookie when the frontend includes credentials and the API allows them.",
+      "CORS is not login. A blocked origin must stay blocked even if the request would otherwise be valid.",
+      "Submit starts your server and runs `browser_sim.py` through preflight, credentialed calls, and a rejected origin."
     ],
-    "overview": "Browsers block app.taskbuddy.local → api.taskbuddy.local; configure CORS with credentials and no wildcard.",
-    "brief": "CORS for https://app.taskbuddy.local with credentials; deny other origins; no *.",
-    "solution": "# Solution — Let the Fan Website Call the API\n\nReflect the exact fan origin with credentials. Answer OPTIONS preflight. Never pair `*` with Allow-Credentials.\n\n**Submit** in the editor.\n",
+    "overview": "Make the signed-in browser frontend call the API across ports using its session cookie, while keeping other origins blocked.",
+    "brief": "Configure credentialed CORS for `http://localhost:5173`; allow the intended browser origin and reject other origins.",
+    "solution": "# Solution — Let the Browser Send Credentials\n\nAllow only `http://localhost:5173`, with credentials. Handle OPTIONS preflight for the methods and headers the frontend sends. Deny other origins (the simulator tries one). Never combine `*` with `Access-Control-Allow-Credentials: true`.\n\nPut CORS headers on success and error responses so the browser can read them. Keep Problem Details from Chapter 1; this lab is about credentialed cross-origin access, not inventing a new error shape.\n\n`browser_sim.py` must pass allowed origin, preflight, credentialed request, and rejected origin.\n",
     "idLabel": "03",
     "theory": ""
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scorecard-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",

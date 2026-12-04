@@ -7,8 +7,8 @@ Docs: `man ip` · `man ss` · `man getent` · `man dig` · `man hosts` · `man r
 ## Reproduce
 
 ```bash
-/opt/order-processor/bin/check-payments
-cat /etc/order-processor/app.conf          # http://payment.internal:9090
+/opt/order-svc/bin/check-payments
+cat /etc/order-svc/app.conf          # http://payment.internal:9090
 ```
 
 ## Where am I?
@@ -57,7 +57,7 @@ sudo systemctl restart payment-handler
 ss -tln | grep 9090
 
 curl -v http://payment.internal:9090/health
-/opt/order-processor/bin/check-payments
+/opt/order-svc/bin/check-payments
 ```
 
 Then **Submit**.

@@ -1,26 +1,47 @@
 ---
-description: Titles, Situation / YOUR TASK structure, and single-service TaskBuddy world for Software Engineering HTTP & APIs labs
+description: Titles, Situation / YOUR TASK structure, and TravelBuddy world for Software Engineering HTTP & APIs labs
 globs: backend/challenges/packs/api-*.json,backend/challenges/http-apis/**,SWE_HTTP_APIS_CURRICULUM.md
 alwaysApply: false
 ---
 
 # HTTP & APIs lab situations (Software Engineer track)
 
-Same voice and shape as Git labs (`.cursor/rules/git-lab-situations.mdc`). Audience: beginners learning one HTTP idea per lab. Reference lab: `api-f1-is-anyone-listening` ("Start the TaskBuddy Server").
+Same voice and shape as Git labs (`.cursor/rules/git-lab-situations.mdc`). Audience: beginners building one real API. Reference lab: `api-f1-is-anyone-listening` ("Start the TravelBuddy Server"). Chapter plan: `SWE_HTTP_APIS_CURRICULUM.md`.
+
+## Chapter arc
+
+1. **From HTTP to REST APIs** — raw HTTP → listen → OpenAPI contract → trips → stops → honesty → Problem Details
+2. **Local Chaos While Developing** — importer + retries + rate limit + two tabs + v2 fields
+3. **Live Tabs Without Refresh** — SSE so the other tab updates
+4. **Who Is Asking** — AuthN/AuthZ, cookies/tokens, CORS (`api-03`), CSRF (packs later)
+5. **Friend App Checklist** — capstone integration checklist
+
+Explore gRPC/GraphQL is off the shelf for now.
+
+## Lab shape (Chapters 1–2, REST)
+
+- **`api-00` is curl + Investigation** (linux box). Contract lab writes `travelbuddy/openapi.yaml` in the codebase (not Investigation).
+- **REST is named once, up front — lightly.** `api-f2` gets one or two plain lines: TravelBuddy's backend is a **REST API**, and the frontend uses `GET` / `POST` / `PATCH` / `DELETE` for different operations. No resource/RPC lecture. Later REST labs don't re-teach it.
+- **Contract before implement.** `api-f1-design-the-contract` designs the full surface; `api-f2` / `api-f3` implement against `openapi.yaml`.
+- **Routes are built in two steps.** `api-f2` builds **trips** only (small tree: `main.py`, `db.py`, `trips.py`). `api-f3` adds **stops** and **profile**. After that, no later lab is "implement endpoint X"; they change behaviour across routes that already exist.
+- **After `api-f3`, every lab is an incident with several connected faults.** The Situation describes what the frontend saw (symptoms), not the fix. A planted client in `travelbuddy/clients/` reproduces it. Tasks name outcomes that each cover a fault. Honesty (`api-01`) uses Investigation + code fixes.
+- **Errors are Problem Details from `api-04` on.** CORS stays on `api-03` but lives in the Auth chapter after login — not Ch1.
 
 ## World
 
-- Product: **TaskBuddy** (same to-do app as Git). Learner: **Ada**; squad **Ananya** (lead), **Rohan**, **Meera**. Partner (capstone only): **CampusHub**, the college portal.
-- **One service.** Every lab edits `taskbuddy/` (`main.py` / `main.go`). Only Chapter 4 (gRPC) adds a second folder, `reminders/`, with `taskbuddy/` as its client.
-- Port env: `TASKBUDDY_PORT` (default `8080`). Hosts in copy: `api.taskbuddy.local`, `app.taskbuddy.local`.
-- Client: the **website** (web app in the browser). Plain words: list, task, website, browser. No phone / mobile-app / tenants / staging / deploy jargon.
+- Product: **TravelBuddy** — a travel companion (trips, day stops, a light profile). Tell every lab from **your** seat: you build the **backend**; the **frontend** calls it. No friend / roommate / classmate cast.
+- Do **not** narrate "only on your machine" or "unpublished" — just: you are developing TravelBuddy.
+- **One service.** From `api-f2` on, flat tree: `main.py`, `trips.py`, later `stops.py` / `profile.py`, and `db.py`. Keep files short (~50 lines when you can).
+- Port env: `TRAVELBUDDY_PORT` (default `8080`). CORS origins when needed: frontend `http://localhost:5173`, API `http://localhost:8080`.
+- Resources: **trips** (`name`), **stops** (one per trip per date, with `place`), **profile** (`display_name`).
+- Ch2 pressure comes from the frontend, seed/importer scripts, retries, and multiple tabs — not a cast of other people.
 
 ## Titles
 
-Imperative verb + what changes in TaskBuddy, like Git ("Untrack the Leaked Local Env", "Rebase Categories Onto Main"). No questions, puns, or quotes.
+Imperative verb + what changes in TravelBuddy. No questions, puns, or quotes.
 
-- ✅ Start the TaskBuddy Server · Return Honest Status Codes on Add Task · Stop Duplicate Tasks with an Idempotency Key
-- ❌ Is Anyone Listening? · "Saved" but the Task Is Gone · Two Friends, One List
+- ✅ Start the TravelBuddy Server · Build the Trips API · Find Why Saved Stops Disappear · Open TravelBuddy to the Browser
+- ❌ Is Anyone Listening? · "Saved" but the Stop Is Gone
 
 Keep pack ids / file slugs as they are; only `title` changes.
 
@@ -29,10 +50,9 @@ Keep pack ids / file slugs as they are; only `title` changes.
 ```text
 **SITUATION:**
 
-<what TaskBuddy does today and what goes wrong for a real person (Rohan, Meera, the website in their browser)>
-<what is planted: which file, what it does right now (e.g. prints `not listening yet` and quits)>
-<define the one HTTP term the lab needs, in plain words (port, status code, header, CORS…)>
-<who needs what, plus scope limits ("No task routes yet.")>
+<where you are in building TravelBuddy's backend — frontend talks to backend>
+<what went wrong (symptoms), and what is planted>
+<define each new HTTP term the lab needs, in plain words>
 
 **YOUR TASK:**
 
@@ -43,11 +63,18 @@ Keep pack ids / file slugs as they are; only `title` changes.
 ### Rules
 
 - Concrete over abstract: name the file, the route, the exact response, and what the starter does wrong.
-- Define each HTTP term once, the first time a lab needs it. Don't re-teach it in later labs.
-- 2–4 task steps that state outcomes. No code, framework calls, or commands in tasks (`uvicorn.run`, `ListenAndServe`, `curl`); those go in hints and the solution.
-- Don't add a "Submit" task step. Say how Submit works in the last hint ("Submit starts your server and calls … for you").
-- Hints: Python hint(s), Go hint(s), then the Submit / Logs hint.
-- `overview` / `brief`: one sentence each, matching the Situation.
-- Keep the editor `README.md` and `solution/*/README.md` in the same story with the same names.
-- Backticks for routes, files, env vars, headers, JSON bodies. Bold for status codes and concept words.
-- No "this lab", "the grader", "probe", or other meta talk in the Situation or tasks.
+- Define each HTTP term once, the first time a lab needs it.
+- 2–4 task steps that state outcomes. No framework calls or commands in tasks.
+- Don't add a "Submit" task step; put Submit behaviour in the last hint.
+- Hints: Python, then Submit / Logs. Do not mention Go.
+- Prefer **frontend** / **backend** over "website" when the point is product pieces.
+- Backticks for routes, files, env vars, headers, JSON. Bold for status codes and concept words.
+- No "this lab", "the grader", or "probe" in Situation or tasks.
+
+
+## Lab shape (Chapters 3–5)
+
+- **Ch3 is SSE only.** Other tab on the same trip updates without refresh; then resume after a drop. Still `travelbuddy/` — no second service yet.
+- **Ch4 is Auth.** Login, credentialed CORS (`api-03`), ownership, CSRF, stream auth — packs/starters when that chapter is built.
+- **Ch5 is the capstone.** A friend / future mobile client checklist against the REST (+ light SSE) surface. No CampusHub college portal cast.
+- Capstone may mention a **friend app** or **mobile client** as the integrating party — still no roommate/classmate subplot.

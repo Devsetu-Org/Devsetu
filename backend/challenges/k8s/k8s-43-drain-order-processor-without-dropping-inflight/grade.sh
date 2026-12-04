@@ -15,12 +15,12 @@ pass() {
   exit 0
 }
 
-DEPLOY="order-processor-deploy"
-PDB="order-processor-pdb"
+DEPLOY="order-svc-deploy"
+PDB="order-svc-pdb"
 WANT_REPLICAS="4"
 WANT_GRACE="30"
 WANT_MIN="3"
-WANT_APP="order-processor"
+WANT_APP="order-svc"
 
 if ! kubectl -n "$LEARNER_NS" get deploy "$DEPLOY" >/dev/null 2>&1; then
   fail "deployment/${DEPLOY} not found"

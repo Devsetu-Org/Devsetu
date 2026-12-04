@@ -2,17 +2,17 @@
   "id": "api-f2-read-the-request",
   "number": 660,
   "finalized": false,
-  "title": "Read the Request",
-  "description": "**SITUATION:**\n\n`/health` works. The website needs **GET /lists/{id}** before it can show tasks. Route on method and path against a planted JSON store (`list_hackathon`).\n\n**YOUR TASK:**\n\n1. **GET /lists/{id}** → **200** + list JSON, or **404** if missing.\n2. **POST /lists/{id}** → **405**.\n3. Unknown paths → **404**.\n4. **Submit**.\n",
-  "difficulty": "L0",
+  "title": "Build the Trips API",
+  "description": "**SITUATION:**\n\nThe TravelBuddy server is up and `GET /health` works. Now the frontend needs something to call \u2014 start with **trips**.\n\nTravelBuddy's backend is a **REST API**. The frontend talks to it with a few HTTP methods \u2014 `GET`, `POST`, `PATCH`, and `DELETE` \u2014 each doing a different kind of operation.\n\nThose methods matter because of the **status code** you return with each response. The frontend reads that number and decides what to show: a **201** and it paints **Saved**, a **404** and it shows **Not found**, a **422** and it highlights the field to fix. Backend and frontend are one flow \u2014 the status you pick in the API is the signal the UI reacts to.\n\nUse `travelbuddy/openapi.yaml` from the previous lab as the implementation agreement. The project is small on purpose: `main.py` starts the app, `db.py` holds the in-memory trips, and `trips.py` is where you wire the routes. Two trips are planted: `trip_goa` and `trip_himalaya`. Stops and profile are already described in the contract, but they will be implemented in the next lab.\n\nWhen you test, walk through every trip operation in the contract.\n\n**YOUR TASK:**\n\n1. Implement these five operations exactly as described in `travelbuddy/openapi.yaml`:\n   - `GET /trips` \u2014 list trips.\n   - `POST /trips` \u2014 create a trip.\n   - `GET /trips/{trip_id}` \u2014 retrieve one trip.\n   - `PATCH /trips/{trip_id}` \u2014 rename a trip.\n   - `DELETE /trips/{trip_id}` \u2014 delete a trip.\n2. Match the contract's request and response schemas, status codes, and headers. Return the documented **400**, **404**, **405**, **409**, and **422** responses for the corresponding failure cases.\n3. Return the `Location` header on trip creation, pointing to the created trip resource.\n4. Persist every change: a created or renamed trip must read back with its new state, and a deleted trip must no longer be retrievable.\n5. Do not change the contract to fit your implementation. If you find an ambiguity, resolve it in the contract first, then implement the updated agreement.\n",
+  "difficulty": "L1",
   "tags": [
     "http-apis",
-    "l0",
+    "l1",
     "code-lab",
-    "chapter-your-first-server",
-    "foundations",
+    "chapter-your-first-rest-api",
+    "rest",
     "routing",
-    "taskbuddy"
+    "travelbuddy"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -22,27 +22,28 @@
   },
   "problemStatement": {
     "hints": [
-      "Match both the path and the HTTP method before you touch the store.",
-      "A known list id should 200; a made-up id should 404; POST on that path should 405.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Open `travelbuddy/openapi.yaml` first \u2014 it is the agreement for this lab.",
+      "Wire helpers in `db.py` from `trips.py`; keep `main.py` for health and router include.",
+      "POST create \u2192 **201** plus `Location: /trips/{id}`. Empty name \u2192 **422**. Duplicate name \u2192 **409**.",
+      "Malformed JSON with Content-Type application/json \u2192 **400**. Wrong method on a trip \u2192 **405**.",
+      "Submit starts the server and walks the trip operations in the contract."
     ],
-    "overview": "Route GET /lists/{id} against a planted store — 200, 404, and 405 for the wrong method.",
-    "brief": "Route method and path for GET /lists/{id}; return 404 and 405 correctly.",
-    "solution": "# Solution — Read the Request\n\nParse the path. On GET `/matches/{id}`, look up the id in the store. On POST to that same path with no extra segments, return **405**. Default to **404**.\n",
+    "overview": "Build TravelBuddy's trips REST API from the route table \u2014 a small codebase to learn the shape.",
+    "brief": "Implement the trips routes with honest status codes and `Location` headers.",
+    "solution": "# Solution \u2014 Build the Trips API\n\nImplement the five trip operations from `travelbuddy/openapi.yaml` in `trips.py` using `db.py` helpers.\n\n- List/get return the planted trips (`trip_goa`, `trip_himalaya`).\n- Create \u2192 **201** + `Location: /trips/{id}` and JSON body with `id` and `name`.\n- Rename \u2192 **200**; delete \u2192 **204**.\n- Failures: **400** bad JSON, **404** missing trip, **405** wrong method, **409** duplicate name, **422** empty name.\n\nDo not invent stop or profile routes here.\n",
     "idLabel": "F2",
     "theory": ""
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scoring-service/main.py",
+      "entryFile": "travelbuddy/trips.py",
       "lsp": {
         "python": true
       }

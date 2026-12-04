@@ -3,7 +3,7 @@
 A chaptered minor: `constants/minors.ts` lists the chapters, and each `ready`
 chapter has a fixture per language registered in `MINOR_CHAPTER_CONTENT`
 (`fixtures/projectModules/index.ts`), keyed `minor/chapter/language`. The minor
-stays `planned` (admin preview only) until enough chapters are authored to launch.
+is `ready` on the Projects page. Benchmark stays `planned`.
 
 Languages are Go, Python and C++ (`languages` on the minor entry). The learner
 picks one on the minor page; it travels as `?lang=` and is remembered per minor.

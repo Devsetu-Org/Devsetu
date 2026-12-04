@@ -1,0 +1,53 @@
+---
+description: Structuring and voice rules for Software Engineer HTTP & APIs blogs
+globs: frontend/src/constants/httpApisReadings.ts,frontend/src/components/HttpApisReadingAnims.tsx
+alwaysApply: false
+---
+
+# HTTP & APIs blogs (Software Engineer track)
+
+Apply when editing HTTP & APIs reading copy or blog figures. Audience is beginners; scope stays teaching-complete, language stays plain. Curriculum clubbing lives in `docs/http-apis-blogs-curriculum.md`. Mirror Git blog rules (`.cursor/rules/git-blogs.mdc`).
+
+## Voice
+
+- Prefer everyday words over jargon. Introduce the idea first, then the HTTP term (`the short number that says how it went` → later `status code`).
+- Lede under the title sets *why / what this post covers* — never jump into FastAPI decorators or OpenAPI YAML that belong in a later blog.
+- When a code sample introduces an opaque header or flag (`Content-Type`, `-v`, `415`), explain each part in plain language next to the sample.
+- **Code blocks: max 3–4 commands.** Blank line between commands. Comment each non-obvious line.
+
+## Chapter 1 split (B0 / B1)
+
+- **B0 (`core-http-end-to-end`)** — solely core HTTP end to end: what it is → the wire message → what a server is (port + loop) → curl against a running server → frontend `fetch` sends the same request → Python/Uvicorn as one example (other languages named). No REST, GraphQL, or era tour. B0 may use 4 figures (one per step of the journey).
+- **B1 (`how-apis-got-here`)** — API styles on top of HTTP and how they evolved: pipe vs style → same job in four styles → each era as a pain and its answer (SOAP, REST, WebSockets/SSE, GraphQL, gRPC) → real systems mix them. B1 may also use 4 figures.
+- **B2+** — generic concepts only (orders/books/items). Match B0/B1 animation richness; do not clone B0/B1 layouts. No standalone honesty blog — fold `2xx` promise into B2, one error shape into B3.
+- **B2 (`resources-verbs-and-contracts`)** — REST design: resource URLs, path/query/body, methods (safe/idempotent), status codes + honesty.
+- **B3 (`api-contracts-with-openapi`)** — contracts / OpenAPI anatomy, runtime validation, drift rule; Problem Details named lightly.
+- **B4–B9** — continuous numbering after Ch1 (B0–B3). Ch2 is **two** blogs: B4 paging+ETags, B5 retries/limits/evolution. Then B6 SSE, B7–B9 auth. **No Capstone/integration blog** — Chapter 5 is labs only.
+- **Concept blogs, not assignment blogs.** Teach the idea in depth with neutral examples. Do not write a blog that is mainly a lab checklist, planted-bug walkthrough, or “how to pass this challenge.” Practice lives in labs; `relatedLabs` is wiring only.
+
+## Structure
+
+- One blog per topic, clubbing adjacent labs — never one blog per lab.
+- One job per `h2`: one question, one answer.
+- **Explain → figure → practice takeaway.**
+- **Figures: exactly 2 animations per blog** (`http-*` in `HttpApisReadingAnims.tsx`).
+- **Callout boxes: max 2 per blog**, body 2–3 sentences (rule + why + what to do).
+- Takeaways: 3–4 concrete bullets in beginner language.
+- Next-step sections are a short bridge paragraph only.
+
+## Diagrams (`HttpApisReadingAnims`)
+
+- Same dark primer / brand-green language as Git.
+- Labels match the reader’s world: `Client`, `Server`, `Frontend`, `Backend` — not opaque IDs.
+- Side-by-side comparisons need a visible teaching asymmetry.
+- Caption restates the comparison in one skimmable sentence.
+
+## Examples
+
+```text
+❌ Lede: Register @app.get("/health") then uvicorn.run…
+✅ Lede: A server that has quit answers nobody — it has to keep listening on a port.
+
+❌ One blog per lab: "Location header", then "415 Unsupported Media Type"
+✅ One blog: "Honest responses and predictable errors" covering both
+```

@@ -28,9 +28,9 @@ docker run -d --name notification-service --network orders-net \
   -p 127.0.0.1:8090:8080 devsetu/notification-service:v1.1
 ```
 
-- **payment-handler**: no `-p` at all. order-processor reaches it as `payment-handler:8000` over `orders-net`; nothing else needs it.
+- **payment-handler**: no `-p` at all. order-svc reaches it as `payment-handler:8000` over `orders-net`; nothing else needs it.
 - **notification-service**: `127.0.0.1:` binds the published port to the loopback interface only. Admins on the box can use it; other machines can't.
-- **order-processor** keeps `-p 8080:8000`: it's the one service customers call.
+- **order-svc** keeps `-p 8080:8000`: it's the one service customers call.
 
 ## Check from both sides
 
@@ -39,7 +39,7 @@ IP=$(hostname -I | awk '{print $1}')
 curl -s -o /dev/null -w '%{http_code}\n' http://$IP:8080/health      # 200
 curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://$IP:8090/health   # 000: refused
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/health # 200
-docker exec order-processor python -c "import urllib.request as u; print(u.urlopen('http://payment-handler:8000/health').read())"
+docker exec order-svc python -c "import urllib.request as u; print(u.urlopen('http://payment-handler:8000/health').read())"
 ```
 
 This is the same idea as a Kubernetes Service type: `ClusterIP` (internal only) for most services, `NodePort` / `LoadBalancer` for the few that face users.

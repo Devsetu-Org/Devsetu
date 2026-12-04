@@ -8,41 +8,45 @@
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scoring-service/main.py"
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      }
     }
   },
   "visibleTo": "admin",
   "tokens": 5,
   "id": "api-07-the-four-counted-twice",
   "number": 646,
-  "title": "The Task Added Twice",
+  "title": "Stop Flaky Retries From Doubling Stops",
   "difficulty": "L2",
   "tags": [
     "http-apis",
     "l2",
-    "idempotency",
-    "chapter-rest-resource-design",
     "code-lab",
-    "taskbuddy"
+    "chapter-local-chaos-while-developing",
+    "idempotency",
+    "travelbuddy"
   ],
-  "description": "**SITUATION:**\n\nOn flaky college Wi-Fi the website retries `POST /tasks` when the response is slow. Last week \"Submit assignment\" was stored twice — Meera's open-task count was wrong all day. Accept `Idempotency-Key` and replay the first response without inserting again.\n\n**YOUR TASK:**\n\n1. Require `Idempotency-Key` on task create.\n2. First request inserts and stores status + body for that key (scoped to user/list).\n3. Replay with same key + same body → same status/body, **no second row**.\n4. Same key + different body → **409**.\n5. Missing key → **400** / **422**.\n6. **Submit**.\n",
+  "description": "**SITUATION:**\n\nOn flaky Wi-Fi the frontend retries any request that is slow to answer. Three things went wrong in one afternoon: a stop for \"Calangute\" was created twice; marking a stop visited came back unvisited; deleting a stop showed an error page even though the stop was gone.\n\nA method is **safe** when reading changes nothing (`GET`). A method is **idempotent** when doing it twice ends the same as doing it once (`PUT`, `DELETE`, a `PATCH` that sets a value). `POST` is neither \u2014 that is why create needs help.\n\n`travelbuddy/clients/flaky_wifi.py` drops responses and retries. It also fires two identical creates at the same moment.\n\n**YOUR TASK:**\n\n1. Require an `Idempotency-Key` on stop create; a retry with the same key and body replays the first response without creating anything.\n2. Treat the same key with a different body as a conflict, and make sure a request whose twin is still running does not create a second stop.\n3. Make marking a stop visited idempotent \u2014 the frontend sends the value it wants (`{\"visited\": true}`), not \"flip it\".\n4. Give a repeated `DELETE` a defined, non-crashing answer.\n",
   "problemStatement": {
     "hints": [
-      "At-least-once clients need server-side idempotency for non-safe methods.",
-      "Stored response replay beats \"check if title exists\" alone when payloads differ.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Store the first create response (status, body, Location) keyed by trip + Idempotency-Key. Replay it on the same key and body.",
+      "Same key, different body \u2192 **409** `idempotency_key_reused`. Missing key \u2192 **400** `idempotency_key_required`.",
+      "`{\"toggle_visited\": true}` is a delta \u2014 a retry flips the stop back. Accept `{\"visited\": true}` / `{\"visited\": false}` instead and reject toggle.",
+      "A second `DELETE` for a missing stop should be **404** Problem Details, never **500**.",
+      "CORS preflight from the app origin must allow the `Idempotency-Key` header. Submit runs `flaky_wifi.py` including a concurrent double create."
     ],
-    "overview": "Website retries on flaky Wi-Fi create the same task twice — honour Idempotency-Key.",
-    "brief": "Require Idempotency-Key on POST /tasks; replay the first response; no second row.",
-    "solution": "# Solution\n\nHonour Idempotency-Key with replay and 409 on body mismatch.\n",
+    "overview": "Flaky retries double creates, undo a toggle, and crash a second delete \u2014 make create, mark-visited, and delete safe to retry.",
+    "brief": "Idempotency-Key on create; set-state PATCH; defined second DELETE; no double rows under concurrent retries.",
+    "solution": "# Solution \u2014 Stop Flaky Retries From Doubling Stops\n\n## Create\n\nRequire `Idempotency-Key` on `POST /trips/{id}/stops`. On first success, store status + body (and `Location`) for that key scoped to the trip. Replay on the same key + body. Same key, different body \u2192 **409** `idempotency_key_reused`. Missing key \u2192 **400** `idempotency_key_required`. Hold a short in-progress lock so two concurrent identical creates produce one row.\n\n## Mark visited\n\nChange the contract to `PATCH /stops/{id}` with `{\"visited\": true}` or `{\"visited\": false}`. Reject `toggle_visited` with **422**. Retries then leave the stop visited.\n\n## Delete\n\nSecond `DELETE` when the stop is already gone \u2192 **404** Problem Details, not a crash.\n\nAllow `Idempotency-Key` on CORS preflight from the app origin.\n",
     "idLabel": "07",
     "theory": ""
   }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seed minimal Postgres + baseline Order Processor (no init yet).
+# Seed minimal Postgres + baseline Order-svc (no init yet).
 set -euo pipefail
 : "${LEARNER_NS:?LEARNER_NS required}"
 : "${CHALLENGE_ID:?CHALLENGE_ID required}"
@@ -56,22 +56,22 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-processor-deploy
+  name: order-svc-deploy
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: order-processor
+      app: order-svc
       tier: app
   template:
     metadata:
       labels:
-        app: order-processor
+        app: order-svc
         tier: app
     spec:
       containers:
-        - name: order-processor
-          image: devsetu/order-processor:v1.2
+        - name: order-svc
+          image: devsetu/order-svc:v1.2
           ports:
             - containerPort: 8000
 EOF
@@ -79,4 +79,4 @@ EOF
 # Wait for Postgres so learner inits can connect (image pull may take a bit).
 kubectl -n "$LEARNER_NS" rollout status deploy/orders-db --timeout=180s
 
-echo "setup ok: orders-db + order-processor-deploy seeded in ${LEARNER_NS}"
+echo "setup ok: orders-db + order-svc-deploy seeded in ${LEARNER_NS}"

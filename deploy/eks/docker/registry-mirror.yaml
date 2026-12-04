@@ -122,6 +122,8 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
+        # Same-namespace (seed/copy jobs) plus Docker box namespaces.
+        - podSelector: {}
         - namespaceSelector:
             matchLabels:
               devlabs.io/registry-mirror: client

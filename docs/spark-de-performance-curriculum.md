@@ -34,33 +34,34 @@ Full problem statements + scenarios: [`docs/spark-de-ch4-performance-labs.md`](s
 
 ## Capacity (manual)
 
-Ops dashboard: **Spark DE pool** section (`spark-de-base` / `up` / `wake` / `sleep` / `down`), or CLI:
+Ops dashboard: **Spark DE pool** (`spark-de-up` / `wake` / `sleep` / `down`) and **Spark Platform (DE Run / Submit)** (`deploy` / `install` / `status` / `down`), or CLI:
 
 ```bash
 ./deploy/eks/eks-spark-de.sh base && ./deploy/eks/eks-spark-de.sh up
 # park: ./deploy/eks/eks-spark-de.sh sleep
 ```
 
-Pool label/taint: `devlabs.io/pool=spark-de`. Separate from Platforms `labs-spark` (`pool=spark`).
+Pool label/taint: `devlabs.io/pool=spark-de`.
+- **Run** → warm managed base `labs-spark-de` (**t4g.small**, `tier=base`), tiny shape (512m driver + 256m executor).
+- **Submit** → Karpenter `labs-spark-de-elastic` (**t4g.medium**, `tier=elastic`).
+Separate from Platforms `labs-spark` (`pool=spark`) and from `system` (Operator / API / History only).
 
 ## Spark Platform on EKS (Run / Submit)
 
-DE `sandboxType: spark-platform` jobs submit through the Platform API, which creates
-`SparkApplication` CRs. On EKS the API sets `SPARK_NODE_POOL=spark-de` so driver and
-executor pods select and tolerate that pool. Event logs land on
-`s3a://devlabs-data/spark-events/` (no shared PVC).
+DE `sandboxType: spark-platform` jobs are submitted by the App via the same kubeconfig
+as Linux/Git (`SparkApplication` CRs). Pods pin to `spark-de` with `node_tier`
+(`base` for Run, `elastic` for Submit). `ensurePoolAwake('spark-de')` keeps capacity
+warm. Event logs → `s3a://devlabs-data/spark-events/`. Operator (+ optional History)
+must be installed; the Platform HTTP NLB is unused by the App.
 
 ```bash
-# once: arm64 images for Graviton, then Operator + API + History
-./deploy/eks/eks-spark-platform.sh deploy
-# later upgrades (images already on Hub):
-./deploy/eks/eks-spark-platform.sh install
+./deploy/eks/eks-spark-platform.sh deploy   # once: images + Operator/History
 ./deploy/eks/eks-spark-platform.sh status
 ```
 
-Point App EC2 / local backend at the Internal NLB URLs from `status`:
-
 ```bash
-SPARK_PLATFORM_API_URL=http://<api-nlb>:8080
+# Optional History links for learners:
 SPARK_HISTORY_UI_URL=http://<history-nlb>:18080
+SPARK_NAMESPACE=spark
+SPARK_NODE_POOL=spark-de
 ```

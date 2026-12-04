@@ -2,12 +2,12 @@
 # Smoke-test projects-lab on local Docker. Does not touch EKS.
 #
 # Usage (repo root):
-#   docker build -t devsetu/projects-lab:v0.1 images/projects-lab
+#   docker build -t devsetu/projects-lab:v0.3 images/projects-lab
 #   ./images/projects-lab/smoke-local.sh
 #   IMAGE=devsetu/projects-lab:local ./images/projects-lab/smoke-local.sh
 set -euo pipefail
 
-IMAGE="${IMAGE:-devsetu/projects-lab:v0.1}"
+IMAGE="${IMAGE:-devsetu/projects-lab:v0.3}"
 NAME="projects-lab-smoke-$$"
 
 cleanup() {

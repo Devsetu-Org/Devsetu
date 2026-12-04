@@ -40,16 +40,14 @@ import WorkspaceMobileSwitcher, { type WorkspaceMobilePane } from './WorkspaceMo
 import DesktopOnlyNotice from './DesktopOnlyNotice';
 import { useAppState } from '../context/AppStateContext';
 import { isAdminUser, getCurrentUser } from '../services/authApi';
-import { IconPen, IconPlay, IconStop, IconSubmit } from './ChromeIcons';
+import { IconPen, IconPlay, IconSubmit } from './ChromeIcons';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
 import { useWorkspaceSync } from '../hooks/useWorkspaceSync';
 import {
   fetchSparkJob,
   fetchSparkJobFiles,
   fetchSparkJobs,
-  fetchSparkSubmissions,
   fetchWorkspace,
-  killSparkJob,
   putWorkspaceFile,
   resetWorkspace,
   startSparkJob,
@@ -93,15 +91,6 @@ function isSparkChallenge(
   return Boolean(challenge && (challenge as ChallengeFull).sparkPlatform);
 }
 
-function statusClass(status: SparkJobStatus): string {
-  if (status === 'succeeded') return 'spark-job-status--ok';
-  if (status === 'failed') return 'spark-job-status--fail';
-  if (status === 'running' || status === 'queued' || status === 'submitted') {
-    return 'spark-job-status--run';
-  }
-  return '';
-}
-
 function isTerminalStatus(status: SparkJobStatus): boolean {
   return status === 'succeeded' || status === 'failed';
 }
@@ -115,25 +104,23 @@ function isJobSettled(job: SparkJobRecord): boolean {
   return true;
 }
 
-function gradeBadge(job: SparkJobRecord): string {
-  if (job.mode !== 'submit' && job.mode !== 'run') return '';
-  if (!job.gradeStatus) return '';
-  if (job.gradeStatus === 'passed') return 'PASSED';
-  if (job.gradeStatus === 'failed') return 'FAILED';
-  if (job.gradeStatus === 'grading' || job.gradeStatus === 'pending') return 'GRADING';
-  return '';
-}
+/** Single learner-facing outcome for Run/Submit. */
+type JobVerdict = 'In Progress' | 'Passed' | 'Failed';
 
-function sparkOutcomeLabel(job: SparkJobRecord): string {
-  if ((job.mode === 'submit' || job.mode === 'run') && isTerminalStatus(job.status)) {
-    return job.status === 'succeeded' ? 'Spark succeeded' : 'Spark failed';
+function jobVerdict(job: SparkJobRecord): JobVerdict {
+  if (job.mode === 'run' || job.mode === 'submit') {
+    const g = job.gradeStatus;
+    if (g === 'passed') return 'Passed';
+    if (g === 'failed') return 'Failed';
+    if (g === 'pending' || g === 'grading') return 'In Progress';
   }
-  return job.status;
+  if (!isTerminalStatus(job.status)) return 'In Progress';
+  return job.status === 'succeeded' ? 'Passed' : 'Failed';
 }
 
-function gradeBadgeClass(job: SparkJobRecord): string {
-  if (job.gradeStatus === 'passed') return 'spark-grade-badge--ok';
-  if (job.gradeStatus === 'failed') return 'spark-grade-badge--fail';
+function jobVerdictClass(verdict: JobVerdict): string {
+  if (verdict === 'Passed') return 'spark-grade-badge--ok';
+  if (verdict === 'Failed') return 'spark-grade-badge--fail';
   return 'spark-grade-badge--run';
 }
 
@@ -220,13 +207,374 @@ function visibleEvaluationChecks(job: SparkJobRecord, checks: GradeCheck[]): Gra
 }
 
 function pendingEvalMessage(job: SparkJobRecord): string {
-  if (job.gradeStatus === 'grading') return 'Grading…';
+  if (job.gradeStatus === 'grading') return 'Checking test cases…';
+  if (!isJobSettled(job) && !isTerminalStatus(job.status)) {
+    return 'Test cases appear after the job finishes.';
+  }
   if (job.status === 'failed') return 'Grader did not run — Spark application failed.';
-  return 'Grader not yet run';
+  return 'Grader not yet run.';
 }
 
 function runSampleNotice(): string {
-  return 'Run sample — functional check only. This is not the full Submit testcase and does not count as a final submission.';
+  return 'Run sample — functional check only. This is not the full Submit suite and does not count as a final submission.';
+}
+
+type ProgressStepId =
+  | 'wait'
+  | 'preexec'
+  | 'exec'
+  | 'postexec'
+  | 'check'
+  | 'done';
+
+type ProgressStep = {
+  id: ProgressStepId;
+  label: string;
+  /** Wall time spent in this step (null = not reached yet). */
+  durationMs: number | null;
+};
+
+type JobProgressModel = {
+  steps: ProgressStep[];
+  activeIndex: number;
+  failed: boolean;
+  detail: string;
+};
+
+/**
+ * Progress durations come from `job.progressTiming` (computed once on the
+ * server and frozen when the job settles). Live jobs use server phase marks
+ * + wall clock for the active step. No Spark log wall-clock parsing — that
+ * skewed Post exec into multi-minute ghosts.
+ *
+ * There is no Submitted tile — that time is part of Waiting for resources.
+ */
+
+function formatStepDuration(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return '';
+  // Guard against bad timestamps turning into multi-year labels.
+  if (ms > 24 * 60 * 60 * 1000) return '';
+  if (ms < 1000) return '<1s';
+  const sec = Math.round(ms / 1000);
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s ? `${m}m ${s}s` : `${m}m`;
+}
+
+function clampJobTs(ts: number, t0: number, endMs: number): number {
+  return Math.min(endMs, Math.max(t0, ts));
+}
+
+/** Client-side fallback when the server has not frozen progress_timing yet. */
+function deriveLocalProgressMarks(job: SparkJobRecord, nowMs: number): {
+  submittedAt: number;
+  waitAt: number;
+  preExecAt: number;
+  execAt: number;
+  postExecAt: number;
+  sparkDoneAt: number;
+  checkAt: number | null;
+  doneAt: number;
+} {
+  const t0 = Number(job.submittedAt) || nowMs;
+  const sparkDone = Number(job.finishedAt) || nowMs;
+  const willGrade = job.gradeStatus != null;
+  const doneAt = willGrade
+    ? (Number(job.gradedAt) || sparkDone)
+    : sparkDone;
+  const jobsMs = job.executionDurationMs ?? job.runMetrics?.sparkJobsDurationMs ?? null;
+  const appMs = job.sparkAppDurationMs ?? job.runMetrics?.sparkAppDurationMs ?? null;
+  const wall = Math.max(0, sparkDone - t0);
+
+  let preExecAt: number;
+  if (appMs != null && appMs > 0 && appMs <= wall + 5_000) {
+    preExecAt = Math.max(t0, sparkDone - appMs);
+  } else if (jobsMs != null && jobsMs > 0 && jobsMs < wall) {
+    const pad = wall - jobsMs;
+    preExecAt = t0 + Math.min(Math.floor(pad * 0.55), Math.floor(wall * 0.5));
+  } else {
+    preExecAt = t0 + Math.floor(wall * 0.35);
+  }
+  const waitAt = t0;
+  const sparkSpan = Math.max(0, sparkDone - preExecAt);
+
+  let execAt: number;
+  let postExecAt: number;
+  if (jobsMs != null && jobsMs > 0 && jobsMs < sparkSpan) {
+    const leftover = sparkSpan - jobsMs;
+    execAt = preExecAt + leftover * 0.7;
+    postExecAt = execAt + jobsMs;
+  } else if (jobsMs != null && jobsMs > 0) {
+    execAt = preExecAt;
+    postExecAt = sparkDone;
+  } else {
+    execAt = preExecAt + sparkSpan * 0.2;
+    postExecAt = preExecAt + sparkSpan * 0.9;
+  }
+
+  return {
+    submittedAt: t0,
+    waitAt,
+    preExecAt,
+    execAt,
+    postExecAt,
+    sparkDoneAt: sparkDone,
+    checkAt: willGrade ? sparkDone : null,
+    doneAt,
+  };
+}
+
+function jobProgressModel(job: SparkJobRecord, nowMs: number = Date.now()): JobProgressModel {
+  const isRun = job.mode === 'run';
+  const logLines = job.logs || [];
+  const logs = logLines.join('\n');
+  const logsLower = logs.toLowerCase();
+  const clientPending = String(job.id).startsWith('pending-');
+  const sparkFailed = job.status === 'failed';
+  const sparkOk = job.status === 'succeeded';
+  const graded = job.gradeStatus === 'passed' || job.gradeStatus === 'failed';
+  const willGrade = job.gradeStatus != null;
+  const timing = job.progressTiming ?? null;
+
+  const steps: ProgressStep[] = [
+    { id: 'wait', label: 'Waiting for resources', durationMs: null },
+    { id: 'preexec', label: 'Pre exec', durationMs: null },
+    { id: 'exec', label: 'Execution', durationMs: null },
+    { id: 'postexec', label: 'Post exec', durationMs: null },
+    ...(willGrade ? [{ id: 'check' as const, label: 'Checking tests', durationMs: null }] : []),
+    {
+      id: 'done',
+      label: graded
+        ? (job.gradeStatus === 'passed' ? 'Passed' : 'Failed')
+        : sparkFailed
+          ? 'Failed'
+          : sparkOk
+            ? 'Finished'
+            : 'Done',
+      durationMs: null,
+    },
+  ];
+
+  const hasRunningLine = /running on cluster/i.test(logsLower);
+  const hasJobStartLog = /DAGScheduler:\s*Submitting|Starting job\b/i.test(logs);
+  const hasCleanupLog = /Successfully stopped SparkContext|Shutdown hook called|Stopping SparkContext/i.test(logs);
+
+  let activeIndex = 0;
+  if (graded || sparkFailed || (sparkOk && !willGrade)) {
+    activeIndex = steps.length - 1;
+  } else if (willGrade && (job.gradeStatus === 'grading' || (sparkOk && job.gradeStatus === 'pending'))) {
+    activeIndex = steps.findIndex((s) => s.id === 'check');
+  } else if (job.status === 'running' && (timing?.postExecAt != null || hasCleanupLog)) {
+    activeIndex = steps.findIndex((s) => s.id === 'postexec');
+  } else if (job.status === 'running' && (timing?.execAt != null || hasJobStartLog)) {
+    activeIndex = steps.findIndex((s) => s.id === 'exec');
+  } else if (job.status === 'running' || hasRunningLine || timing?.preExecAt != null) {
+    activeIndex = steps.findIndex((s) => s.id === 'preexec');
+  } else {
+    // submitted / queued / pending — Waiting owns accept + resource wait.
+    activeIndex = steps.findIndex((s) => s.id === 'wait');
+  }
+  if (activeIndex < 0) activeIndex = 0;
+
+  const idx = (id: ProgressStepId) => steps.findIndex((s) => s.id === id);
+  const reached = (id: ProgressStepId) => activeIndex >= idx(id);
+
+  // --- Prefer frozen server durations (stable across reopens) ---
+  if (timing?.frozen && timing.durations) {
+    const d = timing.durations;
+    const byId: Record<ProgressStepId, number | null> = {
+      // Fold former Submitted slice into Waiting.
+      wait: (d.waitMs || 0) + (d.submitMs || 0),
+      preexec: d.preExecMs,
+      exec: d.execMs,
+      postexec: d.postExecMs,
+      check: d.checkMs,
+      done: d.totalMs,
+    };
+    for (const step of steps) {
+      step.durationMs = byId[step.id] ?? null;
+    }
+  } else {
+    // Live / unfrozen: marks from server, else local derive (no log clocks).
+    const t0 = timing?.submittedAt ?? Number(job.submittedAt) ?? nowMs;
+    const marks = timing && (timing.waitAt != null || timing.preExecAt != null)
+      ? timing
+      : (sparkOk || sparkFailed || graded
+        ? deriveLocalProgressMarks(job, nowMs)
+        : null);
+
+    // Waiting owns the clock from submit through resource wait.
+    const tWait = t0;
+    const tPre = marks?.preExecAt ?? (reached('preexec') ? t0 : null);
+    const tExec = marks?.execAt ?? (reached('exec') ? (tPre ?? t0) : null);
+    const tPost = marks?.postExecAt ?? (reached('postexec') ? (tExec ?? t0) : null);
+    const tSparkEnd = marks?.sparkDoneAt
+      ?? (Number(job.finishedAt) || (reached('check') || reached('done') ? nowMs : null));
+    const tCheck = marks?.checkAt
+      ?? ((reached('check') || (reached('done') && willGrade)) ? (tSparkEnd ?? nowMs) : null);
+    const tDone = marks?.doneAt
+      ?? (Number(job.gradedAt) || tSparkEnd || nowMs);
+
+    const phaseStart: Record<ProgressStepId, number | null> = {
+      wait: tWait,
+      preexec: reached('preexec') ? (tPre ?? t0) : null,
+      exec: reached('exec') ? (tExec ?? t0) : null,
+      postexec: reached('postexec') ? (tPost ?? t0) : null,
+      check: (reached('check') || (reached('done') && willGrade)) ? (tCheck ?? tSparkEnd) : null,
+      done: reached('done') ? t0 : null,
+    };
+
+    const phaseEnd = (id: ProgressStepId, index: number): number => {
+      if (index === activeIndex && !reached('done')) return nowMs;
+      if (id === 'wait') return reached('preexec') ? (tPre ?? nowMs) : nowMs;
+      if (id === 'preexec') {
+        return reached('exec')
+          ? (tExec ?? nowMs)
+          : (reached('postexec') ? (tPost ?? nowMs) : (tSparkEnd ?? nowMs));
+      }
+      if (id === 'exec') return reached('postexec') ? (tPost ?? nowMs) : (tSparkEnd ?? nowMs);
+      if (id === 'postexec') return tSparkEnd ?? nowMs;
+      if (id === 'check') return tDone;
+      return tDone;
+    };
+
+    const endCap = Math.max(tDone, nowMs);
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      if (i > activeIndex) {
+        step.durationMs = null;
+        continue;
+      }
+      if (step.id === 'done') {
+        step.durationMs = Math.max(0, (tDone || nowMs) - t0);
+        continue;
+      }
+      const start = phaseStart[step.id];
+      if (start == null) {
+        step.durationMs = null;
+        continue;
+      }
+      step.durationMs = Math.max(0, clampJobTs(phaseEnd(step.id, i), t0, endCap) - start);
+    }
+  }
+
+  const active = steps[activeIndex];
+  let detail = '';
+  if (sparkFailed && job.error) {
+    detail = job.error;
+  } else if (active?.id === 'wait') {
+    detail = clientPending || /wak(ing|e)|preparing|snapshot|submitting/i.test(logsLower)
+      ? (isRun
+        ? 'Accepting the job and waiting for a free machine…'
+        : 'Accepting the job — cold start may take a minute if machines were idle.')
+      : isRun
+        ? 'No free capacity right now — waiting for resources to run this sample.'
+        : 'Waiting for cluster capacity before executors start.';
+  } else if (active?.id === 'preexec') {
+    detail = 'Starting the driver and executors — SparkContext and registration.';
+  } else if (active?.id === 'exec') {
+    detail = 'Running your Spark jobs.';
+  } else if (active?.id === 'postexec') {
+    detail = 'Cleanup — stopping Spark and releasing executors.';
+  } else if (active?.id === 'check') {
+    detail = 'Comparing outputs to expected test cases…';
+  } else if (active?.id === 'done') {
+    detail = graded
+      ? (job.gradeStatus === 'passed' ? 'All set.' : 'Finished with failures.')
+      : sparkFailed
+        ? 'Job ended with an error.'
+        : 'Job finished.';
+  }
+
+  return {
+    steps,
+    activeIndex,
+    failed: sparkFailed || job.gradeStatus === 'failed',
+    detail,
+  };
+}
+
+function JobProgressPanel({ job }: { job: SparkJobRecord }): JSX.Element {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const settled = isJobSettled(job);
+  /** Never let a live step timer shrink across polls (API marks arriving late). */
+  const stickyDurRef = useRef<Partial<Record<ProgressStepId, number>>>({});
+  useEffect(() => {
+    stickyDurRef.current = {};
+  }, [job.id]);
+  useEffect(() => {
+    if (settled) return undefined;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [settled, job.id, job.status, job.gradeStatus]);
+
+  const model = jobProgressModel(job, settled ? (Number(job.finishedAt) || nowMs) : nowMs);
+  const steps = model.steps.map((step) => {
+    if (settled || timingFrozen(job) || step.durationMs == null) {
+      return step;
+    }
+    const prev = stickyDurRef.current[step.id];
+    const next = prev != null ? Math.max(prev, step.durationMs) : step.durationMs;
+    stickyDurRef.current[step.id] = next;
+    return { ...step, durationMs: next };
+  });
+  const pct = steps.length <= 1
+    ? 100
+    : Math.round((model.activeIndex / (steps.length - 1)) * 100);
+
+  return (
+    <div className="spark-progress">
+      <div className="spark-progress-heading">Progress</div>
+      <div
+        className={`spark-progress-track${model.failed ? ' is-fail' : ''}`}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label={steps[model.activeIndex]?.label || 'Progress'}
+      >
+        <div className="spark-progress-bar" style={{ width: `${pct}%` }} />
+      </div>
+      <ol className="spark-progress-steps">
+        {steps.map((step, i) => {
+          const state =
+            i < model.activeIndex
+              ? 'done'
+              : i === model.activeIndex
+                ? (model.failed && step.id === 'done' ? 'fail' : 'active')
+                : 'todo';
+          const tone =
+            state === 'done'
+              ? 'is-done'
+              : state === 'active'
+                ? (model.failed && i === model.activeIndex ? 'is-fail' : 'is-active')
+                : 'is-todo';
+          const dur = formatStepDuration(step.durationMs);
+          return (
+            <li key={step.id} className={`spark-progress-step ${tone}`}>
+              <span className="spark-progress-dot" aria-hidden />
+              <span className="spark-progress-label">{step.label}</span>
+              {dur ? (
+                <span className="spark-progress-step-time" title="Time in this step">
+                  {dur}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+      {model.detail && (
+        <p className={`spark-progress-detail${model.failed ? ' is-fail' : ''}`}>
+          {model.detail}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function timingFrozen(job: SparkJobRecord): boolean {
+  return Boolean(job.progressTiming?.frozen && job.progressTiming.durations);
 }
 
 function GradeEvaluationPanel({ job }: { job: SparkJobRecord }): JSX.Element {
@@ -239,7 +587,7 @@ function GradeEvaluationPanel({ job }: { job: SparkJobRecord }): JSX.Element {
   if (!graded) {
     return (
       <div className="spark-eval">
-        <div className="spark-eval-heading">Evaluation</div>
+        <div className="spark-eval-heading">Test cases</div>
         {isRun && <div className="spark-eval-notice">{runSampleNotice()}</div>}
         <div className="spark-eval-pending">{pendingEvalMessage(job)}</div>
       </div>
@@ -247,14 +595,22 @@ function GradeEvaluationPanel({ job }: { job: SparkJobRecord }): JSX.Element {
   }
   const summary = evaluationSummary(job, checks);
   const failed = job.gradeStatus === 'failed' || job.gradeResult?.passed === false;
+  const passedCount = checks.filter((c) => c.passed || c.skipped).length;
+  const failedCount = checks.filter((c) => !c.passed && !c.skipped).length;
   return (
     <div className="spark-eval">
-      <div className="spark-eval-heading">Evaluation</div>
+      <div className="spark-eval-heading">Test cases</div>
       {isRun && <div className="spark-eval-notice">{runSampleNotice()}</div>}
       {summary && (
         <div className={`spark-eval-summary ${failed ? 'is-fail' : 'is-ok'}`}>
           {summary}
         </div>
+      )}
+      {checks.length > 0 && (
+        <p className="spark-eval-counts">
+          {passedCount} passed
+          {failedCount > 0 ? ` · ${failedCount} failed` : ''}
+        </p>
       )}
       {checks.length > 0 && (
         <ul className="spark-eval-checks">
@@ -277,13 +633,6 @@ function GradeEvaluationPanel({ job }: { job: SparkJobRecord }): JSX.Element {
       )}
     </div>
   );
-}
-
-function paceBadge(job: SparkJobRecord): { label: string; tone: string } | null {
-  if (job.mode !== 'submit' || job.gradeStatus !== 'passed') return null;
-  const pace = job.gradeResult?.score?.pace;
-  if (!pace?.label) return null;
-  return { label: pace.label, tone: pace.tone || 'steady' };
 }
 
 type PaceBandSpec = {
@@ -337,11 +686,6 @@ function executionPaceRows(bands: PaceBandSpec[]): Array<{ label: string; tone: 
     prev = band.maxMs ?? prev;
     return { label: band.label, tone: band.tone, range };
   });
-}
-
-function jobExecMs(job: SparkJobRecord): number | null {
-  const n = job.executionDurationMs ?? job.runMetrics?.sparkJobsDurationMs ?? null;
-  return n != null && Number.isFinite(n) && n > 0 ? n : null;
 }
 
 function displayGradeSummary(summary: string | undefined): string {
@@ -554,7 +898,6 @@ export default function SparkPlatformWorkspace({
   const [files, setFiles] = useState<SparkProjectFiles>({});
   const [jobs, setJobs] = useState<SparkJobRecord[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [killing, setKilling] = useState(false);
   const [briefTab, setBriefTab] = useState<ProblemStatementTab>(
     challenge?.id === SPARK_PLAYGROUND_CHALLENGE_ID ? 'notes' : 'description',
   );
@@ -566,7 +909,7 @@ export default function SparkPlatformWorkspace({
   const [submissions, setSubmissions] = useState<SparkJobRecord[]>([]);
   const [submissionsPage, setSubmissionsPage] = useState(0);
   const [resultsOpen, setResultsOpen] = useState(false);
-  const [resultsPane, setResultsPane] = useState<'evaluation' | 'logs'>('evaluation');
+  const [resultsPane, setResultsPane] = useState<'progress' | 'logs' | 'tests'>('progress');
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [submissionPreview, setSubmissionPreview] = useState<{
     key: string;
@@ -639,7 +982,7 @@ export default function SparkPlatformWorkspace({
       try {
         const job = await fetchSparkJob(sessionId, jobId);
         upsertJob(job);
-        if (job.mode === 'submit') {
+        if (job.mode === 'submit' || job.mode === 'run') {
           setSubmissions((prev) => {
             const rest = prev.filter((j) => j.id !== job.id);
             return [job, ...rest].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
@@ -679,14 +1022,14 @@ export default function SparkPlatformWorkspace({
       setWorkspaceLoadError(null);
       setFiles({});
       if (!syncEnabled) {
-        setWorkspaceLoadError('Spark session missing — cannot load workspace from MinIO');
+        setWorkspaceLoadError('Spark session missing — cannot load workspace');
         return;
       }
       try {
         const remote = await fetchWorkspace(session.id);
         if (cancelled) return;
         if (!remote.files || Object.keys(remote.files).length === 0) {
-          setWorkspaceLoadError('Workspace is empty in MinIO');
+          setWorkspaceLoadError('Workspace is empty');
           return;
         }
         setFiles(remote.files);
@@ -695,20 +1038,22 @@ export default function SparkPlatformWorkspace({
           const existing = await fetchSparkJobs(session.id);
           if (!cancelled && existing.length) {
             setJobs(existing);
+            const listed = existing
+              .filter((j) => j.mode === 'run' || j.mode === 'submit')
+              .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+            setSubmissions(listed);
             for (const j of existing) {
               if (!isJobSettled(j)) {
                 pollJob(session.id, j.id, j.submittedAt || Date.now());
               }
             }
           }
-          const subs = await fetchSparkSubmissions(session.id);
-          if (!cancelled) setSubmissions(subs);
         } catch (_e) { /* jobs list optional on open */ }
       } catch (e) {
         if (cancelled) return;
         const err = e as { response?: { data?: { error?: string } }; message?: string };
         setWorkspaceLoadError(
-          err?.response?.data?.error || err.message || 'Failed to load workspace from MinIO',
+          err?.response?.data?.error || err.message || 'Failed to load workspace',
         );
       }
     })();
@@ -747,7 +1092,7 @@ export default function SparkPlatformWorkspace({
         setSolutionError(
           err?.response?.data?.error
             || err.message
-            || 'Failed to load solution from MinIO',
+            || 'Failed to load solution',
         );
       } finally {
         if (!cancelled) setSolutionLoading(false);
@@ -797,20 +1142,6 @@ export default function SparkPlatformWorkspace({
     setRunEntrypoint(platform?.starterFileName || 'src/main.py');
   }, [challenge?.id, platform?.starterFileName]);
 
-  const pythonVersions = useMemo(() => {
-    const fromWorkspace = Object.keys(files)
-      .filter((p) => p.endsWith('.py') && !p.includes('__pycache__'))
-      .sort((a, b) => a.localeCompare(b));
-    const ghost = submissionPreview
-      ? `.submissions/${submissionPreview.fileName}`
-      : null;
-    const opts = fromWorkspace.map((path) => ({ path, label: path }));
-    if (ghost && !fromWorkspace.includes(ghost)) {
-      opts.push({ path: ghost, label: `${submissionPreview?.fileName} (submission)` });
-    }
-    return opts;
-  }, [files, submissionPreview]);
-
   const latestJob = jobs[0] || null;
   const viewingJob = (
     selectedJobId
@@ -820,7 +1151,9 @@ export default function SparkPlatformWorkspace({
       : latestJob
   );
 
-  const viewingEvaluation = Boolean(viewingJob);
+  const viewingTests = Boolean(
+    viewingJob && (viewingJob.mode === 'run' || viewingJob.mode === 'submit'),
+  );
 
   const submissionsPageCount = Math.max(1, Math.ceil(submissions.length / SUBMISSIONS_PAGE_SIZE));
   const safeSubmissionsPage = Math.min(submissionsPage, submissionsPageCount - 1);
@@ -837,9 +1170,12 @@ export default function SparkPlatformWorkspace({
 
   const refreshSubmissions = useCallback(() => {
     if (!session?.id) return;
-    void fetchSparkSubmissions(session.id)
-      .then((subs) => {
-        setSubmissions(subs);
+    void fetchSparkJobs(session.id)
+      .then((all) => {
+        const listed = all
+          .filter((j) => j.mode === 'run' || j.mode === 'submit')
+          .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+        setSubmissions(listed);
         setSubmissionsPage(0);
       })
       .catch(() => {});
@@ -867,7 +1203,7 @@ export default function SparkPlatformWorkspace({
   const launchJob = useCallback(async (mode: 'run' | 'submit') => {
     if (submitting || !platform || !session?.id) return;
     setSubmitting(true);
-    setResultsPane('logs');
+    setResultsPane('progress');
     setResultsOpen(true);
     const starter = platform.starterFileName || 'src/main.py';
     let entrypoint = runEntrypoint || starter;
@@ -896,14 +1232,14 @@ export default function SparkPlatformWorkspace({
       gradeStatus: isPlayground ? null : 'pending',
       submittedAt: Date.now(),
       logs: [
-        'Flushing workspace to MinIO…',
+        'Saving workspace…',
+        'Preparing…',
         `Entrypoint ${entrypoint}`,
-        isPlayground
-          ? `Resources: ${formatTrailSummary(trailSaved)}`
-          : 'Snapshotting project and submitting SparkApplication…',
-        'Snapshotting project and submitting SparkApplication…',
         ...(isPlayground
-          ? ['DUMP_PATH is injected for stable experiment dumps (see job env / starter).']
+          ? [
+              `Resources: ${formatTrailSummary(trailSaved)}`,
+              'DUMP_PATH is injected for stable experiment dumps (see job env / starter).',
+            ]
           : []),
       ],
     };
@@ -964,8 +1300,11 @@ export default function SparkPlatformWorkspace({
       });
       upsertJob(job);
       setSelectedJobId(job.id);
-      if (job.mode === 'submit') {
-        setSubmissions((prev) => [job, ...prev.filter((j) => j.id !== job.id)]);
+      if (job.mode === 'submit' || job.mode === 'run') {
+        setSubmissions((prev) => {
+          const rest = prev.filter((j) => j.id !== job.id);
+          return [job, ...rest].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+        });
         setBriefTab('submissions');
       }
       if (!isJobSettled(job)) {
@@ -986,7 +1325,10 @@ export default function SparkPlatformWorkspace({
     } finally {
       setSubmitting(false);
     }
-  }, [submitting, platform, session?.id, flush, upsertJob, pollJob, isPlayground, trailSaved, knobSaved, knobDefs, runEntrypoint, submissionPreview, notifyCreated]);
+  }, [
+    submitting, platform, session?.id, flush, upsertJob, pollJob, isPlayground,
+    trailSaved, knobSaved, knobDefs, runEntrypoint, submissionPreview, notifyCreated,
+  ]);
 
   const handleSubmitJob = useCallback(() => {
     void launchJob('submit');
@@ -1001,33 +1343,6 @@ export default function SparkPlatformWorkspace({
     [jobs],
   );
   const jobInFlight = submitting || Boolean(liveJob) || jobs.some((j) => j.id.startsWith('pending-'));
-
-  const handleKillJob = useCallback(async () => {
-    if (!session?.id || !liveJob || killing) return;
-    setKilling(true);
-    try {
-      const job = await killSparkJob(session.id, liveJob.id);
-      stopPolling(liveJob.id);
-      upsertJob(job);
-      if (job.mode === 'submit') {
-        setSubmissions((prev) => {
-          const rest = prev.filter((j) => j.id !== job.id);
-          return [job, ...rest].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
-        });
-      }
-    } catch (e) {
-      const err = e as { response?: { data?: { error?: string } }; message?: string };
-      upsertJob({
-        ...liveJob,
-        status: 'failed',
-        finishedAt: Date.now(),
-        error: err?.response?.data?.error || err.message || 'Failed to kill Spark job',
-      });
-      stopPolling(liveJob.id);
-    } finally {
-      setKilling(false);
-    }
-  }, [session?.id, liveJob, killing, stopPolling, upsertJob]);
 
   const handleActivePathChange = useCallback((path: string) => {
     if (path.endsWith('.py')) setRunEntrypoint(path);
@@ -1101,7 +1416,7 @@ export default function SparkPlatformWorkspace({
         ...(hasClusterTab ? [['cluster', 'Cluster'] as [ProblemStatementTab, string]] : []),
         ...(hasKnobs ? [['knobs', 'Knobs'] as [ProblemStatementTab, string]] : []),
         ['solution', 'Solution'],
-        ['submissions', 'Submissions'],
+        ['submissions', 'Run / Submissions'],
       ];
 
   return (
@@ -1238,15 +1553,24 @@ export default function SparkPlatformWorkspace({
                                 onClick={() => {
                                   upsertJob(job);
                                   setSelectedJobId(job.id);
-                                  setResultsPane(hasEvaluation(job) ? 'evaluation' : 'logs');
+                                  setResultsPane(
+                                    isJobSettled(job)
+                                      ? (hasEvaluation(job) ? 'tests' : 'logs')
+                                      : 'progress',
+                                  );
                                   setResultsOpen(true);
                                   void openJobSnapshot(job);
                                 }}
                               >
                                 <div className="play-playground-run-top">
-                                  <span className={`spark-job-status ${statusClass(job.status)}`}>
-                                    {job.status}
-                                  </span>
+                                  {(() => {
+                                    const verdict = jobVerdict(job);
+                                    return (
+                                      <span className={`spark-grade-badge ${jobVerdictClass(verdict)}`}>
+                                        {verdict}
+                                      </span>
+                                    );
+                                  })()}
                                   <span className="play-playground-run-when">
                                     {job.submittedAt
                                       ? new Date(job.submittedAt).toLocaleString(undefined, {
@@ -1573,12 +1897,13 @@ export default function SparkPlatformWorkspace({
                   solutionEntrypoint={solutionEntrypoint}
                   solutionLoading={solutionLoading}
                   solutionError={solutionError}
+                  submissionsHeading="Run / Submissions"
                   submissionsSlot={
                     briefTab === 'submissions' ? (
                       <div className="spark-submissions-list spark-submissions-list--brief">
                         {submissions.length === 0 ? (
                           <p className="dim" style={{ fontSize: 13, margin: 0 }}>
-                            No submissions yet. Submit runs the pipeline and grades against the expected outputs.
+                            No runs or submissions yet. Run is a functional sample; Submit grades against the full expected outputs.
                           </p>
                         ) : (
                           <>
@@ -1592,7 +1917,11 @@ export default function SparkPlatformWorkspace({
                                   onClick={() => {
                                     upsertJob(sub);
                                     setSelectedJobId(sub.id);
-                                    setResultsPane('evaluation');
+                                    setResultsPane(
+                                      isJobSettled(sub)
+                                        ? (hasEvaluation(sub) ? 'tests' : 'progress')
+                                        : 'progress',
+                                    );
                                     setResultsOpen(true);
                                     void openJobSnapshot(sub);
                                     if (session?.id) {
@@ -1605,25 +1934,21 @@ export default function SparkPlatformWorkspace({
                                     }
                                   }}
                                 >
-                                  <span className="spark-submission-name">{sub.name}</span>
-                                  <span className="spark-submission-flags">
-                                    <span className={`spark-job-status ${statusClass(sub.status)}`}>
-                                      {sparkOutcomeLabel(sub)}
+                                  <span className="spark-submission-name">
+                                    <span className={`spark-job-mode spark-job-mode--${sub.mode || 'submit'}`}>
+                                      {sub.mode === 'run' ? 'Run' : 'Submit'}
                                     </span>
-                                    {gradeBadge(sub) && (
-                                      <span
-                                        className={`spark-grade-badge ${gradeBadgeClass(sub)}`}
-                                      >
-                                        {gradeBadge(sub)}
-                                      </span>
-                                    )}
+                                    {' '}
+                                    {sub.name}
+                                  </span>
+                                  <span className="spark-submission-flags">
                                     {(() => {
-                                      const pace = paceBadge(sub);
-                                      return pace ? (
-                                        <span className={`spark-pace-badge spark-pace-badge--${pace.tone}`}>
-                                          {pace.label}
+                                      const verdict = jobVerdict(sub);
+                                      return (
+                                        <span className={`spark-grade-badge ${jobVerdictClass(verdict)}`}>
+                                          {verdict}
                                         </span>
-                                      ) : null;
+                                      );
                                     })()}
                                   </span>
                                   <span className="spark-submission-meta-line">
@@ -1636,9 +1961,6 @@ export default function SparkPlatformWorkspace({
                                             minute: '2-digit',
                                           })
                                         : ''}
-                                    </span>
-                                    <span className="spark-submission-exec" title="Spark jobs wall from History Server">
-                                      Exec {formatDurationMs(jobExecMs(sub))}
                                     </span>
                                     {sub.historyUrl && (
                                       <a
@@ -1689,6 +2011,16 @@ export default function SparkPlatformWorkspace({
                   specExtra={
                     briefTab === 'spec' ? (
                       <div className="spark-platform-meta">
+                        <div className="markdown-prose">
+                          <aside className="markdown-callout" aria-label="Run">
+                            <p className="markdown-callout-label">Run</p>
+                            <p>
+                              Functional check on a small sample with minimal resources
+                              (hard limit 45s). Use <strong>Submit</strong> for the graded
+                              full job.
+                            </p>
+                          </aside>
+                        </div>
                         <section className="statement-section">
                           <h4>Job I/O</h4>
                           <p className="dim" style={{ fontSize: 12, margin: '4px 0 8px' }}>
@@ -1782,7 +2114,8 @@ export default function SparkPlatformWorkspace({
                           <section className="statement-section">
                             <h4>Job resources</h4>
                             <p className="dim" style={{ fontSize: 12, margin: '4px 0 8px' }}>
-                              Locked for this lab. Applied to every Run and Submit.
+                              Locked for this lab. Applied to every Submit — 1 driver and 2
+                              executors, 1 Spark core each.
                             </p>
                             <div className="statement-table-wrap">
                               <table className="statement-table">
@@ -1795,9 +2128,7 @@ export default function SparkPlatformWorkspace({
                                 <tbody>
                                   <tr>
                                     <td className="statement-table-col">Driver cores</td>
-                                    <td className="statement-table-type">
-                                      {platform.limits.driver ?? 1}
-                                    </td>
+                                    <td className="statement-table-type">1</td>
                                   </tr>
                                   <tr>
                                     <td className="statement-table-col">Driver memory</td>
@@ -1807,20 +2138,16 @@ export default function SparkPlatformWorkspace({
                                   </tr>
                                   <tr>
                                     <td className="statement-table-col">Executor instances</td>
-                                    <td className="statement-table-type">
-                                      {platform.limits.executors}
-                                    </td>
+                                    <td className="statement-table-type">2</td>
                                   </tr>
                                   <tr>
                                     <td className="statement-table-col">Executor cores</td>
-                                    <td className="statement-table-type">
-                                      {platform.limits.executorCores}
-                                    </td>
+                                    <td className="statement-table-type">1</td>
                                   </tr>
                                   <tr>
                                     <td className="statement-table-col">Executor memory</td>
                                     <td className="statement-table-type">
-                                      {platform.limits.executorMemory}
+                                      {platform.limits.executorMemory || '1g'}
                                     </td>
                                   </tr>
                                   <tr>
@@ -1952,32 +2279,6 @@ export default function SparkPlatformWorkspace({
         <div className="panel spark-ide-panel" style={{ flex: 1 }}>
           <div className="spark-ide-actionbar">
             <div className="spark-ide-actionbar-left">
-              {pythonVersions.length > 0 && (
-                <label className="spark-ide-file-pick">
-                  <span>File</span>
-                  <select
-                    value={
-                      pythonVersions.some((o) => o.path === runEntrypoint)
-                        ? runEntrypoint
-                        : (pythonVersions[0]?.path || runEntrypoint)
-                    }
-                    onChange={(e) => setRunEntrypoint(e.target.value)}
-                    disabled={submitting}
-                    title="Python file Spark will run"
-                  >
-                    {pythonVersions.map((opt) => (
-                      <option key={opt.path} value={opt.path}>
-                        {opt.label}
-                      </option>
-                    ))}
-                    {runEntrypoint
-                      && !pythonVersions.some((o) => o.path === runEntrypoint)
-                      && (
-                        <option value={runEntrypoint}>{runEntrypoint}</option>
-                      )}
-                  </select>
-                </label>
-              )}
               {isPlayground && (
                 <button
                   type="button"
@@ -2024,22 +2325,6 @@ export default function SparkPlatformWorkspace({
                   <span>{submitting ? 'Submitting…' : 'Submit'}</span>
                 </button>
               )}
-              {jobInFlight && (
-                <button
-                  type="button"
-                  className="spark-ide-btn spark-ide-btn--kill"
-                  onClick={() => { void handleKillJob(); }}
-                  disabled={!liveJob || killing}
-                  title={
-                    liveJob
-                      ? `Kill ${liveJob.name || 'Spark application'}`
-                      : 'Waiting for Spark application…'
-                  }
-                >
-                  <IconStop color="currentColor" />
-                  <span>{killing ? 'Killing…' : 'Kill'}</span>
-                </button>
-              )}
             </div>
           </div>
           <div
@@ -2084,21 +2369,15 @@ export default function SparkPlatformWorkspace({
                 title="Show results"
               >
                 <span>Result</span>
-                {latestJob && (
-                  <>
-                    <span className={`spark-job-status ${statusClass((viewingJob || latestJob).status)}`}>
-                      {sparkOutcomeLabel(viewingJob || latestJob)}
+                {latestJob && (() => {
+                  const job = viewingJob || latestJob;
+                  const verdict = jobVerdict(job);
+                  return (
+                    <span className={`spark-grade-badge ${jobVerdictClass(verdict)}`}>
+                      {verdict}
                     </span>
-                    {(viewingJob || latestJob).mode === 'run' && (
-                      <span className="spark-run-sample-badge">RUN SAMPLE</span>
-                    )}
-                    {gradeBadge(viewingJob || latestJob) && (
-                      <span className={`spark-grade-badge ${gradeBadgeClass(viewingJob || latestJob)}`}>
-                        {gradeBadge(viewingJob || latestJob)}
-                      </span>
-                    )}
-                  </>
-                )}
+                  );
+                })()}
                 <span className="spark-results-reopen-chevron" aria-hidden>
                   ⌃
                 </span>
@@ -2123,14 +2402,14 @@ export default function SparkPlatformWorkspace({
                 />
                 <div className="spark-job-drawer-header spark-results-tabs-header">
                   <div className="spark-results-tabs" aria-label="Results">
-                    {viewingEvaluation ? (
+                    {viewingJob ? (
                       <>
                         <button
                           type="button"
-                          className={`spark-results-tab${resultsPane === 'evaluation' ? ' active' : ''}`}
-                          onClick={() => setResultsPane('evaluation')}
+                          className={`spark-results-tab${resultsPane === 'progress' ? ' active' : ''}`}
+                          onClick={() => setResultsPane('progress')}
                         >
-                          Evaluation
+                          Progress
                         </button>
                         <button
                           type="button"
@@ -2139,45 +2418,31 @@ export default function SparkPlatformWorkspace({
                         >
                           Logs
                         </button>
+                        {viewingTests && (
+                          <button
+                            type="button"
+                            className={`spark-results-tab${resultsPane === 'tests' ? ' active' : ''}`}
+                            onClick={() => setResultsPane('tests')}
+                          >
+                            Test cases
+                          </button>
+                        )}
                       </>
                     ) : (
                       <span className="spark-results-tab active">Result</span>
-                    )}
-                    {viewingJob?.name && (
-                      <span className="spark-results-job-name" title={viewingJob.name}>
-                        {viewingJob.name}
-                      </span>
                     )}
                   </div>
                   <div className="spark-results-header-right">
                     {viewingJob && (
                       <div className="spark-results-meta">
-                        <span className={`spark-job-status ${statusClass(viewingJob.status)}`}>
-                          {sparkOutcomeLabel(viewingJob)}
-                        </span>
-                        {viewingJob.mode === 'run' && (
-                          <span className="spark-run-sample-badge" title="Functional check on the Run sample only">
-                            RUN SAMPLE
-                          </span>
-                        )}
-                        {gradeBadge(viewingJob) && (
-                          <span
-                            className={`spark-grade-badge ${gradeBadgeClass(viewingJob)}`}
-                          >
-                            {gradeBadge(viewingJob)}
-                          </span>
-                        )}
                         {(() => {
-                          const pace = paceBadge(viewingJob);
-                          return pace ? (
-                            <span className={`spark-pace-badge spark-pace-badge--${pace.tone}`}>
-                              {pace.label}
+                          const verdict = jobVerdict(viewingJob);
+                          return (
+                            <span className={`spark-grade-badge ${jobVerdictClass(verdict)}`}>
+                              {verdict}
                             </span>
-                          ) : null;
+                          );
                         })()}
-                        <span className="spark-results-exec" title="Spark jobs wall from History Server">
-                          Exec {formatDurationMs(jobExecMs(viewingJob))}
-                        </span>
                       </div>
                     )}
                     <button
@@ -2194,9 +2459,13 @@ export default function SparkPlatformWorkspace({
 
                 {!viewingJob ? (
                   <div className="muted spark-results-empty">
-                    Run or Submit to see job output and grading here.
+                    Run or Submit to see job progress, logs, and test cases here.
                   </div>
-                ) : resultsPane === 'evaluation' ? (
+                ) : resultsPane === 'progress' ? (
+                  <div className="spark-job-drawer-body">
+                    <JobProgressPanel job={viewingJob} />
+                  </div>
+                ) : resultsPane === 'tests' ? (
                   <div className="spark-job-drawer-body">
                     <GradeEvaluationPanel job={viewingJob} />
                   </div>

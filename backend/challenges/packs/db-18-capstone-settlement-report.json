@@ -3,10 +3,9 @@
   "number": 637,
   "finalized": true,
   "title": "Capstone: Settlement Report",
-  "description": "**SITUATION:**\n\nFinance closes the books for a date window in your ticket. They need one query: a daily settlement report across `customers`, `orders`, `order_items` and `payments`, with running revenue and a revenue rank. Items and retried payments multiply order totals if you join carelessly.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `quickbite`, role `learner`).\n\n**YOUR TASK:**\n\n1. Build the report with CTEs that aggregate items and payments **per order** before joining.\n2. Add window functions for the running total and the revenue rank.\n3. Save it to `~/answers/report.sql`.\n\n**SPEC:**\n\n- Columns, in order: `day`, `orders`, `customers` (distinct), `item_units`, `revenue`, `captured`, `running_revenue`, `revenue_rank`\n- In scope: delivered, non-deleted orders in the ticket's window whose customer exists\n- `captured` = sum of `payments.amount` with `status = 'captured'` (0 if none); orders with no captured payment still count\n- `running_revenue` = cumulative revenue by day; `revenue_rank` = `RANK()` by revenue DESC\n- Sorted by `day`; finishes in under 2 seconds\n- Graded against a reference result set\n",
+  "description": "**SITUATION:**\n\nFinance closes the books for a date window in your ticket. They need one query: a daily settlement report across `customers`, `orders`, `order_items` and `payments`, with running revenue and a revenue rank. Items and retried payments multiply order totals if you join carelessly.\n\nYour ticket is at `~/ticket/TASK.md`. Connect with `psql` (database `showspot`, role `learner`).\n\n**YOUR TASK:**\n\n1. Build the report with CTEs that aggregate items and payments **per order** before joining.\n2. Add window functions for the running total and the revenue rank.\n3. Save it to `~/answers/report.sql`.\n\n**SPEC:**\n\n- Columns, in order: `day`, `orders`, `customers` (distinct), `item_units`, `revenue`, `captured`, `running_revenue`, `revenue_rank`\n- In scope: delivered, non-deleted orders in the ticket's window whose customer exists\n- `captured` = sum of `payments.amount` with `status = 'captured'` (0 if none); orders with no captured payment still count\n- `running_revenue` = cumulative revenue by day; `revenue_rank` = `RANK()` by revenue DESC\n- Sorted by `day`; finishes in under 2 seconds\n- Graded against a reference result set\n",
   "difficulty": "L2",
   "tags": [
-    "databases",
     "l2",
     "sql",
     "capstone",
@@ -14,15 +13,15 @@
     "window-functions",
     "joins"
   ],
-  "category": "databases",
+  "category": "sql",
   "sandboxType": "linux",
   "play": {
     "domainId": "software-engineer",
-    "panelId": "databases"
+    "panelId": "sql"
   },
   "problemStatement": {
     "hints": [
-      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `quickbite` database (PGDATABASE is already set).",
+      "You are the `learner` Linux user on a dev box with PostgreSQL running locally. Run `psql` to open the `showspot` database (PGDATABASE=showspot is already set).",
       "Read `~/ticket/TASK.md` first: dates, thresholds and ids are different in every session.",
       "CTEs: `in_scope`, `units` (per order), `paid` (per order, `FILTER (WHERE status = 'captured')`), `daily`.",
       "`SUM(revenue) OVER (ORDER BY day)` and `RANK() OVER (ORDER BY revenue DESC)` on the daily rows.",
@@ -37,7 +36,8 @@
   "platformSpec": {
     "box": {
       "hostname": "dev-box",
-      "unprivileged": true
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
     },
     "setup": {
       "script": "setup.sh"

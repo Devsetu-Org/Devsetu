@@ -20,6 +20,8 @@ import { WHITEBOARD_ENABLED } from './constants/whiteboard';
 import {
   ACCESS_LOCKED,
   ACCESS_LOCKED_OPEN_MSG,
+  LABS_ADMIN_ONLY,
+  LABS_ADMIN_ONLY_MSG,
   LEGACY_WAITLIST_PATH,
   WAITLIST_PATH,
 } from './constants/accessLock';
@@ -31,6 +33,7 @@ import MinorsPage from './pages/MinorsPage';
 import SparkPlaygroundPage from './pages/SparkPlaygroundPage';
 import SparkPlaygroundOpenPage from './pages/SparkPlaygroundOpenPage';
 import K8sReadingPage from './pages/K8sReadingPage';
+import ShowspotErmPage from './pages/ShowspotErmPage';
 import ProfilePage from './pages/ProfilePage';
 import FeedbackPage, { FEEDBACK_SIGN_IN } from './pages/FeedbackPage';
 import AdminPage from './pages/AdminPage';
@@ -138,6 +141,15 @@ const parentPath = (pathname: string): string => pathname.replace(/\/[^/]+\/?$/,
 
 /** Set while signing out, so a signed-in-only page does not prompt for login on its way to the landing page. */
 let signingOut = false;
+
+/** Lab workspaces stay admin-only until the pilot. Catalog pages stay browsable. */
+function LabsAdminRoute({ children }: { children: React.ReactElement }): React.ReactElement {
+  const { currentUser } = useAppState();
+  if (LABS_ADMIN_ONLY && !isAdminUser(currentUser) && !isAdminUser(getCurrentUser())) {
+    return <Navigate to="/track" replace />;
+  }
+  return children;
+}
 
 /** Browse is open while ACCESS_LOCKED; opening labs/readings/modules stays admin-only. */
 function ContentOpenRoute({ children }: { children: React.ReactElement }): React.ReactElement {
@@ -445,6 +457,11 @@ export default function App(): React.JSX.Element | null {
     challenge: ChallengePublic | ChallengeFull,
     opts: { force?: boolean; start?: boolean } = {},
   ): Promise<void> => {
+    if (LABS_ADMIN_ONLY && !isAdminUser(currentUser) && !isAdminUser(getCurrentUser())) {
+      setStartError(LABS_ADMIN_ONLY_MSG);
+      clearLabDeepLink();
+      return;
+    }
     if (authMode !== 'interviewer') {
       requestLogin(
         `${window.location.pathname}${window.location.search}`,
@@ -493,8 +510,8 @@ export default function App(): React.JSX.Element | null {
     setLabLeaseLost(null);
     setActiveChallenge(challenge);
     const attempt = beginStartAttempt(challenge.id);
-    // K8s: open the lab UI immediately (no full-page loader). Other runtimes keep the spinner.
-    if (!isKubernetesChallenge(challenge)) {
+    // K8s / code-lab: open the lab UI immediately (no full-page loader). Other runtimes keep the spinner.
+    if (!isKubernetesChallenge(challenge) && !isCodeLabChallenge(challenge)) {
       setPlayState('loading');
     }
 
@@ -549,22 +566,45 @@ export default function App(): React.JSX.Element | null {
       return;
     }
 
-    // Software Engineer coding labs (HTTP & APIs, …): editor + Run/Submit drawer.
+    // Software Engineer coding labs (HTTP & APIs, Databases, …): brief first, then Start workspace.
     if (isCodeLabChallenge(challenge)) {
-      if (isNarrowUiViewport()) {
-        attempt.settle();
-        setActiveChallenge(null);
-        setActiveSession(null);
-        setStartError(MOBILE_MACHINE_MSG);
-        setPlayState('library');
-        navigate(catalogPathForChallenge(challenge.id, challenge.sandboxType, challenge.tags), { replace: true });
-        return;
-      }
+      const pendingId = `code-lab-${challenge.id}`;
+      const pendingSession: ActiveSession = {
+        id: pendingId,
+        startTime: Date.now(),
+        recovered: false,
+        terminalWsUrl: null,
+        metricsWsUrl: null,
+        portMap: null,
+        services: [],
+        terminalService: null,
+        runtime: 'code-lab',
+        labReady: false,
+        bootSeq: attempt.openSeq,
+      };
+      setActiveTab('editor');
+      setActiveSession({
+        ...pendingSession,
+        ...(startNow ? {} : { notStarted: true }),
+      });
+      setPlayState('active');
+      openingSessionRef.current = pendingId;
+      const labShelfUrl = catalogLabPath(challenge.id, challenge.sandboxType, challenge.tags);
+      pendingStartPathRef.current = labShelfUrl.split('?')[0];
+      navigate(labShelfUrl, { replace: true });
+
       try {
         const full = await fetchChallenge(challenge.id);
         if (attempt.stale()) return;
-        attempt.settle();
         setActiveChallenge(full);
+
+        if (!startNow || isNarrowUiViewport()) {
+          attempt.settle();
+          setActiveSession({ ...pendingSession, notStarted: true });
+          return;
+        }
+
+        attempt.settle();
         setActiveSession({
           id: `code-lab-${full.id}`,
           startTime: Date.now(),
@@ -575,14 +615,10 @@ export default function App(): React.JSX.Element | null {
           services: [],
           terminalService: null,
           runtime: 'code-lab',
-          labReady: true,
+          labReady: false,
+          bootSeq: attempt.openSeq,
         });
-        setActiveTab('editor');
         openingSessionRef.current = `code-lab-${full.id}`;
-        setPlayState('active');
-        const labShelfUrl = catalogLabPath(full.id, full.sandboxType, full.tags);
-        pendingStartPathRef.current = labShelfUrl.split('?')[0];
-        navigate(labShelfUrl, { replace: true });
       } catch (e) {
         if (attempt.stale()) return;
         attempt.settle();
@@ -1663,7 +1699,7 @@ export default function App(): React.JSX.Element | null {
           <Route path="majors/:projectId" element={<ProjectsPage />} />
           <Route
             path="majors/:projectId/:moduleId"
-            element={<ContentOpenRoute><SignedInOnlyRoute fallback={parentPath} unopened={majorUnopened}><ProjectModulePage /></SignedInOnlyRoute></ContentOpenRoute>}
+            element={<LabsAdminRoute><ContentOpenRoute><SignedInOnlyRoute fallback={parentPath} unopened={majorUnopened}><ProjectModulePage /></SignedInOnlyRoute></ContentOpenRoute></LabsAdminRoute>}
           />
           <Route path="minors" element={<MinorsPage />} />
           <Route
@@ -1672,14 +1708,14 @@ export default function App(): React.JSX.Element | null {
           />
           <Route
             path="minors/:minorId/:chapterId"
-            element={<ContentOpenRoute><SignedInOnlyRoute fallback={parentPath} unopened={minorUnopened}><MinorsPage /></SignedInOnlyRoute></ContentOpenRoute>}
+            element={<LabsAdminRoute><ContentOpenRoute><SignedInOnlyRoute fallback={parentPath} unopened={minorUnopened}><MinorsPage /></SignedInOnlyRoute></ContentOpenRoute></LabsAdminRoute>}
           />
           <Route path="pricing" element={<PricingPage />} />
           <Route path="monthly-paper" element={<MonthlyPaperPage />} />
           <Route path="leaderboard" element={<PlatformLeaderboardPage />} />
           <Route path="learners/:learnerId" element={<LearnerProfilePage />} />
-          <Route path="track/spark-playground/open" element={<ContentOpenRoute><SparkPlaygroundOpenPage /></ContentOpenRoute>} />
-          <Route path="track/spark-playground" element={<ContentOpenRoute><SparkPlaygroundPage /></ContentOpenRoute>} />
+          <Route path="track/spark-playground/open" element={<LabsAdminRoute><ContentOpenRoute><SparkPlaygroundOpenPage /></ContentOpenRoute></LabsAdminRoute>} />
+          <Route path="track/spark-playground" element={<LabsAdminRoute><ContentOpenRoute><SparkPlaygroundPage /></ContentOpenRoute></LabsAdminRoute>} />
           <Route
             path="track/data-engineer/spark/intro"
             element={<Navigate to="/track/data-engineer/spark" replace />}
@@ -1719,6 +1755,18 @@ export default function App(): React.JSX.Element | null {
           <Route
             path="track/software-engineer/git/read/:readingSlug"
             element={<ContentOpenRoute><K8sReadingPage trackId="git" /></ContentOpenRoute>}
+          />
+          <Route
+            path="track/software-engineer/http-apis/read/:readingSlug"
+            element={<ContentOpenRoute><K8sReadingPage trackId="http-apis" /></ContentOpenRoute>}
+          />
+          <Route
+            path="track/software-engineer/databases/read/:readingSlug"
+            element={<ContentOpenRoute><K8sReadingPage trackId="databases" /></ContentOpenRoute>}
+          />
+          <Route
+            path="track/software-engineer/databases/schema/erm"
+            element={<ContentOpenRoute><ShowspotErmPage /></ContentOpenRoute>}
           />
           <Route path="track/:domainId/:panelId/leaderboard" element={<TrackLeaderboardPage />} />
           <Route path="track/:domainId" element={<PlayPage />} />
