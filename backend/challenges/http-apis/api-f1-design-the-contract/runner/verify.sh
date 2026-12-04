@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
+# Grade filled OpenAPI values in the template (keys already provided).
 set -u
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SPEC="$ROOT/travelbuddy/openapi.yaml"
+MAIN="$ROOT/travelbuddy/main.py"
 echo "PHASE wait"; echo "Waiting for resources… (runner ready)"
 echo "PHASE preexec"; echo "Checking OpenAPI contract…"
 [[ -f "$SPEC" ]] || { echo "FAIL openapi_present"; exit 1; }
 echo "PASS openapi_present"
+[[ -f "$MAIN" ]] || { echo "FAIL main_present"; exit 1; }
+echo "PASS main_present"
 echo "PHASE exec"; FAILED=0
-fail_case(){ echo "FAIL $1"; FAILED=1; }
-pass_case(){ echo "PASS $1"; }
 
 python3 - "$SPEC" <<'PY' || exit 1
 import sys, re
@@ -25,12 +27,16 @@ def fail(msg):
 def ok(msg):
     print("PASS", msg)
 
+if "fill_me" in low:
+    fail("replace_all_FILL_ME")
+else:
+    ok("replace_all_FILL_ME")
+
 if "openapi:" not in low:
     fail("openapi_version")
 else:
     ok("openapi_version")
 
-# Lab asks for paths + inline request/response only — no components section.
 if re.search(r"(?m)^[ \t]*components[ \t]*:", text):
     fail("no_components_section")
 else:
@@ -38,10 +44,7 @@ else:
 
 required_paths = [
     ("/trips", ["get", "post"]),
-    ("/trips/{trip_id}", ["get", "patch", "delete"]),
-    ("/trips/{trip_id}/stops", ["get", "post"]),
-    ("/stops/{stop_id}", ["delete"]),
-    ("/profile", ["get", "patch"]),
+    ("/trips/{trip_id}", ["get", "patch"]),
 ]
 
 for path, methods in required_paths:
@@ -51,7 +54,7 @@ for path, methods in required_paths:
     else:
         ok(f"path_{path}")
         m = pat.search(text)
-        chunk = text[m.start(): m.start() + 3500]
+        chunk = text[m.start(): m.start() + 4500]
         for method in methods:
             if not re.search(rf"(?m)^[ \t]*{method}[ \t]*:", chunk, re.I):
                 fail(f"method_{path}_{method}")
@@ -61,27 +64,35 @@ for path, methods in required_paths:
 for needle, label in [
     ("location", "location_header"),
     ("requestbody", "request_bodies"),
-    ("400", "status_400"),
-    ("404", "status_404"),
-    ("405", "status_405"),
-    ("409", "status_409"),
-    ("422", "status_422"),
+    ('"201"', "status_201"),
+    ('"200"', "status_200"),
+    ('"404"', "status_404"),
+    ('"422"', "status_422"),
 ]:
-    if needle not in low:
-        fail(label)
+    if needle not in low and needle.strip('"') not in low:
+        # allow 201: without quotes too
+        bare = needle.strip('"')
+        if bare not in low:
+            fail(label)
+        else:
+            ok(label)
     else:
         ok(label)
 
-# Inline JSON shapes under responses / requestBody (type: object somewhere in paths).
-if "type: object" not in low and 'type: "object"' not in low and "type:object" not in low.replace(" ", ""):
-    fail("inline_schemas")
+# types filled as string for id/name / trip_id
+if low.count("type: string") < 3 and low.count("type:string") < 3:
+    fail("string_types")
 else:
-    ok("inline_schemas")
+    ok("string_types")
 
-if "trip" not in low or "stop" not in low or ("profile" not in low and "display" not in low):
-    fail("resource_fields")
+if "required: [name]" not in low.replace(" ", "") and "required:[name]" not in low.replace(" ", ""):
+    # also allow required:\n - name
+    if not re.search(r"required:\s*\[\s*name\s*\]", text, re.I):
+        fail("required_name")
+    else:
+        ok("required_name")
 else:
-    ok("resource_fields")
+    ok("required_name")
 
 sys.exit(failed)
 PY

@@ -2,7 +2,9 @@ openapi: 3.1.0
 info:
   title: TravelBuddy API
   version: 1.0.0
-  description: TravelBuddy trips, stops, and profile.
+  description: >
+    Full team-agreed TravelBuddy contract (trips, stops, profile).
+    Planted after the short draft lab — implement against this file.
 paths:
   /trips:
     get:
@@ -20,7 +22,11 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Trip"
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
     post:
       operationId: createTrip
       summary: Create a trip
@@ -29,19 +35,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TripCreate"
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
       responses:
         "201":
           description: Created
           headers:
             Location:
               description: Path of the new trip
-              schema:
-                type: string
+              schema: { type: string }
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Trip"
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
         "400":
           description: Malformed JSON
         "409":
@@ -51,18 +63,25 @@ paths:
         "422":
           description: Empty or invalid name
   /trips/{trip_id}:
-    parameters:
-      - $ref: "#/components/parameters/TripId"
     get:
       operationId: getTrip
       summary: Retrieve one trip
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema: { type: string }
       responses:
         "200":
           description: Trip
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Trip"
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
         "404":
           description: Trip not found
         "405":
@@ -70,19 +89,30 @@ paths:
     patch:
       operationId: renameTrip
       summary: Rename a trip
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TripPatch"
+              type: object
+              properties:
+                name: { type: string }
       responses:
         "200":
           description: Updated trip
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Trip"
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
         "404":
           description: Trip not found
         "409":
@@ -94,17 +124,25 @@ paths:
     delete:
       operationId: deleteTrip
       summary: Delete a trip
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema: { type: string }
       responses:
         "204":
           description: Deleted
         "404":
           description: Trip not found
   /trips/{trip_id}/stops:
-    parameters:
-      - $ref: "#/components/parameters/TripId"
     get:
       operationId: listStops
       summary: List stops for a trip
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema: { type: string }
       responses:
         "200":
           description: Stop list
@@ -117,30 +155,52 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Stop"
+                      type: object
+                      required: [id, trip_id, date, place]
+                      properties:
+                        id: { type: string }
+                        trip_id: { type: string }
+                        date: { type: string, format: date }
+                        place: { type: string }
+                        visited: { type: boolean }
         "404":
           description: Trip not found
     post:
       operationId: createStop
       summary: Add a stop to a trip
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/StopCreate"
+              type: object
+              required: [date, place]
+              properties:
+                date: { type: string, format: date }
+                place: { type: string }
       responses:
         "201":
           description: Created
           headers:
             Location:
               description: Path of the new stop
-              schema:
-                type: string
+              schema: { type: string }
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Stop"
+                type: object
+                required: [id, trip_id, date, place]
+                properties:
+                  id: { type: string }
+                  trip_id: { type: string }
+                  date: { type: string, format: date }
+                  place: { type: string }
+                  visited: { type: boolean }
         "404":
           description: Trip not found
         "409":
@@ -150,11 +210,14 @@ paths:
         "422":
           description: Invalid date or place
   /stops/{stop_id}:
-    parameters:
-      - $ref: "#/components/parameters/StopId"
     delete:
       operationId: deleteStop
       summary: Delete a stop
+      parameters:
+        - name: stop_id
+          in: path
+          required: true
+          schema: { type: string }
       responses:
         "204":
           description: Deleted
@@ -170,7 +233,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Profile"
+                type: object
+                required: [display_name]
+                properties:
+                  display_name: { type: string }
     patch:
       operationId: updateProfile
       summary: Update the profile display name
@@ -179,84 +245,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ProfilePatch"
+              type: object
+              properties:
+                display_name: { type: string }
       responses:
         "200":
           description: Updated profile
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Profile"
+                type: object
+                required: [display_name]
+                properties:
+                  display_name: { type: string }
         "415":
           description: Unsupported media type
         "422":
           description: Invalid display name
-components:
-  parameters:
-    TripId:
-      name: trip_id
-      in: path
-      required: true
-      schema:
-        type: string
-    StopId:
-      name: stop_id
-      in: path
-      required: true
-      schema:
-        type: string
-  schemas:
-    Trip:
-      type: object
-      required: [id, name]
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-    TripCreate:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-    TripPatch:
-      type: object
-      properties:
-        name:
-          type: string
-    Stop:
-      type: object
-      required: [id, trip_id, date, place]
-      properties:
-        id:
-          type: string
-        trip_id:
-          type: string
-        date:
-          type: string
-          format: date
-        place:
-          type: string
-        visited:
-          type: boolean
-    StopCreate:
-      type: object
-      required: [date, place]
-      properties:
-        date:
-          type: string
-          format: date
-        place:
-          type: string
-    Profile:
-      type: object
-      required: [display_name]
-      properties:
-        display_name:
-          type: string
-    ProfilePatch:
-      type: object
-      properties:
-        display_name:
-          type: string

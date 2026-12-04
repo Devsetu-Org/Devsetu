@@ -1,10 +1,130 @@
+# TravelBuddy API — short draft (four trip operations).
+#
+# Every OpenAPI *key* is already written. Replace only FILL_ME *values*
+# (status codes, field names, types, header name, short summaries).
+# Do not rename keys or add a components section.
+#
+# Features:
+#   1. List trips
+#   2. Create a trip  (body field + 201 + Location + 422)
+#   3. Get one trip   (200 / 404)
+#   4. Rename a trip  (PATCH body field + 200 / 404)
+
 openapi: 3.1.0
 info:
   title: TravelBuddy API
   version: 0.1.0
-  description: >
-    Design the full TravelBuddy surface here before implementation.
-    Fill every operation from the route table under paths.
-    Put requestBody and responses (with JSON shapes) on each method.
-    Keep paths and methods fixed. Do not add a components section for this lab.
-paths: {}
+  description: First draft — four trip operations only.
+
+paths:
+  /trips:
+    get:
+      summary: FILL_ME                    # e.g. List trips
+      responses:
+        "FILL_ME":                        # success status for a list (e.g. 200)
+          description: Trip list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id:
+                          type: FILL_ME   # JSON type for an id
+                        name:
+                          type: FILL_ME   # JSON type for a trip name
+    post:
+      summary: FILL_ME                    # e.g. Create a trip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [FILL_ME]         # required create field name
+              properties:
+                name:
+                  type: FILL_ME           # JSON type for that field
+      responses:
+        "FILL_ME":                        # success status for create (e.g. 201)
+          description: Created
+          headers:
+            FILL_ME:                      # response header that points at the new URL
+              description: URL of the new trip
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id:
+                    type: FILL_ME
+                  name:
+                    type: FILL_ME
+        "FILL_ME":                        # status when the name is empty/invalid
+          description: Empty or invalid name
+
+  /trips/{trip_id}:
+    get:
+      summary: FILL_ME                    # e.g. Retrieve one trip
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema:
+            type: FILL_ME                 # type of trip_id in the path
+      responses:
+        "FILL_ME":                        # success status
+          description: The trip
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id:
+                    type: FILL_ME
+                  name:
+                    type: FILL_ME
+        "FILL_ME":                        # status when that id does not exist
+          description: Trip not found
+    patch:
+      summary: FILL_ME                    # e.g. Rename a trip
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema:
+            type: FILL_ME
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: FILL_ME           # JSON type for the new name
+      responses:
+        "FILL_ME":                        # success status after rename
+          description: Updated trip
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id:
+                    type: FILL_ME
+                  name:
+                    type: FILL_ME
+        "FILL_ME":                        # status when that id does not exist
+          description: Trip not found

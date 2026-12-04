@@ -33,6 +33,7 @@ import { removeMigrating, writeMigrating } from '../utils/storageMigrate';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
 import { useCodeLabZubanLsp } from '../hooks/useCodeLabZubanLsp';
 import BriefBackButton from './BriefBackButton';
+import ConfirmDialog from './ConfirmDialog';
 import ProblemStatement, {
   challengeHasSchemaTab,
   challengeHasErmTab,
@@ -40,7 +41,7 @@ import ProblemStatement, {
 } from './ProblemStatement';
 import SolutionGateModal, { hasAcknowledgedSolution } from './SolutionGateModal';
 import SparkProjectEditor from './SparkProjectEditor';
-import DesktopOnlyNotice from './DesktopOnlyNotice';
+import WorkspaceMobileSwitcher, { type WorkspaceMobilePane } from './WorkspaceMobileSwitcher';
 import SparkInvestigationForm, {
   investigationComplete,
   loadInvestigation,
@@ -243,7 +244,10 @@ export default function CodeLabWorkspace({
   const [briefCollapsed, setBriefCollapsed] = useState(false);
   const investigationSpec = sparkInvestigation(challengeId);
   const investigationLab = investigationSpec != null;
-  const [mainTab, setMainTab] = useState<MainTab>('editor');
+  const investigationPrimary = Boolean(investigationSpec?.primary);
+  const [mainTab, setMainTab] = useState<MainTab>(() =>
+    investigationSpec?.primary ? 'investigation' : 'editor',
+  );
   const [investigation, setInvestigation] = useState<Record<string, string>>(() =>
     loadInvestigation(challengeId),
   );
@@ -256,6 +260,7 @@ export default function CodeLabWorkspace({
       : 420,
   );
   const isNarrow = useIsNarrowUi();
+  const [mobilePane, setMobilePane] = useState<WorkspaceMobilePane>('brief');
 
   const [files, setFiles] = useState<SparkProjectFiles>({});
   const [entryFile, setEntryFile] = useState('streakbuddy/main.py');
@@ -322,7 +327,7 @@ export default function CodeLabWorkspace({
     if (investigationLoaded.current !== challengeId) {
       investigationLoaded.current = challengeId;
       setInvestigation(loadInvestigation(challengeId));
-      setMainTab('editor');
+      setMainTab(sparkInvestigation(challengeId)?.primary ? 'investigation' : 'editor');
     }
   }, [investigationLab, challengeId]);
 
@@ -376,17 +381,17 @@ export default function CodeLabWorkspace({
     }
   }, [challengeId]);
 
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
   const handleResetToStarter = useCallback((): void => {
     if (busy || loadingStarter || !workspaceReady) return;
-    if (
-      !window.confirm(
-        'Reset this lab to the starter? Your edits here are discarded.',
-      )
-    ) {
-      return;
-    }
+    setResetConfirmOpen(true);
+  }, [busy, loadingStarter, workspaceReady]);
+
+  const confirmResetToStarter = useCallback((): void => {
+    setResetConfirmOpen(false);
     void loadStarter({ reset: true });
-  }, [busy, loadStarter, loadingStarter, workspaceReady]);
+  }, [loadStarter]);
 
   const startLspForFiles = useCallback(async (projectFiles: Record<string, string>): Promise<boolean> => {
     if (!challengeId) return false;
@@ -757,8 +762,9 @@ export default function CodeLabWorkspace({
     setBusy(false);
   }, []);
 
-  const showBrief = !briefCollapsed;
-  const showResize = !briefCollapsed;
+  const showBrief = isNarrow ? mobilePane === 'brief' : !briefCollapsed;
+  const showWorkspace = isNarrow ? mobilePane === 'workspace' : true;
+  const showResize = !isNarrow && !briefCollapsed;
 
   useEffect(() => {
     const onMove = (e: MouseEvent): void => {
@@ -780,26 +786,26 @@ export default function CodeLabWorkspace({
     };
   }, []);
 
-  if (isNarrow) {
-    return (
-      <div className="workspace sandbox-workspace code-lab-workspace">
-        <DesktopOnlyNotice tools="editor and Submit" onShowBrief={onBackToLibrary} briefLabel="Back" />
-      </div>
-    );
-  }
-
   return (
     <div
       ref={shellRef}
       className={`workspace sandbox-workspace spark-platform-workspace k8s-lab-workspace code-lab-workspace${
-        briefCollapsed ? ' spark-brief-collapsed' : ''
-      }`}
+        !isNarrow && briefCollapsed ? ' spark-brief-collapsed' : ''
+      }${isNarrow ? ` workspace--mobile workspace--mobile-pane-${mobilePane}` : ''}`}
       style={
-        briefCollapsed
+        isNarrow || briefCollapsed
           ? { gridTemplateColumns: 'minmax(0, 1fr)' }
           : { gridTemplateColumns: `${briefWidth}px 6px minmax(0, 1fr)` }
       }
     >
+      {isNarrow ? (
+        <WorkspaceMobileSwitcher
+          pane={mobilePane}
+          onChange={setMobilePane}
+          briefLabel="Brief"
+          workspaceLabel={investigationPrimary ? (investigationSpec?.tabLabel || 'Contract') : 'Editor'}
+        />
+      ) : null}
       {showBrief && (
         <div className="col spark-brief-col">
           <div className="panel sandbox-brief-panel--solo spark-brief-panel--bare" style={{ flex: 1 }}>
@@ -863,15 +869,17 @@ export default function CodeLabWorkspace({
                   <span className="spark-brief-tab-count">{submissionRows.length}</span>
                 ) : null}
               </button>
-              <button
-                type="button"
-                className="spark-brief-collapse-btn"
-                title="Collapse problem panel"
-                aria-label="Collapse problem panel"
-                onClick={() => setBriefCollapsed(true)}
-              >
-                ⟨
-              </button>
+              {!isNarrow ? (
+                <button
+                  type="button"
+                  className="spark-brief-collapse-btn"
+                  title="Collapse problem panel"
+                  aria-label="Collapse problem panel"
+                  onClick={() => setBriefCollapsed(true)}
+                >
+                  ⟨
+                </button>
+              ) : null}
             </div>
             <div className="panel-body spark-brief-body">
               <ProblemStatement
@@ -966,7 +974,7 @@ export default function CodeLabWorkspace({
         />
       )}
 
-      {briefCollapsed && (
+      {!isNarrow && briefCollapsed ? (
         <button
           type="button"
           className="spark-brief-reopen-float"
@@ -976,8 +984,9 @@ export default function CodeLabWorkspace({
         >
           ⟩
         </button>
-      )}
+      ) : null}
 
+      {showWorkspace ? (
       <div className="col col-main">
         <div className="panel spark-ide-panel" style={{ flex: 1 }}>
           <div
@@ -985,17 +994,19 @@ export default function CodeLabWorkspace({
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
           >
             <div className="k8s-lab-main-tabs" role="tablist" aria-label="Lab workspace">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mainTab === 'editor'}
-                className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'editor' ? ' active' : ''}`}
-                onClick={() => setMainTab('editor')}
-                aria-label="Editor"
-                title="Editor"
-              >
-                <IconPen />
-              </button>
+              {!investigationPrimary ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mainTab === 'editor'}
+                  className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'editor' ? ' active' : ''}`}
+                  onClick={() => setMainTab('editor')}
+                  aria-label="Editor"
+                  title="Editor"
+                >
+                  <IconPen />
+                </button>
+              ) : null}
               {investigationLab ? (
                 <button
                   type="button"
@@ -1003,8 +1014,12 @@ export default function CodeLabWorkspace({
                   aria-selected={mainTab === 'investigation'}
                   className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'investigation' ? ' active' : ''}`}
                   onClick={() => setMainTab('investigation')}
-                  aria-label="Investigation"
-                  title="Investigation — record what you find before submitting"
+                  aria-label={investigationSpec?.tabLabel || 'Investigation'}
+                  title={
+                    investigationPrimary
+                      ? `${investigationSpec?.tabLabel || 'Contract'} — fill the template, then Submit`
+                      : 'Investigation — record what you find before submitting'
+                  }
                 >
                   <IconInvestigation />
                 </button>
@@ -1081,15 +1096,7 @@ export default function CodeLabWorkspace({
               .filter(Boolean)
               .join(' ')}
           >
-            {mainTab === 'investigation' && investigationLab && investigationSpec ? (
-              <div className="k8s-lab-investigation-pane" style={{ overflow: 'auto', height: '100%' }}>
-                <SparkInvestigationForm
-                  spec={investigationSpec}
-                  value={investigation}
-                  onChange={setInvestigation}
-                />
-              </div>
-            ) : notStarted ? (
+            {notStarted ? (
               <div className="k8s-lab-locked k8s-lab-standby" role="status">
                 <svg className="k8s-lab-locked-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -1097,14 +1104,18 @@ export default function CodeLabWorkspace({
                 </svg>
                 <strong>Your workspace is not started</strong>
                 <p>
-                  The description is on the left. Start the workspace when you want the editor
-                  and language server.
+                  {investigationPrimary
+                    ? 'The description is on the left. Start the workspace to open the contract template.'
+                    : 'The description is on the left. Start the workspace when you want the editor and language server.'}
                 </p>
-                {challenge && !isNarrow ? (
+                {challenge ? (
                   <button
                     type="button"
                     className="spark-ide-btn k8s-lab-locked-retry"
-                    onClick={() => void onSelectChallenge(challenge, { start: true })}
+                    onClick={() => {
+                      if (isNarrow) setMobilePane('workspace');
+                      void onSelectChallenge(challenge, { start: true });
+                    }}
                   >
                     Start workspace
                   </button>
@@ -1115,20 +1126,31 @@ export default function CodeLabWorkspace({
                 <div>
                   <CodeLabBootLog
                     currentIndex={Math.min(bootIndex, CODE_LAB_BOOT_PHASES.length - 1)}
-                    skipLanguageServer={bootSkipLsp}
+                    skipLanguageServer={bootSkipLsp || investigationPrimary}
                     failedIndex={bootFailedIndex}
                     failMessage={bootFailMessage || starterError}
                   />
-                  {bootFailedIndex != null && challenge && !isNarrow ? (
+                  {bootFailedIndex != null && challenge ? (
                     <button
                       type="button"
                       className="spark-ide-btn k8s-lab-locked-retry"
-                      onClick={() => void onSelectChallenge(challenge, { start: true })}
+                      onClick={() => {
+                        if (isNarrow) setMobilePane('workspace');
+                        void onSelectChallenge(challenge, { start: true });
+                      }}
                     >
                       Try again
                     </button>
                   ) : null}
                 </div>
+              </div>
+            ) : (mainTab === 'investigation' || investigationPrimary) && investigationLab && investigationSpec ? (
+              <div className="k8s-lab-investigation-pane" style={{ overflow: 'auto', height: '100%' }}>
+                <SparkInvestigationForm
+                  spec={investigationSpec}
+                  value={investigation}
+                  onChange={setInvestigation}
+                />
               </div>
             ) : (
               <SparkProjectEditor
@@ -1310,6 +1332,7 @@ export default function CodeLabWorkspace({
           </div>
         </div>
       </div>
+      ) : null}
 
       <SolutionGateModal
         open={solutionGateOpen}
@@ -1320,6 +1343,19 @@ export default function CodeLabWorkspace({
           setBriefTab('solution');
         }}
       />
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        title="Reset this lab?"
+        confirmLabel="Reset lab"
+        cancelLabel="Cancel"
+        onCancel={() => setResetConfirmOpen(false)}
+        onConfirm={confirmResetToStarter}
+        busy={loadingStarter}
+      >
+        <p>
+          Reset to the starter files for this lab. Your edits in the editor are discarded.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }
