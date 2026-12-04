@@ -64,14 +64,9 @@ async function waitJob(jobId: string, label: string): Promise<Record<string, unk
       // Give grader a moment if still pending.
       for (let j = 0; j < 36; j += 1) {
         const g = String(row?.gradeStatus || row?.grade_status || '');
-        if (g === 'passed' || g === 'failed' || g === '' || g === 'null') {
-          if (g === 'passed' || g === 'failed') break;
-          if (status === 'failed' && (g === 'pending' || g === 'grading')) {
-            await sleep(5000);
-            Object.assign(row, await sparkJobs.refreshJobFromPlatform(jobId) || {});
-            continue;
-          }
-          if (status === 'succeeded' && (g === 'pending' || g === 'grading' || !g || g === 'null')) {
+        if (g === 'passed' || g === 'failed') break;
+        if (g === '' || g === 'null') {
+          if (status === 'succeeded') {
             await sleep(5000);
             Object.assign(row, await sparkJobs.refreshJobFromPlatform(jobId) || {});
             continue;
@@ -159,7 +154,10 @@ async function runLab(
       status: String(pub.status || ''),
       gradeStatus: pub.gradeStatus != null ? String(pub.gradeStatus) : null,
       execMs: pub.executionDurationMs != null ? Number(pub.executionDurationMs) : null,
-      summary: pub.gradeResult?.summary ? String(pub.gradeResult.summary) : undefined,
+      summary: (() => {
+        const gradeResult = pub.gradeResult as { summary?: unknown } | null | undefined;
+        return gradeResult?.summary ? String(gradeResult.summary) : undefined;
+      })(),
     });
   }
   return out;
