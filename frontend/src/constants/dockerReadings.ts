@@ -35,7 +35,7 @@ export const DOCKER_READINGS: K8sReading[] = [
           imageAlt:
             'Left: three machines each assemble the app stack by hand, and a different layer drifts on each. Right: the stack is packed once into an image and the same image lands on all three machines.',
           caption:
-            'Hand-built machines drift one layer at a time. Packing the whole stack once means every machine runs the same bytes.',
+            'Figure 0.1 — Hand-built machines drift one layer at a time. Packing the whole stack once means every machine runs the same bytes.',
         },
         after: [
           'The fix is to stop rebuilding the stack on every machine. Build it **once**, freeze it into a single artifact, and ship that artifact everywhere. Then you need a way to run that frozen stack on a host without it clashing with whatever else lives there. Those two pieces are the **image** and the **container**.',
@@ -45,24 +45,25 @@ export const DOCKER_READINGS: K8sReading[] = [
         id: 'a-container-is-a-process',
         title: 'A container is a process with its own view',
         body: [
-          'It is tempting to picture a container as a tiny computer. It is not. Run `ps` on the host and your containerised app shows up in the process list next to `sshd` and `cron`, with an ordinary PID, sharing the same kernel as everything else.',
-          'What makes it a container is what that process is **allowed to see**. When Docker starts it, the Linux kernel hands the process a private view of a few things that are normally shared by the whole machine:',
+          'Containers might seem similar to a tiny computer. They are not. Run `ps` on a host where containers are running and your containerised app shows up in the process list next to `sshd` and `cron`, with an ordinary PID, sharing the same kernel as everything else.',
+          'What makes it a container is what that process is **allowed to see**. When container hosting software (Docker) starts it, the Linux kernel hands the process a private view of a few things that are normally shared by the whole machine:',
         ],
+        bulletsAs: 'letters',
         bullets: [
-          '**Files.** Its `/` is the filesystem from the image, not the host’s disk. It cannot see `/home` or `/etc` on the host.',
-          '**Network.** It gets its own network interface, its own IP and its own ports. Two containers can both listen on port 8000 without fighting.',
-          '**Processes.** It sees only itself and its children. Inside, your app is **PID 1**; on the host it is PID 48213 or similar.',
-          '**Limits.** It can be capped at, say, 512 MB of memory and one CPU, so it cannot starve its neighbours.',
+          '**a. Files:** Its `/` is the filesystem from the image, not the host’s disk. It cannot see `/home` or `/etc` on the host.',
+          '**b. Network:** It gets its own network interface, its own IP and its own ports. Two containers can both listen on port 8000 without fighting.',
+          '**c. Processes:** It sees only itself and its children. Inside, your app is **PID 1**; on the host it is PID 48213 or similar.',
+          '**d. Limits:** It can be capped at, say, 512 MB of memory and one CPU, so it cannot starve its neighbours.',
         ],
         figure: {
           animation: 'docker-container-process',
           imageAlt:
             'A Linux host process list with sshd, cron and my-api. A fence draws around my-api, and a side panel lights up what my-api sees: its own root filesystem, its own network, itself as PID 1, and memory and CPU limits.',
           caption:
-            'Same kernel, same process list on the host. The fence is only around what the process can see and use.',
+            'Figure 0.2 — Same kernel, same process list on the host. The fence is only around what the process can see and use.',
         },
         after: [
-          'The kernel features behind this are called **namespaces** (each one gives a private view: mount, network, PID, hostname, users) and **cgroups** (which meter and limit CPU, memory and I/O). You will rarely touch them directly. Docker sets them up for you every time it starts a container.',
+          'The kernel features behind this are called **namespaces** (each one gives a private view: mount, network, PID, hostname, users) and **cgroups** (which meter and limit CPU, memory and I/O). You will rarely touch them directly. Container hosting software (Docker) sets them up for you every time it starts a container.',
         ],
         callout: {
           kind: 'idea',
@@ -76,9 +77,9 @@ export const DOCKER_READINGS: K8sReading[] = [
         id: 'image-and-container',
         title: 'Image and container',
         body: [
-          'An **image** is the frozen stack: a read-only filesystem (base OS files, runtime, libraries, your code) plus a little metadata, such as which command to run by default, which environment variables to set and which port the app uses. It is built in **layers**, one per build step, and nothing about it changes once built.',
-          'A **container** is one run of an image. Docker takes the image’s read-only layers, puts a thin **writable layer** on top for anything the process writes, wraps it in the private views from the previous section, and starts the default command. Start the same image three times and you get three containers that share the same read-only layers but each have their own writable layer and their own process.',
-          'If you have written code with classes, the analogy is close: the image is the class, a container is an instance. Delete a container and its writable layer goes with it; the image is untouched and ready to start another.',
+          'An **image** is the app packed once, so every machine runs the same bytes. Take the small web API from the start of this post. Built by hand, the laptop has Python 3.13, staging has a library someone upgraded, and production has a config line edited at 2 a.m. **Figure 0.1** shows the other way: those four layers (the app, Python 3.12, the locked libraries, and config v1) frozen into `my-api:v1.4` and dropped onto Laptop, Staging, and Prod. That frozen stack is read-only. It also carries a little metadata: the command to run, environment variables, and the port the app uses. After the build, none of it changes.',
+          'A **container** is one run of that image. Container hosting software (Docker) lays a thin **writable layer** on the read-only image for anything the process writes, wraps the process in the private view from the previous section, and starts the default command. **Figure 0.2** is `my-api` actually running: on the host it is an ordinary process next to `sshd` and `cron`, and the fence is only around the files, network, processes, and limits it can see. Start `my-api:v1.4` three times and you get three containers. They share the image’s read-only layers. Each one has its own writable layer and its own process.',
+          'Java and C++ already teach this split. A **class** is the definition, written once (`class MyApi` in either language). An **instance** is one live object made from it (`new MyApi()`). The image is the class. A container is an instance. Delete a container and only its writable layer goes with it, the way deleting an object drops that object’s state. The image stays, ready for the next run, the same way the class stays after you delete an object.',
         ],
         table: {
           headers: ['', 'Image', 'Container'],
@@ -104,7 +105,7 @@ export const DOCKER_READINGS: K8sReading[] = [
         id: 'not-a-virtual-machine',
         title: 'Why this is not a virtual machine',
         body: [
-          'A **virtual machine** solves a similar problem in a heavier way. A hypervisor pretends to be hardware, and each VM boots its **own operating system**, kernel included, on top of it. Five VMs means five kernels, five boot sequences and five sets of OS memory before any app runs.',
+          'A **virtual machine** solves a similar problem in a heavier way. A [hypervisor](https://en.wikipedia.org/wiki/Hypervisor) pretends to be hardware, and each VM boots its **own operating system**, kernel included, on top of it. Five VMs means five kernels, five boot sequences and five sets of OS memory before any app runs.',
           'Containers skip that layer. There is one kernel, the host’s, and each container is a fenced process on it. Starting one is about as fast as starting the program itself, and you can fit far more of them on the same machine.',
         ],
         figure: {
@@ -112,7 +113,7 @@ export const DOCKER_READINGS: K8sReading[] = [
           imageAlt:
             'Left: VMs each carry a guest OS and kernel on a hypervisor and take a long time to boot. Right: containers share the host kernel and start almost instantly.',
           caption:
-            'A VM boots a whole operating system; a container just starts a process on the kernel that is already running.',
+            'Figure 0.3 — A VM boots a whole operating system; a container just starts a process on the kernel that is already running.',
         },
         tableAfter: {
           headers: ['', 'Virtual machine', 'Container'],
@@ -128,7 +129,7 @@ export const DOCKER_READINGS: K8sReading[] = [
         id: 'what-docker-run-does',
         title: 'What happens when you type docker run',
         body: [
-          'Docker is not one program. The **`docker`** command you type is a **client**. It does no container work itself; it sends your request over a local socket to the **engine**, a background service called **`dockerd`**, which does the real work with help from lower-level pieces (`containerd` and `runc`).',
+          'Docker is not one program. The **`docker`** command you type is a command-line tool for talking to the Docker engine. It is a **client**: it does no container work itself. It sends your request over a local socket to the **engine**, a background service called **`dockerd`**, which does the real work with help from lower-level pieces (`containerd` and `runc`).',
           'Follow one command through the machine. You type `docker run -d --name web my-api:v4.2.0`. The client turns that into an API call to the engine. The engine checks its local image store; if `my-api:v4.2.0` is missing, it pulls the layers it does not already have from the **registry**. Then it creates the container: writable layer, namespaces, cgroup limits. Finally it starts the image’s default command as the container’s main process, and the client prints the new container’s ID.',
         ],
         figure: {
@@ -136,7 +137,7 @@ export const DOCKER_READINGS: K8sReading[] = [
           imageAlt:
             'A terminal runs docker run. Beside it, four steps light up in order: the client calls the engine over the socket, the engine pulls missing layers from the registry, it creates the container with a writable layer and limits, and it starts the main process as PID 1.',
           caption:
-            'One command, four stops: client, engine, registry if the image is missing, then a fenced process on the host.',
+            'Figure 0.4 — One command, four stops: client, engine, registry if the image is missing, then a fenced process on the host.',
         },
         code: {
           language: 'bash',
@@ -194,7 +195,7 @@ docker ps -a                            # containers this engine knows about`,
     relatedLabs: [
       {
         challengeId: 'docker-00-first-container-on-the-order-box',
-        label: 'First Container on the Order Box',
+        label: 'First Containers on the Dispatch Host',
       },
     ],
   },
@@ -207,71 +208,76 @@ docker ps -a                            # containers this engine knows about`,
     showBlogStamp: true,
     gatedByChallengeId: 'docker-01-run-order-processor-in-a-container',
     lede:
-      'B0 left you with a map: an image is a frozen stack, a container is a fenced process, and the engine does the work. This post is the everyday loop you run on that map — start a container, see what is alive, read what happened when it stopped, peek inside, and clean up without throwing away the evidence.',
+      'B0 left you with a map: an image is a frozen stack, a container is a fenced process, and the engine does the work the client asks for. This post is the everyday loop on that map — start `my-api`, see what is alive, read what happened when it stopped, peek inside, and clean up without throwing away the evidence.',
     sections: [
       {
         id: 'lifecycle',
         title: 'A container walks four states',
         body: [
-          'Because a container is a process, it has a short life cycle you can name. **`docker run`** is really two steps glued together: **create** a container from an image, then **start** its main process. While that process is up, the container is **running**. When the process exits — on its own, or because you asked it to stop — the container is **exited**. It still has a name, a writable layer, and its logs. Only **`docker rm`** deletes those.',
-          'That last step is where beginners lose the trail. An exited container looks “gone” in a casual `docker ps`, but the ticket is still on the desk with the notes attached. Shred the ticket (`rm`) and the notes go with it.',
+          'Take the same small web API from B0. You type **`docker run -d --name web my-api:v1.4`**. That one command is really two steps glued together: **create** a container from the image, then **start** its main process. While `my-api` is up, the container is **running**. When the process exits — on its own, or because you asked it to stop — the container is **exited**. It still has a name, a writable layer, and its logs. Only **`docker rm`** deletes those.',
+          'That last step is where the trail goes cold. An exited container looks “gone” in a casual `docker ps`, but the ticket is still on the desk with the notes attached. Shred the ticket (`rm`) and the notes go with it.',
         ],
         figure: {
           animation: 'docker-lifecycle',
           imageAlt:
             'Four states light up in order: created, running, exited with a logs chip still present, then removed where the name and logs are gone.',
           caption:
-            'Created → running → exited → removed. Logs survive the stop; `docker rm` deletes them with the container.',
+            'Figure 1.1 — Created → running → exited → removed. Logs survive the stop; `docker rm` deletes them with the container.',
         },
         after: [
-          'Once you see the four states, the rest of this post is just the tools for each one: how to start well, how to list what is there, how to read the notes, how to look inside, and how to ask a process to leave cleanly.',
+          '**Figure 1.1** is the whole map for this post. The rest is the tool for each state: start well, list what is there, read the notes, look inside, and ask the process to leave cleanly.',
         ],
       },
       {
         id: 'start-well',
         title: 'Start well: the flags that change the first minute',
         body: [
-          'A bare **`docker run IMAGE`** often looks like nothing happened. Many images’ default commands exit at once — a shell that finishes, a help text that prints and quits. The container did start; then it exited. The flags below are the ones that make the first minute make sense.',
+          'A bare **`docker run my-api:v1.4`** often looks like nothing happened. Many images’ default commands exit at once — a help text that prints and quits, or a shell that finishes. The container did start; then it exited into the third state in **Figure 1.1**. These four flags make the first minute make sense:',
         ],
+        bulletsAs: 'letters',
         bullets: [
-          '**`-d`** detaches: the prompt returns while the main process keeps running.',
-          '**`--name`** picks a stable name instead of a random one you will never type twice.',
-          '**Anything after the image** replaces the image’s default command for this run.',
-          '**`--rm`** deletes the container the moment it exits — handy for one-shots when you do not need the logs later.',
+          '**a. Detach (`-d`):** The prompt returns while the main process keeps running. Use this for a service that should stay up.',
+          '**b. Name (`--name`):** Pick a stable name (`web`) instead of a random one you will never type twice.',
+          '**c. Command after the image:** Anything after the image name replaces the image’s default command for this run only.',
+          '**d. Auto-remove (`--rm`):** Delete the container the moment it exits — handy for one-shots when you do not need the logs later.',
         ],
         code: {
           language: 'bash',
-          code: `docker run -d --name notes alpine:3.20 sleep infinity
-docker run --name hello-once alpine:3.20 echo "ready"
-docker rm -f notes hello-once`,
+          code: `docker run -d --name web my-api:v1.4          # stays up in the background
+docker run --name hello-once alpine:3.20 echo "ready"  # runs once, then exits
+docker rm -f web hello-once                   # stop if needed, then remove`,
         },
         callout: {
           kind: 'warn',
           title: 'No main process, no running container',
           body: [
-            '**`docker run alpine:3.20`** with no command looks empty because the default shell exits immediately. Check **`docker ps -a`** before assuming Docker failed. The container is there — in the exited state.',
+            '**`docker run alpine:3.20`** with no command looks empty because the default shell exits immediately. Check **`docker ps -a`** before assuming the engine failed. The container is there — in the exited state, with logs you can still read.',
           ],
         },
         after: [
-          'A name stays taken until you remove the container, even if it never ran. When “name already in use” appears, look with `ps -a` and free the name with `rm` (or `rm -f` to stop and remove in one step).',
+          'A name stays taken until you remove the container, even if it never ran. When “name already in use” appears, look with `docker ps -a` and free the name with `docker rm` (or `docker rm -f` to stop and remove in one step).',
         ],
       },
       {
         id: 'see-what-is-there',
         title: 'See what is there: ps, logs, inspect',
         body: [
-          '**`docker ps`** shows running containers. **`docker ps -a`** adds the exited ones. That single flag is the difference between “nothing is here” and “something finished (or crashed) and left a trail.”',
-          '**`docker logs`** works on stopped containers. When a batch job finished or a service crashed, read the evidence before you clean up. **`docker logs -f`** follows like `tail -f` while something is still running.',
-          '**`docker inspect`** prints the full JSON story: state, exit code, image, mounts, env, network. Pipe through **`--format`** when you only need one field — status and exit code are usually enough to decide what to open next.',
+          'Once `web` is on the host, you need three tools — one for each kind of question. **`docker ps`** shows running containers. **`docker ps -a`** adds the exited ones. That single flag is the difference between “nothing is here” and “something finished (or crashed) and left a trail.”',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. List (`ps` / `ps -a`):** What containers does this engine know about, and are they running or exited?',
+          '**b. Logs (`logs`):** What did the main process print? Works on stopped containers too. **`docker logs -f`** follows while something is still running.',
+          '**c. Inspect (`inspect`):** The full JSON story — state, exit code, image, mounts, env, network. Use **`--format`** when you only need one field.',
         ],
         code: {
           language: 'bash',
-          code: `docker ps -a --filter name=old-batch
-docker logs old-batch
-docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' old-batch`,
+          code: `docker ps -a --filter name=web              # running and exited, filtered by name
+docker logs web                             # stdout/stderr from the main process
+docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' web  # status + exit code`,
         },
         after: [
-          'Treat an exited container like a closed ticket with the notes still attached. Read the notes (`logs`, `inspect`) before you shred the ticket (`rm`).',
+          'Treat an exited container like a closed ticket with the notes still attached. Read the notes (`logs`, `inspect`) before you shred the ticket (`rm`) — that is the whole lesson of **Figure 1.1**.',
         ],
       },
       {
@@ -279,44 +285,43 @@ docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' old-batch`,
         title: 'Run makes a new container; exec joins one',
         body: [
           'Two commands look similar and do opposite jobs. **`docker run`** always creates a **new** container from an image — a fresh writable layer and a new main process. **`docker exec`** runs an extra process **inside** a container that is already running. It does not invent a second container, and it does not replace the main process.',
-          'The usual reason to exec is a shell: look around, check a file, confirm what the process can see. The main app stays PID 1; your shell is just another process in the same fence.',
+          'Keep `web` running from `my-api:v1.4`. If you need a second copy of the API, that is another **`run`**. If you only need a shell to look around inside the live fence, that is **`exec`**. The main app stays PID 1; your shell is just another process in the same view.',
         ],
         figure: {
           animation: 'docker-run-vs-exec',
           imageAlt:
-            'Left: docker run takes an image and creates a new container with its own writable layer. Right: docker exec adds a shell process inside an existing running container while the main process stays PID 1.',
+            'Left: docker run takes my-api:v1.4 and creates a new container with its own writable layer. Right: docker exec adds a shell process inside an existing running container while the main process stays PID 1.',
           caption:
-            '`run` makes a new instance from the image. `exec` adds a process inside a container that already exists.',
+            'Figure 1.2 — `run` makes a new instance from the image. `exec` adds a process inside a container that already exists.',
         },
         code: {
           language: 'bash',
-          code: `docker exec -it notes sh
-# -i keep stdin open · -t allocate a terminal
-hostname
+          code: `docker exec -it web sh   # -i keep stdin open · -t allocate a terminal
+hostname                 # what this container sees as its hostname
 exit`,
         },
         after: [
-          'Use exec to debug a live container. Use run when you want a fresh instance — or when the container is already gone and you need to start again from the image.',
+          '**Figure 1.2** is the rule of thumb. Use `exec` to debug a live container. Use `run` when you want a fresh instance — or when the container is already gone and you need to start again from the image.',
         ],
       },
       {
         id: 'stop-vs-kill',
         title: 'Ask politely, then force: stop vs kill',
         body: [
-          'On Linux you already know **SIGTERM** and **SIGKILL**. Docker maps them to two commands. **`docker stop`** sends SIGTERM to the main process, waits a grace period (default **10 seconds**), then SIGKILL if the process is still alive. **`docker kill`** sends SIGKILL immediately — no chance to flush buffers or finish a request.',
+          'Stopping a container is asking its main process to leave. **`docker stop`** sends [SIGTERM](https://en.wikipedia.org/wiki/SIGTERM) first, waits a grace period (default **10 seconds**), then sends [SIGKILL](https://en.wikipedia.org/wiki/SIGKILL) if the process is still alive. **`docker kill`** sends SIGKILL immediately — no chance to flush buffers or finish a request.',
           'Prefer **stop** in normal operations. Reach for **kill** only when a process is wedged and you already accept that in-flight work may be lost. **`docker start`** can bring an exited container back without creating a new one — same name, same writable layer, same logs so far.',
         ],
         code: {
           language: 'bash',
-          code: `docker stop notes
-docker start notes
-docker kill notes`,
+          code: `docker stop web    # SIGTERM, wait, then SIGKILL if needed
+docker start web   # same container, same writable layer
+docker kill web    # SIGKILL now — last resort`,
         },
         callout: {
-          kind: 'tip',
+          kind: 'idea',
           title: 'Grace period is a contract',
           body: [
-            'Apps that shut down cleanly need to handle SIGTERM. If the process ignores it, Docker always ends at SIGKILL after the wait. You will see this again when we talk about PID 1 and exec-form CMD in a later reading.',
+            'Apps that shut down cleanly need to handle SIGTERM. If the process ignores it, the engine always ends at SIGKILL after the wait. You will see this again when we talk about PID 1 and exec-form CMD in a later reading.',
           ],
         },
       },
@@ -328,9 +333,9 @@ docker kill notes`,
         ],
         code: {
           language: 'bash',
-          code: `docker ps -a
-docker rm hello-once notes
-docker images
+          code: `docker ps -a                 # what this engine still knows about
+docker rm hello-once web     # remove exited containers by name
+docker images                # local images still on the host
 # later: docker system df · docker system prune`,
         },
         after: [
@@ -341,7 +346,7 @@ docker images
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'You can start, list, inspect, debug, stop, and remove containers. Next comes packaging **your** app: a Dockerfile as the recipe, layers as the frozen steps, and the build cache that decides whether a rebuild takes one second or five minutes.',
+          'You can start, list, inspect, debug, stop, and remove containers on the map from B0. Next comes packaging **your** app: a Dockerfile as the recipe, layers as the frozen steps, and the build cache that decides whether a rebuild takes one second or five minutes.',
         ],
       },
     ],
@@ -356,11 +361,11 @@ docker images
     relatedLabs: [
       {
         challengeId: 'docker-01-run-order-processor-in-a-container',
-        label: 'Run Order-svc in a Container',
+        label: 'Run Dispatch',
       },
       {
         challengeId: 'docker-02-inspect-and-manage-payment-handler',
-        label: 'Inspect and Manage Payment Handler',
+        label: 'Inspect the Kitchen Service Container',
       },
     ],
   },
@@ -373,21 +378,21 @@ docker images
     showBlogStamp: true,
     gatedByChallengeId: 'docker-03-write-a-dockerfile-for-order-processor',
     lede:
-      'Running other people’s images is half the job. The other half is packaging **your** app so anyone — you next month, a teammate, a CI runner — can rebuild the same image from the same recipe. This post is that recipe: the Dockerfile, the layers it freezes, and the cache that makes rebuilds cheap when you order the steps well.',
+      'B1 left you running other people’s images — start `my-api`, read what happened, clean up. The other half of the job is packaging **your** app so you next month, a teammate, or a CI runner can rebuild the same image from the same recipe. This post is that recipe: the Dockerfile, the layers it freezes, and the cache that makes rebuilds cheap when you order the steps well.',
     sections: [
       {
         id: 'why-a-dockerfile',
         title: 'Why write a recipe instead of committing a container?',
         body: [
-          'You could start a container, install packages by hand, copy code in, and **`docker commit`** the result into an image. It works once. Then nobody knows what is inside, which versions you installed, or how to rebuild it when the base image changes.',
-          'A **Dockerfile** writes the packaging down as code. It lives next to the source, gets reviewed like code, and **`docker build`** produces the same image from it every time. The next sections are what the instructions mean, how they become layers, and why the order of those layers decides whether a rebuild takes one second or five minutes.',
+          'You could start a container from `python:3.12-slim`, install packages by hand, copy `app.py` in, and **`docker commit`** the result into `my-api:v1.4`. It works once. Then nobody knows what is inside, which versions you installed, or how to rebuild it when the base image changes.',
+          'A **Dockerfile** writes the packaging down as code. It lives next to the source, gets reviewed like code, and **`docker build`** produces the same image from it every time. The next sections are what the instructions mean, how they become the layer stack in **Figure 2.1**, and why the order of those layers decides whether a rebuild takes one second or five minutes (**Figure 2.2**).',
         ],
       },
       {
         id: 'instructions',
         title: 'The instructions you will actually use',
         body: [
-          'A typical small API needs only a handful of lines. Each line is an instruction; most of them add a **layer** to the image.',
+          'Take the same small web API from B0 and B1. Packaging `my-api` needs only a handful of lines. Each line is an instruction; most of them add a **layer** to the image.',
         ],
         code: {
           language: 'dockerfile',
@@ -397,7 +402,7 @@ docker images
             'COPY requirements.txt .',
             'RUN pip install --no-cache-dir -r requirements.txt',
             'COPY app.py .',
-            'ENV APP_VERSION=v1.3',
+            'ENV APP_VERSION=v1.4',
             'EXPOSE 8000',
             'CMD ["python", "app.py"]',
           ].join('\n'),
@@ -422,38 +427,38 @@ docker images
         id: 'layers',
         title: 'Each instruction freezes a layer',
         body: [
-          'Think of the image as a stack of read-only snapshots. `FROM` is the bottom. Each `RUN` or `COPY` adds another layer on top. When you start a container, Docker puts a thin **writable layer** above the stack for anything the process writes. Delete the container and that writable layer goes with it; the image layers stay.',
+          'Think of `my-api:v1.4` as a stack of read-only snapshots. `FROM` is the bottom. Each `RUN` or `COPY` adds another layer on top. When you start container `web`, the engine puts a thin **writable layer** above the stack for anything the process writes. Delete `web` and that writable layer goes with it; the image layers stay.',
         ],
         figure: {
           animation: 'docker-layer-stack',
           imageAlt:
-            'Dockerfile lines stack into read-only image layers from FROM up through COPY app.py; a writable layer labeled container sits on top.',
+            'Dockerfile lines for my-api stack into read-only image layers from FROM up through COPY app.py; a writable layer labeled container sits on top.',
           caption:
-            'Build freezes read-only layers. A running container adds one writable layer on top — and that layer dies with the container.',
+            'Figure 2.1 — Build freezes read-only layers. A running container adds one writable layer on top — and that layer dies with the container.',
         },
         after: [
-          'Because layers are cached and shared, two containers from the same image do not duplicate the whole filesystem. They share the read-only stack and each keep their own writable top.',
+          '**Figure 2.1** is why two containers from the same image do not duplicate the whole filesystem. They share the read-only stack and each keep their own writable top — the same image-vs-instance split from B0.',
         ],
       },
       {
         id: 'cache-order',
         title: 'Order decides what the cache can save',
         body: [
-          'On the next build, Docker reuses a cached layer only if that instruction **and every instruction before it** are unchanged. The first changed step, and every step after it, runs again.',
-          'That is why order matters. Copy the file that rarely changes (`requirements.txt`) and install dependencies **before** copying the code that changes all the time. Edit `app.py` and only the last layer rebuilds. Copy the code first, then install, and every edit reinstalls every package.',
+          'On the next build, the engine reuses a cached layer only if that instruction **and every instruction before it** are unchanged. The first changed step, and every step after it, runs again.',
+          'That is why order matters. Copy the file that rarely changes (`requirements.txt`) and install dependencies **before** copying the code that changes all the time. Edit `app.py` and only the last layer rebuilds. Copy the code first, then install, and every edit reinstalls every package — the left side of **Figure 2.2**.',
         ],
         figure: {
           animation: 'docker-cache-bust',
           imageAlt:
             'Left: code copied before dependencies — editing app.py rebuilds every layer in red. Right: dependencies first — only the last COPY of app.py rebuilds in green.',
           caption:
-            'Code-first ordering busts the cache on every edit. Deps-first keeps the expensive layers cached.',
+            'Figure 2.2 — Code-first ordering busts the cache on every edit. Deps-first keeps the expensive layers cached.',
         },
         callout: {
           kind: 'tip',
           title: 'Clean up in the same layer',
           body: [
-            'Package managers leave caches behind. Chain install and cleanup in **one** `RUN` (`apt-get update && apt-get install … && rm -rf /var/lib/apt/lists/*`). A later `RUN rm …` cannot shrink earlier layers — the bytes are already frozen underneath.',
+            'Package managers leave caches behind. Chain install and cleanup in **one** `RUN` (`apt-get update && apt-get install … && rm -rf /var/lib/apt/lists/*`). A later `RUN rm …` cannot shrink earlier layers — the bytes are already frozen underneath, the same rule you will meet again with secrets in B4.',
           ],
         },
       },
@@ -461,15 +466,15 @@ docker images
         id: 'multi-stage',
         title: 'Build fat, ship slim: multi-stage',
         body: [
-          'Compilers, test tools, and download caches are useful at **build** time and wasteful in the image you run. A **multi-stage** Dockerfile uses more than one `FROM`. The first stage builds the artifact; a later stage starts from a slim base and **`COPY --from=`** only what you need to run.',
+          'Compilers, test tools, and download caches are useful at **build** time and wasteful in the image you run. A **multi-stage** Dockerfile uses more than one `FROM`. The first stage builds the artifact; a later stage starts from a slim base and **`COPY --from=`** only what you need to run — **Figure 2.3**.',
         ],
         figure: {
           animation: 'docker-multistage',
           animate: false,
           imageAlt:
-            'A fat builder stage with compilers and caches on the left; an arrow copies only the binary into a slim runtime image on the right.',
+            'A fat builder stage with compilers and caches on the left; an arrow copies only the my-api binary into a slim runtime image on the right.',
           caption:
-            'Build in a fat stage. Copy only the artifact into a slim runtime image.',
+            'Figure 2.3 — Build in a fat stage. Copy only the artifact into a slim runtime image.',
         },
         code: {
           language: 'dockerfile',
@@ -485,28 +490,28 @@ docker images
           ].join('\n'),
         },
         after: [
-          'The final image never held the compiler. Smaller images pull faster, start faster, and give attackers less to find.',
+          'The final image never held the compiler. Smaller images pull faster, start faster, and give attackers less to find — keep that slim base when you add a health probe in B3.',
         ],
       },
       {
         id: 'build-run-replace',
         title: 'Build, run, replace',
         body: [
-          'Images are immutable. A running container keeps the image it was started from, even if you rebuild under the same tag. Shipping a change is always the same loop: build a new image, remove the old container, start a new one from the new image.',
+          'Images are immutable. A running `web` keeps the image it was started from, even if you rebuild under the same tag. Shipping a change is always the same loop from B1’s lifecycle: build a new image, remove the old container, start a new one from the new image.',
         ],
         code: {
           language: 'bash',
-          code: `docker build -t acme/my-api:1.3 .
+          code: `docker build -t my-api:v1.4 .
 docker rm -f web
-docker run -d --name web -p 8081:8000 acme/my-api:1.3
-docker history acme/my-api:1.3`,
+docker run -d --name web -p 8081:8000 my-api:v1.4
+docker history my-api:v1.4`,
         },
       },
       {
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'You can write a recipe, keep the cache happy, and ship a slim image. Next is making that image behave well when something stops it: PID 1 and signals, running as non-root, and a health check that means “the app works,” not just “the process is up.”',
+          'You can write a recipe for `my-api`, keep the cache happy (**Figure 2.2**), and ship a slim image (**Figure 2.3**). Next is making that image behave well when something stops it: PID 1 and signals, running as non-root, and a health check that means “the app works,” not just “the process is up.”',
         ],
       },
     ],
@@ -521,11 +526,11 @@ docker history acme/my-api:1.3`,
     relatedLabs: [
       {
         challengeId: 'docker-03-write-a-dockerfile-for-order-processor',
-        label: 'Write a Dockerfile for Order-svc',
+        label: 'Write a Dockerfile for Dispatch',
       },
       {
         challengeId: 'docker-04-fast-rebuilds-and-a-clean-image',
-        label: 'Fast Rebuilds and a Clean Image',
+        label: 'Fast Rebuilds for Dispatch',
       },
     ],
   },
@@ -538,29 +543,37 @@ docker history acme/my-api:1.3`,
     showBlogStamp: true,
     gatedByChallengeId: 'docker-06-run-order-processor-as-non-root',
     lede:
-      'An image that builds and starts is not finished. Production asks three more questions: does the app hear **stop**, does it run as a **non-root** user, and can Docker tell **healthy** from merely **alive**? This post answers those three.',
+      'B2 left you able to build and replace `my-api:v1.4`. An image that builds and starts is not finished. Production asks three more questions: does the app hear **stop**, does it run as a **non-root** user, and can the engine tell **healthy** from merely **alive**? This post answers those three.',
     sections: [
       {
         id: 'why-it-runs-isnt-enough',
         title: 'Why “it runs” is not enough',
         body: [
-          'B2 left you able to build and replace an image. On a laptop that is often enough. On a shared host, three quiet failures show up next: a stop that waits ten seconds and then kills mid-request, a process that owns every file as root, and a container that looks Up while the app inside is hung.',
-          'None of those are Docker bugs. They are choices in how the image’s main process is started, which user it runs as, and whether anyone asks the app if it still works. The rest of this post takes those choices one at a time.',
+          'On a laptop, “`web` is Up” is often enough. On a shared host, three quiet failures show up next:',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. A stop that kills mid-request:** `docker stop` waits ten seconds, then SIGKILLs because PID 1 never heard SIGTERM.',
+          '**b. A process that owns every file as root:** a bug or breakout starts with the highest privilege the container has.',
+          '**c. A container that looks Up while the app is hung:** the main process is alive; nobody asked whether it still answers.',
+        ],
+        after: [
+          'None of those are engine bugs. They are choices in how the image’s main process is started, which user it runs as, and whether anyone probes the app. The rest of this post takes those choices one at a time.',
         ],
       },
       {
         id: 'pid1-and-signals',
         title: 'PID 1 must hear SIGTERM',
         body: [
-          'You already know from B1 that **`docker stop`** sends **SIGTERM**, waits, then **SIGKILL**. That signal goes to **PID 1** inside the container — the main process.',
-          'How you write `CMD` decides who PID 1 is. **Exec form** is a JSON list: `CMD ["python", "app.py"]`. Docker starts `python` directly as PID 1, so SIGTERM reaches the app and it can drain requests and exit. **Shell form** is a plain string: `CMD python app.py`. Docker starts `/bin/sh -c "…"`, so **`sh` is PID 1** and the app is its child. Many shells ignore SIGTERM; Docker waits the grace period, then SIGKILLs everything mid-request.',
+          'You already know from B1 that **`docker stop`** sends [SIGTERM](https://en.wikipedia.org/wiki/SIGTERM), waits, then [SIGKILL](https://en.wikipedia.org/wiki/SIGKILL). That signal goes to **PID 1** inside the container — the main process for `web`.',
+          'How you write `CMD` decides who PID 1 is. **Exec form** is a JSON list: `CMD ["python", "app.py"]`. The engine starts `python` directly as PID 1, so SIGTERM reaches `my-api` and it can drain requests and exit. **Shell form** is a plain string: `CMD python app.py`. The engine starts `/bin/sh -c "…"`, so **`sh` is PID 1** and the app is its child. Many shells ignore SIGTERM; the engine waits the grace period, then SIGKILLs everything mid-request — the left side of **Figure 3.1**.',
         ],
         figure: {
           animation: 'docker-pid1-signals',
           imageAlt:
-            'Left: shell-form CMD — sh is PID 1, ignores SIGTERM, timer hits 10s, SIGKILL mid-request. Right: exec-form CMD — app is PID 1, drains, exits 0.',
+            'Left: shell-form CMD — sh is PID 1, ignores SIGTERM, timer hits 10s, SIGKILL mid-request. Right: exec-form CMD — my-api is PID 1, drains, exits 0.',
           caption:
-            'Shell form: sh eats SIGTERM and you get a hard kill. Exec form: the app hears stop and exits cleanly.',
+            'Figure 3.1 — Shell form: sh eats SIGTERM and you get a hard kill. Exec form: the app hears stop and exits cleanly.',
         },
         code: {
           language: 'dockerfile',
@@ -573,13 +586,13 @@ docker history acme/my-api:1.3`,
           ].join('\n'),
         },
         after: [
-          '**`ENTRYPOINT`** and **`CMD`** work together: entrypoint is the fixed binary, cmd is the default arguments. Prefer exec form for both. Anything you pass after the image name on `docker run` replaces `CMD`, not `ENTRYPOINT`.',
+          '**Figure 3.1** is the rule. **`ENTRYPOINT`** and **`CMD`** work together: entrypoint is the fixed binary, cmd is the default arguments. Prefer exec form for both. Anything you pass after the image name on `docker run` replaces `CMD`, not `ENTRYPOINT`.',
         ],
         callout: {
-          kind: 'tip',
+          kind: 'idea',
           title: 'Grace period is still a contract',
           body: [
-            'Exec form only delivers the signal. The app still has to handle SIGTERM — finish in-flight work, flush, exit. If it ignores the signal, Docker still ends at SIGKILL after the wait.',
+            'Exec form only delivers the signal. The app still has to handle SIGTERM — finish in-flight work, flush, exit. If it ignores the signal, the engine still ends at SIGKILL after the wait.',
           ],
         },
       },
@@ -587,35 +600,41 @@ docker history acme/my-api:1.3`,
         id: 'non-root',
         title: 'Run as someone other than root',
         body: [
-          'By default many images run as **root** inside the container. That is convenient for installs at build time and dangerous at run time: a bug or breakout starts with the highest privilege the container has.',
-          'The fix is a **`USER`** instruction (or `docker run --user`) after the files are in place. Create a dedicated user in the Dockerfile, **`COPY --chown=`** so that user owns the app files, then switch. Ports below **1024** still need root to bind unless you use a higher port or a capability — prefer listening on 8000 and publishing it on the host.',
+          'By default many images run `web` as **root** inside the container. That is convenient for installs at **build** time and dangerous at **run** time: a bug or breakout starts with the highest privilege the container has — it can rewrite `/app`, read any file the image shipped, and look like root on the host’s user namespace mapping.',
+          'The fix is a **`USER`** instruction (or `docker run --user`) **after** the files are in place. Create a dedicated user in the Dockerfile, leave the app files owned so that user cannot rewrite them (or **`COPY --chown=`** when the process must write), then switch. Prefer a **numeric** UID (`USER 10001`) so orchestrators can verify `runAsNonRoot` without depending on `/etc/passwd` names.',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. Build as root, run as a user:** Install packages and copy files first; only then switch with `USER`.',
+          '**b. Numeric UID:** `USER 10001` travels cleanly across hosts; a name alone can disappear in a slim base.',
+          '**c. Ports above 1024:** Binding below 1024 still needs root (or a capability). Prefer `my-api` on **8000** and publish it on the host.',
         ],
         code: {
           language: 'dockerfile',
           code: [
-            'RUN useradd --create-home --uid 10001 appuser',
-            'COPY --chown=appuser:appuser app.py /app/',
-            'USER appuser',
-            'CMD ["python", "/app/app.py"]',
+            'RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin appuser',
+            'COPY app.py /app/',
+            'USER 10001',
+            'CMD ["python", "/app/app.py"]   # exec form + non-root together',
           ].join('\n'),
         },
         after: [
-          'If the process cannot write where it needs to, fix ownership at build time — do not switch back to root to paper over it. A later reading covers dropping capabilities and a read-only root filesystem; non-root is the first and biggest step.',
+          'Confirm with **`docker exec web id`** — you want `uid=10001`, not `uid=0(root)`. If the process cannot write where it needs to, fix ownership at build time — do not switch back to root to paper over it. A later reading covers dropping capabilities and a read-only root filesystem; non-root is the first and biggest step.',
         ],
       },
       {
         id: 'healthcheck',
         title: 'Alive is not healthy',
         body: [
-          'Docker already knows whether the **main process** is up. That is not the same as “the app answers.” A hung worker, a wedged event loop, or a dependency that never connected can leave the process alive and the service useless.',
+          'The engine already knows whether the **main process** is up. That is not the same as “`my-api` answers.” A hung worker, a wedged event loop, or a dependency that never connected can leave the process alive and the service useless — the left side of **Figure 3.2**.',
           'A **`HEALTHCHECK`** runs a small command inside the container on a schedule. Exit **0** means healthy; non-zero means unhealthy. `docker ps` then shows `(healthy)` or `(unhealthy)`, and Compose can wait for a dependency to be healthy before starting the next service.',
         ],
         figure: {
           animation: 'docker-health-states',
           imageAlt:
-            'Left: process Up with no probe while the app is hung. Right: healthcheck ticks move starting → healthy → unhealthy when probes fail.',
+            'Left: process Up with no probe while my-api is hung. Right: healthcheck ticks move starting → healthy → unhealthy when probes fail.',
           caption:
-            'Without a probe, Up only means the process exists. With a HEALTHCHECK, Docker tracks starting → healthy → unhealthy.',
+            'Figure 3.2 — Without a probe, Up only means the process exists. With a HEALTHCHECK, the engine tracks starting → healthy → unhealthy.',
         },
         code: {
           language: 'dockerfile',
@@ -637,7 +656,7 @@ docker history acme/my-api:1.3`,
           kind: 'warn',
           title: 'Probe with what the image already has',
           body: [
-            'Slim images often lack `curl` or `wget`. Use the language runtime already in the image, or a tiny binary you installed on purpose. Adding a fat tool only for health checks undoes the slim base you chose in B2.',
+            'Slim images often lack `curl` or `wget`. Use the language runtime already in the image, or a tiny binary you installed on purpose. Adding a fat tool only for health checks undoes the slim base you chose in **Figure 2.3**.',
           ],
         },
       },
@@ -645,14 +664,14 @@ docker history acme/my-api:1.3`,
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'Your image now stops cleanly, runs as a normal user, and can say when it is healthy. Next is config and secrets: defaults in the image, overrides at run time, and keeping keys out of layers where `docker history` can still see them.',
+          '`my-api` now stops cleanly (**Figure 3.1**), runs as a normal user, and can say when it is healthy (**Figure 3.2**). Next is config and secrets: defaults in the image, overrides at run time, and keeping keys out of layers where `docker history` can still see them.',
         ],
       },
     ],
     takeaways: [
       'Use **exec-form** `CMD` / `ENTRYPOINT` so the app is PID 1 and hears **SIGTERM** on `docker stop`.',
-      'Switch to a **non-root** `USER` after files are owned correctly; prefer ports above 1024.',
-      'A **HEALTHCHECK** tells Docker the app works — not only that the process is up.',
+      'Switch to a **non-root** numeric `USER` after files are owned correctly; prefer ports above 1024.',
+      'A **HEALTHCHECK** tells the engine the app works — not only that the process is up.',
       'Probe with tools already in the image; slim bases often have no `curl`.',
     ],
     relatedLabsIntro:
@@ -660,11 +679,11 @@ docker history acme/my-api:1.3`,
     relatedLabs: [
       {
         challengeId: 'docker-06-run-order-processor-as-non-root',
-        label: 'Run Order-svc as Non-Root',
+        label: 'Run Dispatch as Non-Root',
       },
       {
         challengeId: 'docker-07-health-check-for-order-processor',
-        label: 'Health Check for Order-svc',
+        label: 'Health Check for Dispatch',
       },
     ],
   },
@@ -677,44 +696,54 @@ docker history acme/my-api:1.3`,
     showBlogStamp: true,
     gatedByChallengeId: 'docker-08-configure-order-processor-with-env-files',
     lede:
-      'The same image has to run in more than one place — a laptop, a staging host, production — with different settings and without baking anyone’s keys into the layers. This post is how config gets into a container, which source wins when several conflict, and why “delete the secret in a later layer” is not a delete.',
+      'B3 left `my-api` stopping cleanly, running as non-root, and reporting health. The same image still has to run in more than one place — a laptop, a staging host, production — with different settings and without baking anyone’s keys into the layers. This post is how config gets into a container, which source wins when several conflict (**Figure 4.1**), and why “delete the secret in a later layer” is not a delete (**Figure 4.2**).',
     sections: [
       {
         id: 'same-image-different-places',
         title: 'Same image, different places',
         body: [
-          'An image is supposed to be reusable. The database host, the log level, the feature flag — those change by environment. If you bake them into the image, you need a new build for every place the app runs. If you pass them at **run** time, one image serves them all.',
-          'Docker gives you three common knobs for that: **`ENV`** in the Dockerfile (defaults), **`--env-file`** (a file of `KEY=value` lines), and **`-e`** on `docker run` (one-off overrides). The question is not only how to set them — it is which one wins when they disagree.',
+          'An image is supposed to be reusable. The database host, the log level, the feature flag — those change by environment. If you bake them into `my-api:v1.4`, you need a new build for every place the app runs. If you pass them at **run** time, one image serves them all.',
+          'The engine gives you three common knobs for that:',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. `ENV` in the Dockerfile:** defaults that travel with every container from that image.',
+          '**b. `--env-file`:** a file of `KEY=value` lines for an environment’s batch of settings.',
+          '**c. `-e` on `docker run`:** one-off overrides that beat the file for a single key.',
+        ],
+        after: [
+          'The question is not only how to set them — it is which one wins when they disagree. That is **Figure 4.1**.',
         ],
       },
       {
         id: 'precedence',
         title: 'Who wins: image, env file, or -e?',
         body: [
-          'Start from the image. **`ENV`** sets a default that travels with every container from that image. An **`--env-file`** overlays a batch of values at start. A plain **`-e KEY=value`** overrides a single key and beats the file. The container sees the merged result — one value per key.',
+          'Take one key for `web`: **`LOG_LEVEL`**. The Dockerfile sets **`ENV LOG_LEVEL=info`**. Staging’s `staging.env` has `LOG_LEVEL=warn`. Tonight you want a louder run, so you add **`-e LOG_LEVEL=debug`**. **Figure 4.1** walks those three sources left to right — the container sees **`debug`**, the rightmost win.',
         ],
         figure: {
           animation: 'docker-config-precedence',
           imageAlt:
-            'Three layers of config: image ENV default, then env-file overlay, then -e override; the container finally sees the -e value.',
+            'Three layers of config for my-api: image ENV LOG_LEVEL=info, then env-file LOG_LEVEL=warn, then -e LOG_LEVEL=debug; the container finally sees debug.',
           caption:
-            'Image default → env file → `-e`. The rightmost source wins for each key.',
+            'Figure 4.1 — Image default → env file → `-e`. The rightmost source wins for each key.',
         },
         code: {
           language: 'bash',
-          code: `docker run --rm \\
-  --env-file ./staging.env \\
-  -e LOG_LEVEL=debug \\
-  my-api:v4.2.0`,
+          code: `# staging.env contains LOG_LEVEL=warn and DB_HOST=notes-db
+docker run -d --name web \\
+  --env-file ./staging.env \\   # batch for this environment
+  -e LOG_LEVEL=debug \\         # beats the file for this one key
+  my-api:v1.4`,
         },
         after: [
-          'Use the image for safe defaults, an env file for an environment’s batch of settings, and `-e` for the one or two values you are overriding right now. Keep the file out of the image — pass it at run time.',
+          'Use the image for safe defaults, an env file for an environment’s batch, and `-e` for the one or two values you are overriding right now. Keep the file out of the image — pass it at run time. And remember: Docker’s **`--env-file`** is **not** a shell file — no quote stripping, no `$VAR` expansion.',
         ],
         callout: {
           kind: 'warn',
           title: 'Env vars are a poor vault',
           body: [
-            'Anything in the environment is easy to read: `docker inspect`, a crash dump, a child process, a debug page. Prefer env vars for non-secret config (hosts, ports, feature flags). Put real secrets in files the process opens at run time — covered next.',
+            'Anything in the environment is easy to read: `docker inspect`, a crash dump, a child process, a debug page. Prefer env vars for non-secret config (`LOG_LEVEL`, `DB_HOST`, feature flags). Put real secrets in files the process opens at run time — next section.',
           ],
         },
       },
@@ -722,15 +751,15 @@ docker history acme/my-api:1.3`,
         id: 'secrets-in-layers',
         title: 'Deleting a secret in a later layer does not delete it',
         body: [
-          'A common mistake: `COPY secret.txt /`, use it in a `RUN`, then `RUN rm /secret.txt`. The file is gone from the **final** filesystem view, but it still lives in an **earlier layer**. Anyone with the image can check out that layer — or simply run `docker history` and spot the clue.',
-          'Build-time secrets need a path that never writes them into a layer. BuildKit’s **`RUN --mount=type=secret`** mounts the secret for that one command only; it does not land in the image. Runtime secrets belong as **mounted files** (or a secrets manager), not as `ENV` baked at build.',
+          'A common mistake when building `my-api`: `COPY api-key.txt /`, use it in a `RUN`, then `RUN rm /api-key.txt`. The file is gone from the **final** filesystem view, but it still lives in an **earlier layer** — the same “later layers cannot shrink earlier ones” rule from B2 (**Figure 2.1**). Anyone with the image can check out that layer — or simply run `docker history` and spot the clue. That is the left side of **Figure 4.2**.',
+          'Build-time secrets need a path that never writes them into a layer. BuildKit’s **`RUN --mount=type=secret`** mounts the secret for that one command only; it does not land in the image — the right side of **Figure 4.2**.',
         ],
         figure: {
           animation: 'docker-secret-in-layers',
           imageAlt:
             'Left: secret copied then removed in a later layer — still readable in an earlier layer. Right: secret mount used only during RUN and never stored in any layer.',
           caption:
-            'A later `rm` cannot erase an earlier layer. A secret mount never becomes a layer at all.',
+            'Figure 4.2 — A later `rm` cannot erase an earlier layer. A secret mount never becomes a layer at all.',
         },
         code: {
           language: 'dockerfile',
@@ -740,11 +769,30 @@ docker history acme/my-api:1.3`,
             '    cp /run/secrets/npmrc ~/.npmrc && npm ci && rm ~/.npmrc',
           ].join('\n'),
         },
+        after: [
+          '**Figure 4.2** closes the build-time leak. Runtime secrets are a different path — a file the process opens after start, not an `ENV` and not a plain `-e` that `docker inspect` will print.',
+        ],
+      },
+      {
+        id: 'runtime-secrets',
+        title: 'Runtime secrets are mounted files',
+        body: [
+          'At run time, give `web` a key as a **file**, not an environment variable. Mount a host file (or a tmpfs path you will use again in B5) and point the app at that path with a non-secret setting such as `API_KEY_FILE=/run/secrets/api_key`.',
+        ],
+        code: {
+          language: 'bash',
+          code: `docker run -d --name web \\
+  --env-file ./staging.env \\
+  -e API_KEY_FILE=/run/secrets/api_key \\
+  -v "$PWD/api_key:/run/secrets/api_key:ro" \\   # file in, not -e KEY=...
+  my-api:v1.4
+docker history my-api:v1.4                      # skim before you push`,
+        },
         callout: {
-          kind: 'tip',
+          kind: 'idea',
           title: 'Check before you push',
           body: [
-            'Before an image leaves your machine, skim `docker history` and (for a suspicious build) dive the layers. If a key or token appears anywhere in the history, rebuild the right way — do not just retag and hope.',
+            'Before an image leaves your machine, skim **`docker history`**. If a key or token appears anywhere in the history, rebuild with a secret mount (**Figure 4.2**) — do not just retag and hope.',
           ],
         },
       },
@@ -752,7 +800,7 @@ docker history acme/my-api:1.3`,
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'Config and secrets decide what the process **sees**. Next is where its **writes** go: the writable layer that dies with the container, named volumes that outlive it, bind mounts that share a host folder, and tmpfs that lives only in memory.',
+          'Config and secrets decide what the process **sees** (**Figure 4.1**, **Figure 4.2**). Next is where its **writes** go: the writable layer that dies with the container, named volumes that outlive it, bind mounts that share a host folder, and tmpfs that lives only in memory.',
         ],
       },
     ],
@@ -763,15 +811,15 @@ docker history acme/my-api:1.3`,
       'Use **BuildKit secret mounts** at build time and **mounted files** at run time for real secrets.',
     ],
     relatedLabsIntro:
-      'Configure a service with env files and overrides, then keep a key out of the image layers.',
+      'Configure dispatch with an env file and overrides, then keep a key out of the kitchen image layers.',
     relatedLabs: [
       {
         challengeId: 'docker-08-configure-order-processor-with-env-files',
-        label: 'Configure Order-svc with Env Files',
+        label: 'Configure Dispatch with an Env File',
       },
       {
         challengeId: 'docker-09-keep-the-payment-key-out-of-the-image',
-        label: 'Keep the Payment Key Out of the Image',
+        label: 'Keep the Kitchen Key Out of the Image',
       },
     ],
   },
@@ -784,44 +832,54 @@ docker history acme/my-api:1.3`,
     showBlogStamp: true,
     gatedByChallengeId: 'docker-10-move-orders-db-to-a-named-volume',
     lede:
-      'A container’s writable layer is convenient and temporary. Anything the process writes there disappears when you remove the container. This post is the map of where data can live instead — named volumes, bind mounts, and tmpfs — and how to choose among them.',
+      'B4 decided what `web` **sees** (config and secrets). This post decides where its **writes** go. The writable layer from B0 is convenient and temporary — anything parked only there disappears on `docker rm`. The map instead is named volumes, bind mounts, and tmpfs (**Figure 5.1**, **Figure 5.2**), plus the permissions and backup habits that keep data alive across a replace.',
     sections: [
       {
         id: 'writable-layer-dies',
         title: 'The writable layer dies with the container',
         body: [
-          'Every container gets a thin writable layer on top of the image. Logs you forgot to ship, a SQLite file, an uploaded document — if they land only there, **`docker rm`** takes them with the container. Rebuild and replace, and the data is gone.',
-          'That is fine for scratch space. It is wrong for anything you would restore after a redeploy. The rest of this post is the three places Docker offers that outlive (or intentionally do not outlive) the container.',
+          'Every container gets a thin writable layer on top of the image — the same top layer from **Figure 2.1**. Suppose `notes-db` stores `notes.db` only there. You ship a fix, run **`docker rm -f notes-db`**, and start a new container from the same image. The database file is gone. Rebuild and replace wiped the only copy — the left side of **Figure 5.1**.',
+          'That is fine for scratch. It is wrong for anything you would restore after a redeploy. Mount a **named volume** at the data path, replace the container, remount the same volume name, and the files come back — the right side of **Figure 5.1**.',
         ],
         figure: {
           animation: 'docker-writable-layer-loss',
           imageAlt:
-            'Left: data in the writable layer vanishes after docker rm. Right: a named volume reattaches to the replacement container with the data intact.',
+            'Left: notes.db in the writable layer vanishes after docker rm. Right: named volume notes-data reattaches to the replacement container with the data intact.',
           caption:
-            'Writable-layer data dies with `rm`. A named volume reattaches to the next container.',
+            'Figure 5.1 — Writable-layer data dies with `rm`. A named volume reattaches to the next container.',
         },
+        after: [
+          '**Figure 5.1** is why “replace the container” from B1/B2 is safe only when real data lives outside the writable layer. The rest of this post is the three places that can hold it.',
+        ],
       },
       {
         id: 'three-places',
         title: 'Three places data can live',
         body: [
-          'A **named volume** is managed by Docker. You give it a name; Docker stores it under its own directory on the host. Replace the container, mount the same volume name, and the files are still there. Good default for databases and persistent app data.',
-          'A **bind mount** points at a **specific path on the host**. Edits go both ways in real time — useful for live templates or local source during development, risky in production if the host path drifts or permissions disagree.',
-          'A **tmpfs** mount lives in memory only. Fast, never written to disk, gone when the container stops. Good for sensitive scratch files or hot caches you do not want on disk.',
+          'Keep `notes-db` and `web` in mind. You need durable database files, a live templates folder while you edit on the laptop, and a RAM-only scratch path for a key the process opens at run time (B4). Those are three different homes — **Figure 5.2**:',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. Named volume:** Docker-managed storage under a name you choose (`notes-data`). Replace the container, mount the same name, files stay. Default for databases and persistent app data.',
+          '**b. Bind mount:** A **specific host path** (`$PWD/templates`) mapped into the container. Edits go both ways in real time — great for local templates or source; risky in production if the host path drifts.',
+          '**c. tmpfs:** Lives in memory only. Fast, never written to disk, gone when the container stops. Right for sensitive scratch or a hot cache you do not want on disk.',
         ],
         figure: {
           animation: 'docker-mount-types',
           imageAlt:
             'Three lanes: named volume managed by Docker, bind mount to a live host folder, and tmpfs in RAM that vanishes on stop.',
           caption:
-            'Volume: Docker-managed and durable. Bind: live host folder. tmpfs: RAM only.',
+            'Figure 5.2 — Volume: Docker-managed and durable. Bind: live host folder. tmpfs: RAM only.',
         },
         code: {
           language: 'bash',
           code: `docker volume create notes-data
-docker run -d --name db -v notes-data:/var/lib/db notes-db:1.2
-docker run --rm -v "$PWD/templates:/templates:ro" my-api:v4.2.0
-docker run --rm --tmpfs /scratch:size=64m my-api:v4.2.0`,
+docker run -d --name notes-db \\
+  -v notes-data:/var/lib/db notes-db:1.2          # a · durable DB files
+docker run --rm -v "$PWD/templates:/templates:ro" \\
+  my-api:v1.4                                    # b · live host folder, read-only
+docker run --rm --tmpfs /run/secrets:size=16m \\
+  my-api:v1.4                                    # c · RAM-only scratch`,
         },
         tableAfter: {
           headers: ['Kind', 'Lives where', 'Survives `rm`?', 'Best for'],
@@ -832,19 +890,36 @@ docker run --rm --tmpfs /scratch:size=64m my-api:v4.2.0`,
             ['tmpfs', 'RAM', 'No (gone on stop)', 'Secrets scratch, hot cache'],
           ],
         },
+        after: [
+          'Add **`:ro`** on a bind mount when the process should only read (templates, config). Prefer a named volume over a bind for production data so the host path is not part of the contract.',
+        ],
+        callout: {
+          kind: 'idea',
+          title: 'Read-only when the process should not write',
+          body: [
+            'A bind mount of templates or config with **`:ro`** stops a bug from rewriting host files. If the app must write, use a named volume or a dedicated writable path — do not leave a production host folder mounted read-write “just in case.”',
+          ],
+        },
       },
       {
         id: 'permissions-and-backups',
         title: 'Permissions and backups',
         body: [
-          'The user inside the container (the `USER` from B3) must be able to read and write the mount. UID mismatches show up as “permission denied” on paths that look fine on the host. Align ownership at build time or set the mount’s permissions deliberately.',
-          'Backing up a named volume is a copy out of Docker’s storage: run a one-shot container that mounts the volume and streams a tarball to the host. Restoring is the reverse. Do not assume `docker rm` is undoable if the only copy lived in the writable layer.',
+          'The user inside the container — UID **10001** from B3 — must be able to read and write the mount. If `notes-data` was created as root and `notes-db` runs as 10001, writes fail with “permission denied” on a path that looks fine on the host. Align ownership when you create the volume, or set permissions deliberately before the first start.',
+          'Backing up a named volume is a copy out of Docker’s storage: run a one-shot container that mounts `notes-data` and streams a tarball to the host. Restoring is the reverse. Do not assume `docker rm` is undoable if the only copy lived in the writable layer (**Figure 5.1**).',
         ],
+        code: {
+          language: 'bash',
+          code: `docker run --rm -v notes-data:/data -v "$PWD:/backup" \\
+  alpine:3.20 tar czf /backup/notes-data.tgz -C /data .   # backup
+docker run --rm -v notes-data:/data -v "$PWD:/backup" \\
+  alpine:3.20 tar xzf /backup/notes-data.tgz -C /data     # restore`,
+        },
         callout: {
           kind: 'warn',
           title: '`docker rm -v` deletes anonymous volumes',
           body: [
-            'Named volumes you created on purpose stay until you `docker volume rm` them. Anonymous volumes attached with a bare `-v /path` can disappear with `docker rm -v`. Know which kind you mounted before you clean up.',
+            'Named volumes you created on purpose (`notes-data`) stay until you **`docker volume rm`** them. Anonymous volumes attached with a bare `-v /var/lib/db` can disappear with **`docker rm -v`**. Know which kind you mounted before you clean up.',
           ],
         },
       },
@@ -852,7 +927,7 @@ docker run --rm --tmpfs /scratch:size=64m my-api:v4.2.0`,
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'Data has a home. Next is how containers **talk**: the default bridge versus a user-defined network with name-based DNS, and the difference between documenting a port with `EXPOSE` and actually publishing it with `-p`.',
+          'Data has a home (**Figure 5.1**, **Figure 5.2**). Next is how `web` and `notes-db` **talk**: the default bridge versus a user-defined network with name-based DNS, and the difference between documenting a port with `EXPOSE` and actually publishing it with `-p`.',
         ],
       },
     ],
@@ -860,7 +935,7 @@ docker run --rm --tmpfs /scratch:size=64m my-api:v4.2.0`,
       'The **writable layer** dies with the container — do not keep real data only there.',
       '**Named volumes** are the default durable store; **bind mounts** share a host path; **tmpfs** is RAM-only.',
       'Match **UID/permissions** between the process and the mount or writes fail quietly.',
-      'Know named vs anonymous volumes before you `rm -v`.',
+      'Know named vs anonymous volumes before you `rm -v`; back up named volumes with a one-shot mount + tar.',
     ],
     relatedLabsIntro:
       'Move a database onto a named volume, then use bind mounts and tmpfs where a live host folder or RAM-only scratch is the right tool.',
@@ -884,65 +959,79 @@ docker run --rm --tmpfs /scratch:size=64m my-api:v4.2.0`,
     showBlogStamp: true,
     gatedByChallengeId: 'docker-12-connect-services-on-a-user-defined-network',
     lede:
-      'A container’s network view is fenced — its own interface, its own IP, its own ports. Getting two containers to find each other, and deciding what the outside world may reach, is the next skill. This post is default bridge versus user-defined networks, name-based DNS, and publish versus expose.',
+      'B5 gave `web` and `notes-db` a place for their data. They still have to **find** each other, and you still have to decide what the outside world may reach. This post is the fenced network view from B0, default bridge versus a user-defined network with name-based DNS (**Figure 6.1**), and the difference between documenting a port and publishing one (**Figure 6.2**).',
     sections: [
       {
         id: 'what-a-container-sees',
         title: 'What a container sees on the network',
         body: [
-          'Inside the fence the process thinks it has a normal network stack: an interface, an IP, a routing table, ports it can bind. Outside, the host and other containers only see what you deliberately connect. Isolation is the default; reachability is something you add.',
+          'Remember the private network view from B0: inside the fence, `my-api` thinks it has a normal stack — an interface, an IP, ports it can bind. Outside, the host and other containers only see what you deliberately connect. Isolation is the default; reachability is something you add.',
+          'That split creates two jobs for this post. First: how does container `web` reach container `notes-db` by a stable name? Second: which ports, if any, should open on the host so a browser or a local tool can talk in?',
+        ],
+        after: [
+          'Start with how containers reach each other. Publishing to the host comes after they already share a network.',
         ],
       },
       {
         id: 'bridges-and-dns',
         title: 'Default bridge vs user-defined network',
         body: [
-          'Containers on Docker’s **default bridge** can reach each other by **IP**, but not by **name**. You end up hard-coding addresses that change on every recreate.',
-          'A **user-defined bridge** adds embedded DNS: attach `my-api` and `notes-db` to the same network and each can resolve the other’s **container name** (or network alias). That is the usual pattern for an app and its database on one host.',
+          'Put `web` and `notes-db` on Docker’s **default bridge** and they can reach each other by **IP**, but not by **name**. Hard-code `172.17.0.3` today and tomorrow’s recreate has a different address — the left side of **Figure 6.1**.',
+          'Create a **user-defined bridge** and attach both containers. The engine’s embedded DNS resolves each container’s **name** (or network alias). Inside `web`, `notes-db` becomes a real hostname. That is the usual pattern for an app and its database on one host — the right side of **Figure 6.1**.',
         ],
         figure: {
           animation: 'docker-default-vs-user-bridge',
           imageAlt:
-            'Left: default bridge — names fail to resolve, only IPs work. Right: user-defined network — db resolves by name; a container on neither network is unreachable.',
+            'Left: default bridge — getent hosts notes-db fails, only IPs work. Right: user-defined network — notes-db resolves to 172.18.0.2; a container on neither network is unreachable.',
           caption:
-            'Default bridge: IPs only. User-defined network: names resolve. Off-network containers stay unreachable.',
+            'Figure 6.1 — Default bridge: IPs only. User-defined network: names resolve. Off-network containers stay unreachable.',
         },
         code: {
           language: 'bash',
-          code: `docker network create appnet
+          code: `docker network create appnet                    # user-defined bridge + DNS
 docker run -d --name notes-db --network appnet notes-db:1.2
-docker run -d --name my-api --network appnet my-api:v4.2.0
-# inside my-api: notes-db resolves`,
+docker run -d --name web --network appnet my-api:v1.4
+# inside web: getent hosts notes-db  →  resolves`,
         },
         after: [
-          'You can connect or disconnect a running container with `docker network connect` / `disconnect`. A container on no shared network with its peer cannot talk to it, no matter how well you know the IP from earlier.',
+          '**Figure 6.1** is the rule. You can also **`docker network connect appnet web`** / **`disconnect`** on a running container. A container on no shared network with its peer cannot talk to it — even if you once knew the old IP. For a network that must never reach the outside world, create it with **`--internal`**; peers still resolve by name, the host gateway does not.',
         ],
       },
       {
         id: 'publish-vs-expose',
         title: 'EXPOSE documents; -p publishes',
         body: [
-          '**`EXPOSE`** in a Dockerfile is documentation. It does not open a hole on the host. **`-p host:container`** (publish) maps a host port to a container port so traffic from outside can arrive.',
-          'Where you bind on the host matters. **`0.0.0.0:8080`** (the default) is reachable from other machines. **`127.0.0.1:8080`** is host-only — right for a database you only want local tools to touch. Leaving a DB unpublished on a user-defined network is often better still: the app reaches it by name, the outside world never gets a port.',
+          '**`EXPOSE 8000`** in the Dockerfile is documentation for humans and tools. It does not open a hole on the host. **`-p host:container`** (publish) maps a host port to a container port so traffic from outside can arrive.',
+          'Where you bind on the host matters. The three doors in **Figure 6.2**:',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. `0.0.0.0:8080` (default `-p 8080:8000`):** Reachable from other machines. Right for a public API.',
+          '**b. `127.0.0.1:8080`:** Host-only. Right for a tool on the same box that should not face the LAN.',
+          '**c. No `-p` at all:** Unpublished. `notes-db` stays on `appnet`; `web` reaches it by name; the outside world never gets a port.',
         ],
         figure: {
           animation: 'docker-port-publish',
           imageAlt:
-            'Outside traffic reaches 0.0.0.0:8080, is limited to the host on 127.0.0.1:8080, and is blocked for an unpublished database.',
+            'Outside traffic reaches 0.0.0.0:8080, is limited to the host on 127.0.0.1:8080, and is blocked for an unpublished notes-db.',
           caption:
-            '`0.0.0.0` publishes widely; `127.0.0.1` is host-only; unpublished stays internal.',
+            'Figure 6.2 — `0.0.0.0` publishes widely; `127.0.0.1` is host-only; unpublished stays on the network only.',
         },
         code: {
           language: 'bash',
-          code: `docker run -d --name web -p 8080:8000 --network appnet my-api:v4.2.0
-docker run -d --name db --network appnet notes-db:1.2
-# db has no -p: only reachable on appnet`,
+          code: `docker run -d --name web --network appnet \\
+  -p 8080:8000 my-api:v1.4                 # publish API on the host
+docker run -d --name notes-db --network appnet notes-db:1.2
+# notes-db has no -p: only reachable on appnet by name`,
         },
+        after: [
+          'Prefer **c** for databases that only peers need. Prefer **b** when a local admin tool must reach a port. Prefer **a** only for the service you mean to expose.',
+        ],
         callout: {
-          kind: 'tip',
+          kind: 'idea',
           title: 'Debug from inside the fence',
           body: [
-            'When two containers “cannot connect,” exec into one and try the name and port from there (`getent hosts`, a tiny HTTP client). Failures that only appear from the host are often publish mistakes, not app bugs.',
+            'When `web` “cannot connect” to `notes-db`, **`docker exec -it web sh`** and try the name from there (`getent hosts notes-db`, then a tiny HTTP or DB client). Failures that only appear from the host are often publish mistakes (**Figure 6.2**), not app bugs.',
           ],
         },
       },
@@ -950,12 +1039,12 @@ docker run -d --name db --network appnet notes-db:1.2
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'Hand-written `docker run` lines do not scale past a couple of services. Next is **Compose**: one file for services, networks, and volumes, start order that waits for healthy, and overrides for dev versus prod.',
+          'Hand-written `docker run` lines for `web`, `notes-db`, `appnet`, and volumes do not scale past a couple of services. Next is **Compose**: one file for services, networks, and volumes, start order that waits for healthy (**Figure 3.2**), and overrides for dev versus prod.',
         ],
       },
     ],
     takeaways: [
-      'Containers are isolated by default; **user-defined networks** add **name-based DNS**.',
+      'Containers are isolated by default; a **user-defined network** adds **name-based DNS** so `web` can reach `notes-db` by name.',
       '**`EXPOSE`** documents a port; **`-p`** publishes it on the host.',
       'Bind published ports to **`127.0.0.1`** when only the host should reach them; leave databases unpublished when they only need peers on the network.',
       'Debug connectivity **from inside** a container before blaming the app.',
@@ -982,42 +1071,51 @@ docker run -d --name db --network appnet notes-db:1.2
     showBlogStamp: true,
     gatedByChallengeId: 'docker-14-compose-the-order-stack',
     lede:
-      'A handful of `docker run` lines works until the fifth flag drifts between environments. **Compose** turns the stack into one file: services, networks, volumes, and how they start. This post is the anatomy of that file, start order that waits for healthy, and how overrides keep dev and prod honest.',
+      'B6 left you wiring `web`, `notes-db`, `appnet`, and `notes-data` with a handful of `docker run` lines. That works until the fifth flag drifts between laptop and staging. **Compose** turns the same stack into one reviewed file: services, networks, volumes, and how they start. This post is that file (**Figure 7.1**), start order that waits for healthy (**Figure 7.2**), and overrides that keep dev and prod honest (**Figure 7.3**).',
     sections: [
       {
         id: 'why-compose',
         title: 'Why Compose instead of a script of runs?',
         body: [
-          'Each `docker run` is a full sentence: image, name, network, mounts, env, publish. Repeat it for three services and you have a shell script that forgets a flag on the third copy. Compose writes the same facts once in YAML. **`docker compose up`** creates the network, volumes, and containers together; **`down`** tears them down as a unit.',
+          'Each `docker run` is a full sentence: image, name, network, mounts, env, publish. For `web` and `notes-db` that is already a short script — and the third copy is where a flag goes missing. Compose writes those facts once in YAML. **`docker compose up`** creates the network, volumes, and containers together; **`down`** tears them down as a unit — **Figure 7.1**.',
         ],
         figure: {
           animation: 'docker-compose-up',
           imageAlt:
-            'Many docker run lines collapse into one compose.yaml; up creates network, volume, and services together.',
+            'Many docker run lines for web and notes-db collapse into one compose.yaml; up creates network, volume, and services together.',
           caption:
-            'One file replaces a script of runs. `up` brings network, volumes, and services up together.',
+            'Figure 7.1 — One file replaces a script of runs. `up` brings network, volumes, and services up together.',
         },
+        after: [
+          '**Figure 7.1** is the promise. The next sections are what goes in the file, how start order waits for a real ready signal, and how one base file serves more than one environment.',
+        ],
       },
       {
         id: 'anatomy',
         title: 'Anatomy of compose.yaml',
         body: [
-          'A minimal file names **services** (each roughly one container), optional **volumes**, and optional **networks**. Leave networks out and Compose creates a default project network so service names resolve like the user-defined bridges from B6.',
+          'Write the same stack from B5 and B6 in one place. A minimal file has three kinds of top-level keys:',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. `services`:** Each entry is roughly one container — `web` from `my-api:v1.4`, `notes-db` from `notes-db:1.2`.',
+          '**b. `volumes`:** Named volumes such as `notes-data` (B5), declared once and mounted into a service.',
+          '**c. `networks`:** Optional. Leave them out and Compose creates a **default project network** so service names resolve like the user-defined bridge from B6.',
         ],
         code: {
           language: 'yaml',
           code: [
             'services:',
-            '  api:',
-            '    image: my-api:v4.2.0',
+            '  web:',
+            '    image: my-api:v1.4',
             '    ports:',
             '      - "8080:8000"',
             '    environment:',
-            '      DB_HOST: db',
+            '      DB_HOST: notes-db',
             '    depends_on:',
-            '      db:',
+            '      notes-db:',
             '        condition: service_healthy',
-            '  db:',
+            '  notes-db:',
             '    image: notes-db:1.2',
             '    volumes:',
             '      - notes-data:/var/lib/db',
@@ -1030,43 +1128,65 @@ docker run -d --name db --network appnet notes-db:1.2
           ].join('\n'),
         },
         after: [
-          'Day-to-day commands: `docker compose up -d`, `ps`, `logs -f`, `down`. Add `-v` to `down` only when you intend to delete the named volumes too.',
+          'Day-to-day from the directory that holds the file: **`docker compose up -d`**, **`ps`**, **`logs -f`**, **`down`**. Add **`-v`** to `down` only when you intend to delete named volumes too — that trap returns at the end of this post.',
         ],
       },
       {
         id: 'depends-healthy',
         title: 'Start order: waiting for healthy',
         body: [
-          'Plain **`depends_on`** only waits until the dependency **container has started** — not until the app inside is ready. The API can boot while the database is still initializing and fail its first connections.',
-          'Pair `depends_on` with **`condition: service_healthy`** and a **HEALTHCHECK** on the dependency (B3). Compose then waits until the probe passes before starting the dependent service.',
+          'Plain **`depends_on: [notes-db]`** only waits until the **container has started** — not until Postgres inside is ready. `web` boots, opens a connection, and fails while `notes-db` is still initializing — the left side of **Figure 7.2**.',
+          'Pair `depends_on` with **`condition: service_healthy`** and a **HEALTHCHECK** on `notes-db` (B3 / **Figure 3.2**). Compose then waits until the probe is green before starting `web` — the right side of **Figure 7.2**.',
         ],
         figure: {
           animation: 'docker-depends-healthy',
           imageAlt:
-            'Left: plain depends_on — app starts while DB boots and errors. Right: service_healthy — app waits until the probe is green.',
+            'Left: plain depends_on — web starts while notes-db boots and connection errors. Right: service_healthy — web waits until the probe is green.',
           caption:
-            'Plain depends_on waits for start. `service_healthy` waits for the probe.',
+            'Figure 7.2 — Plain depends_on waits for start. `service_healthy` waits for the probe.',
+        },
+        after: [
+          '**Figure 7.2** only works if the dependency has a real probe. A HEALTHCHECK that always exits 0 is theatre — `web` will still race a database that is not ready.',
+        ],
+        callout: {
+          kind: 'idea',
+          title: 'Healthy means the app answers',
+          body: [
+            'Reuse the B3 lesson: the probe must exercise what `web` needs from `notes-db` (accept connections, not merely “process up”). Otherwise `service_healthy` is the same race as plain `depends_on`.',
+          ],
         },
       },
       {
         id: 'overrides-and-env',
         title: 'Dev and prod from one base file',
         body: [
-          'Compose merges files. Keep a base `compose.yaml`, then a `compose.override.yaml` for local binds and debug ports, or an explicit `compose.prod.yaml` you pass with `-f`. **Profiles** gate optional services (`docker compose --profile debug up`). **Interpolation** pulls from a `.env` file next to the compose file for image tags and host ports — still not a place for production secrets.',
+          'Keep one **`compose.yaml`** for the shared shape of `web` and `notes-db`. Layer environment differences on top instead of forking the whole file — **Figure 7.3**:',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. Override files:** `compose.override.yaml` for local binds and debug ports (Compose loads it automatically), or an explicit `compose.prod.yaml` you pass with `-f`.',
+          '**b. Profiles:** Gate optional services — `docker compose --profile debug up` starts a debug sidecar only when you ask.',
+          '**c. `.env` interpolation:** A `.env` next to the compose file fills `${IMAGE_TAG}` and host ports. Still not a vault for production secrets (B4).',
         ],
         figure: {
           animation: 'docker-compose-merge',
           animate: false,
           imageAlt:
-            'Base compose.yaml plus a prod override merge into the effective config Compose runs.',
+            'Base compose.yaml with web and notes-db plus a prod override merge into the effective config Compose runs.',
           caption:
-            'Base file + override merge into the effective config.',
+            'Figure 7.3 — Base file + override merge into the effective config.',
+        },
+        code: {
+          language: 'bash',
+          code: `docker compose up -d                         # base + local override if present
+docker compose -f compose.yaml -f compose.prod.yaml up -d  # explicit prod merge
+docker compose --profile debug up -d          # optional debug services too`,
         },
         callout: {
           kind: 'warn',
           title: '`down -v` deletes volumes',
           body: [
-            '`docker compose down` stops and removes containers and the default network. Add `-v` and named volumes go too. Use it when you mean to wipe data — not as everyday cleanup.',
+            '**`docker compose down`** stops and removes containers and the default network. Add **`-v`** and named volumes such as `notes-data` go too. Use it when you mean to wipe data — not as everyday cleanup.',
           ],
         },
       },
@@ -1074,14 +1194,14 @@ docker run -d --name db --network appnet notes-db:1.2
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'The stack runs as a unit on one host. Next is sharing images through a **registry**: tags that move, digests that do not, and rolling back by running a known-good image again.',
+          'The stack runs as a unit on one host (**Figure 7.1**–**7.3**). Next is sharing `my-api:v1.4` through a **registry**: tags that move, digests that do not, and rolling back by running a known-good image again.',
         ],
       },
     ],
     takeaways: [
-      'Compose turns services, networks, and volumes into **one reviewed file**.',
+      'Compose turns `web`, `notes-db`, networks, and volumes into **one reviewed file**.',
       'Use **`depends_on` + `service_healthy`** so dependents wait for a real ready signal.',
-      'Merge **overrides** / **profiles** for dev vs prod instead of forking the whole file.',
+      'Merge **overrides** / **profiles** / **`.env`** for dev vs prod instead of forking the whole file.',
       '`down -v` deletes volumes — treat it as intentional data loss.',
     ],
     relatedLabsIntro:
@@ -1110,57 +1230,83 @@ docker run -d --name db --network appnet notes-db:1.2
     showBlogStamp: true,
     gatedByChallengeId: 'docker-17-push-and-pin-with-a-private-registry',
     lede:
-      'An image on one machine helps only that machine. A **registry** is how teams share images; **tags** are how humans point at them; **digests** are how machines pin exact bytes. This post is push and pull, why tags move, and how rollback is just running a known-good image again.',
+      'B7 runs `web` and `notes-db` as a unit on one host. An image that only lives on that host helps only that host. A **registry** is how the team shares `my-api:v1.4`; **tags** are how humans point at builds; **digests** are how machines pin exact bytes. This post is push and pull, why tags move (**Figure 8.1**), and how rollback is just running a known-good image again (**Figure 8.2**).',
     sections: [
       {
         id: 'what-a-registry-is',
         title: 'What a registry is',
         body: [
-          'A registry stores image layers and metadata so any engine that can authenticate can **pull** them. Docker Hub is the default public one; companies run private registries for their own images. The name you type — `registry.example.com/team/my-api:v4.2.0` — is host, namespace, repository, and tag.',
+          'A registry stores image layers and metadata so any engine that can authenticate can **pull** them. Docker Hub is the default public one; companies run private registries for their own images. The name you type is four pieces glued together:',
+        ],
+        bulletsAs: 'letters',
+        bullets: [
+          '**a. Host:** `registry.example.com` (omit it and Docker assumes Docker Hub).',
+          '**b. Namespace:** `team` — who owns the repository.',
+          '**c. Repository:** `my-api` — the image name.',
+          '**d. Tag:** `v1.4` — a human label after the colon.',
         ],
         code: {
           language: 'bash',
-          code: `docker tag my-api:v4.2.0 registry.example.com/team/my-api:v4.2.0
-docker push registry.example.com/team/my-api:v4.2.0
-docker pull registry.example.com/team/my-api:v4.2.0`,
+          code: `docker login registry.example.com            # private registry first
+docker tag my-api:v1.4 registry.example.com/team/my-api:v1.4
+docker push registry.example.com/team/my-api:v1.4
+docker pull registry.example.com/team/my-api:v1.4`,
         },
         after: [
-          'Private registries need `docker login` first. Treat the credentials like any other deploy secret.',
+          'Treat login credentials like any other deploy secret (B4). Once `my-api:v1.4` is in the registry, any host that can pull can start `web` from the same bytes — until someone moves the tag.',
         ],
       },
       {
         id: 'tags-vs-digests',
         title: 'Tags move; digests do not',
         body: [
-          'A **tag** is a movable pointer. Push a new build as `v4.2.0` again and the tag now means different bytes. **`latest`** is only the default tag name — not a promise of newest or best.',
-          'A **digest** (`sha256:…`) identifies exact content. Pinning by digest means every pull gets the same layers until you deliberately change the pin. Release habits that age well: immutable version tags (`v4.2.0`), never deploy `latest`, keep the previous digest around for rollback.',
+          'A **tag** is a movable pointer. Build A ships as `my-api:v1.4`. Next week you push Build B under the **same** tag. The word `v1.4` now means different bytes — the left side of **Figure 8.1**. **`latest`** is only the default tag name — not a promise of newest or best.',
+          'A **digest** (`sha256:9f3c…`) identifies exact content. Pinning by digest means every pull gets Build A until you deliberately change the pin — the right side of **Figure 8.1**.',
         ],
         figure: {
           animation: 'docker-tag-vs-digest',
           imageAlt:
-            'Re-pushing moves tag v2 to new bytes while the digest stays pinned to the original image.',
+            'Re-pushing moves tag v1.4 from build A to build B while the digest stays pinned to build A.',
           caption:
-            'Re-push moves the tag. The digest still names the original bytes.',
+            'Figure 8.1 — Re-push moves the tag. The digest still names the original bytes.',
         },
+        code: {
+          language: 'bash',
+          code: `docker pull registry.example.com/team/my-api:v1.4
+docker image inspect --format '{{.RepoDigests}}' \\
+  registry.example.com/team/my-api:v1.4       # record sha256:… at release
+# pin exact bytes later:
+# docker pull registry.example.com/team/my-api@sha256:9f3c…`,
+        },
+        after: [
+          'Release habits that age well: immutable version tags (`v1.4`, then `v1.5` — do not reuse), never deploy `latest`, and keep the previous digest around for the next section.',
+        ],
       },
       {
         id: 'rollback',
         title: 'Rollback is run the previous image',
         body: [
-          'When a bad release is live, you do not “undo” a container in place. You point the service at the **previous known-good image** (by tag you still trust, or better by digest) and replace the containers. Traffic recovers when the old bits are running again.',
+          'Ship `v1.5`, put it on `web`, and errors spike. You do not “undo” the container in place. You point the service at the **previous known-good image** — better by the digest you recorded for `v1.4` — and replace the container. Traffic recovers when the old bits are running again — **Figure 8.2**.',
         ],
         figure: {
           animation: 'docker-rollback',
           imageAlt:
-            'Bad v3 running, then repoint to v2 digest, containers replaced, traffic recovers.',
+            'Bad v1.5 running on web, then repoint to v1.4 digest, replace web, traffic recovers.',
           caption:
-            'Bad release → repoint to a known-good digest → replace containers.',
+            'Figure 8.2 — Bad release → pin a known-good digest → replace `web`.',
+        },
+        code: {
+          language: 'bash',
+          code: `docker pull registry.example.com/team/my-api@sha256:9f3c…  # known-good v1.4
+docker rm -f web
+docker run -d --name web \\
+  registry.example.com/team/my-api@sha256:9f3c…            # replace, do not patch`,
         },
         callout: {
-          kind: 'tip',
+          kind: 'idea',
           title: 'Keep the previous digest',
           body: [
-            'If every deploy overwrites the only tag you have, rollback has nowhere to go. Record the digest you shipped (CI output, release notes) so the previous good image is one pull away.',
+            'If every deploy overwrites the only tag you have, rollback has nowhere to go (**Figure 8.1**). Record the digest you shipped (CI output, release notes) so the previous good image is one pull away (**Figure 8.2**).',
           ],
         },
       },
@@ -1168,7 +1314,7 @@ docker pull registry.example.com/team/my-api:v4.2.0`,
         id: 'what-next',
         title: 'What comes next',
         body: [
-          'Images move safely between machines. Next is living on a **shared host**: restart policies that match the job, memory and CPU limits so one container cannot starve the others, and hardening beyond non-root.',
+          'Images move safely between machines (**Figure 8.1**, **Figure 8.2**). Next is living on a **shared host**: restart policies that match the job, memory and CPU limits so one container cannot starve the others, and hardening beyond non-root.',
         ],
       },
     ],

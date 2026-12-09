@@ -8,7 +8,7 @@ Docs: [Published ports](https://docs.docker.com/engine/network/port-publishing/)
 
 ```bash
 docker ps --format 'table {{.Names}}\t{{.Ports}}'
-# payment-handler        0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+# kitchen        0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
 # notification-service   0.0.0.0:8090->8080/tcp, ...
 docker port notification-service
 hostname -I                          # the box's own address
@@ -22,15 +22,15 @@ curl http://$(hostname -I | awk '{print $1}'):8000/health   # payments, open to 
 Ports are fixed when a container is created, so recreate the two that are wrong:
 
 ```bash
-docker rm -f payment-handler notification-service
-docker run -d --name payment-handler --network orders-net devsetu/payment-handler:v1.1
+docker rm -f kitchen notification-service
+docker run -d --name kitchen --network orders-net devsetu/kitchen:v1.1
 docker run -d --name notification-service --network orders-net \
   -p 127.0.0.1:8090:8080 devsetu/notification-service:v1.1
 ```
 
-- **payment-handler**: no `-p` at all. order-svc reaches it as `payment-handler:8000` over `orders-net`; nothing else needs it.
+- **kitchen**: no `-p` at all. dispatch reaches it as `kitchen:8000` over `orders-net`; nothing else needs it.
 - **notification-service**: `127.0.0.1:` binds the published port to the loopback interface only. Admins on the box can use it; other machines can't.
-- **order-svc** keeps `-p 8080:8000`: it's the one service customers call.
+- **dispatch** keeps `-p 8080:8000`: it's the one service customers call.
 
 ## Check from both sides
 
@@ -39,7 +39,7 @@ IP=$(hostname -I | awk '{print $1}')
 curl -s -o /dev/null -w '%{http_code}\n' http://$IP:8080/health      # 200
 curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://$IP:8090/health   # 000: refused
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/health # 200
-docker exec order-svc python -c "import urllib.request as u; print(u.urlopen('http://payment-handler:8000/health').read())"
+docker exec dispatch python -c "import urllib.request as u; print(u.urlopen('http://kitchen:8000/health').read())"
 ```
 
 This is the same idea as a Kubernetes Service type: `ClusterIP` (internal only) for most services, `NodePort` / `LoadBalancer` for the few that face users.

@@ -1,43 +1,19 @@
-# Solution — Fast Rebuilds and a Clean Image
+# Solution — Fast Rebuilds for Dispatch
 
 Two problems with one cause: `COPY . .` copies **everything** in the folder, before anything else.
 
-- **Slow:** every edit to `app.py` changes that `COPY` layer, so every layer after it (including `pip install`) runs again.
-- **Dirty:** `.git`, logs, tests, bytecode and `.env` (with a live payment key!) end up inside the image, where anyone who pulls it can read them.
-
-Docs: [.dockerignore](https://docs.docker.com/build/concepts/context/#dockerignore-files) · [Build cache](https://docs.docker.com/build/cache/)
-
-## See the problem
+## 1. See the problem
 
 ```bash
-cd ~/order-svc
-ls -A                                   # .env .git logs tests __pycache__ wheels ...
-du -sh .git logs
-docker build -t quickbyte/order-svc:1.5 .      # "transferring context: 9MB"
-docker run --rm --entrypoint ls quickbyte/order-svc:1.5 -A /app
-docker run --rm --entrypoint cat quickbyte/order-svc:1.5 /app/.env   # the key, leaked
+cd ~/dispatch
+ls -A
+docker build -t quickbyte/dispatch:1.4 .
+docker run --rm --entrypoint ls quickbyte/dispatch:1.4 -A /app
 ```
 
-## .dockerignore
+## 2. Rewrite the Dockerfile
 
-```bash
-nano ~/order-svc/.dockerignore
-```
-
-```text
-.git
-.env
-logs
-tests
-__pycache__
-*.pyc
-Dockerfile
-.dockerignore
-```
-
-`.dockerignore` filters the **build context**, the files the CLI sends to the builder. Excluded files can't be copied by any instruction, and the context upload gets smaller and faster.
-
-## Reorder the Dockerfile
+Copy and install `requirements.txt` first, then copy only `app.py` so secrets/junk stay out and code edits reuse the pip layer.
 
 ```dockerfile
 FROM python:3.12-slim
@@ -45,32 +21,21 @@ FROM python:3.12-slim
 WORKDIR /app
 
 COPY requirements.txt .
-COPY wheels/ ./wheels/
-RUN pip install --no-cache-dir --no-index --find-links=wheels -r requirements.txt \
-    && rm -rf wheels
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py .
 
-ENV APP_VERSION=v1.5
+ENV APP_VERSION=v1.4
 EXPOSE 8000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "app:app"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
 ```
-
-- Things that rarely change (requirements, wheels, the install) go **first**; the code that changes all the time goes **last**.
-- Copy `app.py` by name: `/app` gets exactly what the app needs.
-- `rm -rf wheels` in the **same** `RUN` keeps the wheels out of the final filesystem.
-
-## Build and prove the cache works
 
 ```bash
-docker build -t quickbyte/order-svc:1.5 ~/order-svc
-docker run --rm --entrypoint ls quickbyte/order-svc:1.5 -A /app      # app.py requirements.txt
-echo '# tweak' >> ~/order-svc/app.py
-docker build --progress=plain -t quickbyte/order-svc:1.5 ~/order-svc 2>&1 | grep -A1 'pip install'
-# #8 CACHED
+docker build -t quickbyte/dispatch:1.4 ~/dispatch
+docker run --rm --entrypoint ls quickbyte/dispatch:1.4 -A /app
+echo '# tweak' >> ~/dispatch/app.py
+docker build --progress=plain -t quickbyte/dispatch:1.4 ~/dispatch 2>&1 | grep -A1 'pip install'
 ```
-
-Docker reuses a layer when its instruction **and everything before it** are unchanged. Only `COPY app.py` and what follows run again: a rebuild in about a second.
 
 Then **Submit**.

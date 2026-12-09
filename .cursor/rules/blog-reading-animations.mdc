@@ -1,0 +1,61 @@
+---
+description: Content and design rules for blog reading animations, modeled on What a Container Really Is
+globs: frontend/src/components/*ReadingAnims.tsx,frontend/src/constants/*Readings*.ts
+alwaysApply: false
+---
+
+# Blog reading animations
+
+Apply when adding or editing a figure in a track blog. The model is **What a Container Really Is**: `docker-drift-vs-image`, `docker-container-process`, `docker-vm-vs-container`, `docker-run-under-the-hood`. Track voice, figure counts, and lab-name bans stay in that track's blog rule.
+
+## Place
+
+- Section order is prose, then the figure, then one short "so what" paragraph.
+- Give a section a figure only when it has a picture-shaped idea. Attribute comparisons (image vs container, a tool map) are tables.
+
+## One idea, two shapes
+
+- **Asymmetry.** Bad vs good, or before vs after, split by a `VS` pivot. Example: three hand-built machines each drift a different layer, vs one image landing on all three.
+- **Journey or reveal.** Numbered stops light in order (`docker run`: client → engine → registry → host), or a familiar object opens onto hidden facts (host `ps` → "from inside" → files, network, processes, limits).
+- One idea per figure. The thesis names the two poles; the picture proves them. The figure does not introduce the next section.
+
+## Copy inside the figure
+
+- **Thesis** (inside the figure, centered): one or two short sentences. Bold the two poles. Everyday words. "`docker run` is a request. The **engine** pulls, creates and starts."
+- **Caption** (under the figure, in the reading): one concrete sentence of the same lesson. No new idea.
+- **Alt text:** the finished frame — both sides, or the full sequence — so the lesson survives with motion off.
+- **Comparison panel:** kicker (2–5 words), the picture, one-line footnote of the consequence. `VS` sits between the panels.
+- **Journey:** a start chip (the command), then stops. Each stop is a number, a role, the real program name, and one status line. The result chip appears after the last stop (`PID 1 · my-api running` and the printed ID). A conditional stop is dashed (the registry, because the pull happens only when the image is missing).
+- **Reveal:** the familiar object, an arrow labeled with the viewpoint change (`from inside`), then rows of jargon chip + plain label + concrete value. The footnote names the real term after the picture has shown it ("Namespaces give the private views · cgroups set the limits").
+- Labels are values the prose just used: `python 3.13` vs `3.12`, host PID `48213` vs inside `PID 1`, `~30 s` vs `~0.3 s`, `my-api:v4.2.0`. Keep the same nouns across the post. Generic names, never the lab plot or grader values.
+- Jargon is a small chip (`mount ns`). The row sentence is plain ("Files · `/` comes from the image").
+- No paragraphs inside the figure. Kickers, rows, and status lines are one line each.
+
+## Design
+
+- Dark primer and brand green, same as Git. Design width about 720–780px (`--gm-design-w`).
+- **Red** is the problem: drifted layer, guest OS, slow boot, the "before" panel border (`#fecaca` on `rgba(248, 113, 113)`).
+- **Green** is the answer: packed image, fence, shared kernel, fast boot, result chip (`#6ee7b7`, `#a7f3d0`, `#34d399`).
+- **Amber** only for a third kind of fact. The cgroup limit is not another namespace, so its pill is `#fcd34d`.
+- Bold in the thesis is near-white (`#ecfdf5`). Green stays on objects in the picture.
+- Monospace for artifacts only: versions, PIDs, commands, image names, container IDs.
+- Panels are ~14px radius, near-black fill, hairline border. A dashed border means a fence or "not always." A solid green border means the artifact or the result.
+- Narrow (≤720px): the comparison stacks, a sideways arrow turns down, four stops wrap to 2×2, and a traveling packet hides. The numbers still carry the order.
+
+## Motion
+
+- The stylesheet without animation is the finished lesson: drifted rows already red, every reveal row visible, boot bars full, every stop and the result on screen.
+- Keyframes run only under `.{track}-motion:not(.git-motion--still)`. The shell is `git-motion` plus the track class (`docker-motion`, `linux-motion`, …). Still mode adds `git-motion--still`.
+- One shared duration per figure (about 6–12s). Stagger with `animation-delay` or keyframe percentages so the loop stays in step.
+- Motion is the teaching event, in order: each machine drifts a different layer, then the image drops and lands; the fence draws, then each private view slides in; the slow bar crawls while the fast bar finishes early and sits done; a packet crosses and stops light as it arrives.
+- Panels stay visible the whole loop. Do not put `gm-phase-*` on a whole panel.
+
+## Examples
+
+```text
+❌ Thesis: "Diagram of Docker architecture." Caption introduces registries for the first time.
+✅ Thesis: "A VM boots a guest kernel. A container shares the host kernel." Caption: "A VM boots a whole operating system; a container just starts a process on the kernel that is already running."
+
+❌ Base CSS sets opacity: 0 and the loop fades the whole card out.
+✅ Base CSS shows the finished frame. Only the drifted row, the fence, or the current stop changes, on one shared clock.
+```

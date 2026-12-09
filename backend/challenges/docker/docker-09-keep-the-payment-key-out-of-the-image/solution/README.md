@@ -1,4 +1,6 @@
-# Solution — Keep the Payment Key Out of the Image
+# Solution — Keep the Kitchen Key Out of the Image
+
+Record discovered values in the **Investigation** tab. Do not write them to a file.
 
 Two common ways to leak a secret with Docker:
 
@@ -12,20 +14,20 @@ Docs: [Secrets in Compose](https://docs.docker.com/compose/how-tos/use-secrets/)
 ## Find the leak
 
 ```bash
-docker images quickbyte/payment-handler
-docker history --no-trunc quickbyte/payment-handler:1.1-hotfix | grep -i key
-docker image inspect -f '{{json .Config.Env}}' quickbyte/payment-handler:1.1-hotfix
-docker image inspect -f '{{json .Config.Env}}' quickbyte/payment-handler:1.1-hotfix \
-  | jq -r '.[]' | sed -n 's/^PAYMENT_API_KEY=//p' > ~/answers/leaked-key
-docker rmi quickbyte/payment-handler:1.1-hotfix
+docker images quickbyte/kitchen
+docker history --no-trunc quickbyte/kitchen:1.1-hotfix | grep -i key
+docker image inspect -f '{{json .Config.Env}}' quickbyte/kitchen:1.1-hotfix
+docker image inspect -f '{{json .Config.Env}}' quickbyte/kitchen:1.1-hotfix \
+  | jq -r '.[]' | sed -n 's/^PAYMENT_API_KEY=//p'
+docker rmi quickbyte/kitchen:1.1-hotfix
 ```
 
-In real life: **revoke the key** with the payment provider first. Deleting the image doesn't help if it was ever pushed to a registry.
+Paste the key into Investigation. In real life: **revoke the key** with the payment provider first. Deleting the image doesn't help if it was ever pushed to a registry.
 
 ## Lock down the key file
 
 ```bash
-cd ~/payments
+cd ~/kitchen
 ls -l secrets/            # -rw-r--r--: every user on the box can read it
 chmod 600 secrets/payment_api_key.txt
 ```
@@ -34,8 +36,8 @@ chmod 600 secrets/payment_api_key.txt
 
 ```yaml
 services:
-  payment-handler:
-    image: devsetu/payment-handler:v1.1
+  kitchen:
+    image: quickbyte/kitchen:v1.1
     restart: unless-stopped
     secrets:
       - payment_api_key
@@ -53,8 +55,8 @@ secrets:
 
 ```bash
 docker compose up -d
-docker compose exec payment-handler cat /run/secrets/payment_api_key     # the key
-docker inspect $(docker compose ps -q payment-handler) | grep -c pk_live  # 0
+docker compose exec kitchen cat /run/secrets/payment_api_key     # the key
+docker inspect $(docker compose ps -q kitchen) | grep -c pk_live  # 0
 ```
 
 Keep `secrets/` out of git (`.gitignore`) and out of builds (`.dockerignore`).

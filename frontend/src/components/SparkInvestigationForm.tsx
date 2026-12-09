@@ -2619,118 +2619,148 @@ const LINUX_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
   },
 };
 
-/** Docker order-box labs — Investigation tab + ~/answers grade path (same as Linux). */
+/** Docker dispatch labs — Investigation tab (Submit writes ~/answers for the grader). */
 const DOCKER_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
   'docker-00-first-container-on-the-order-box': {
     intro:
-      'Use Docker in the terminal, then record what you found. Values differ every session — copy what is on your machine. Incomplete Investigation fails on Submit.',
+      'Use version, image listing, logs, and docker run — then record what you found here. Values differ every session. Incomplete Investigation fails on Submit.',
     steps: [
       {
-        id: 'engine',
-        title: 'Engine',
-        blurb: 'Docker Engine (Server) version on this host.',
-        fieldKeys: ['docker-version'],
+        id: 'cli',
+        title: 'Version and images',
+        blurb: 'Engine version and alpine:3.20 image ID from the image list.',
+        fieldKeys: ['docker-version', 'alpine-image-id'],
       },
       {
         id: 'batch',
-        title: 'old-batch',
-        blurb: 'Batch ID from the stopped old-batch container logs.',
-        fieldKeys: ['batch-id'],
+        title: 'dummy-1',
+        blurb: 'Last processed batch from the intern’s stopped dummy-1 logs.',
+        fieldKeys: ['last-batch'],
+      },
+      {
+        id: 'run',
+        title: 'scratchpad',
+        blurb: 'Container ID after you docker run scratchpad.',
+        fieldKeys: ['scratchpad-id'],
       },
     ],
     fields: [
       {
-        section: 'Engine',
+        section: 'Version and images',
         key: 'docker-version',
         label: 'Docker Engine (Server) version',
-        hint: 'From docker version — the Server line, e.g. 29.1.0. Not the Client version.',
+        hint: 'Engine / Server version on this host — not the Client version.',
       },
       {
-        section: 'old-batch',
-        key: 'batch-id',
-        label: 'Batch ID from old-batch logs',
-        hint: 'Value after BATCH-ID: only, e.g. B-1234-ABCD.',
+        section: 'Version and images',
+        key: 'alpine-image-id',
+        label: 'Image ID for alpine:3.20',
+        hint: 'From the image listing (docker images / docker image ls). Short ID is fine.',
+      },
+      {
+        section: 'dummy-1',
+        key: 'last-batch',
+        label: 'Last processed batch',
+        hint: 'From docker logs dummy-1 — the batch id on the last “processed batch …” line, e.g. B-1234-ABCD.',
+      },
+      {
+        section: 'scratchpad',
+        key: 'scratchpad-id',
+        label: 'scratchpad container ID',
+        hint: 'From the container listing after docker run (docker ps). Short ID is fine.',
       },
     ],
   },
   'docker-01-run-order-processor-in-a-container': {
     intro:
-      'Run order-svc in the terminal, place the test order, then record what you found. Values differ every session. Incomplete Investigation fails on Submit.',
+      'Bring up dispatch v1.0, place the test job, then record what you found here. Values differ every session. Incomplete Investigation fails on Submit.',
     steps: [
       {
-        id: 'order',
-        title: 'Test order',
-        blurb: 'order_id returned by the POST /orders call.',
-        fieldKeys: ['order-id'],
+        id: 'health',
+        title: 'Health',
+        blurb: 'Version from GET /health on port 8080.',
+        fieldKeys: ['health-version'],
       },
       {
-        id: 'user',
-        title: 'App user',
-        blurb: 'User name the app process runs as inside the container.',
-        fieldKeys: ['app-user'],
+        id: 'order',
+        title: 'Test job',
+        blurb: 'order_id returned by the POST /orders call.',
+        fieldKeys: ['order-id'],
       },
     ],
     fields: [
       {
-        section: 'Test order',
+        section: 'Health',
+        key: 'health-version',
+        label: 'Version from GET /health',
+        hint: 'Just the version string, e.g. v1.0.',
+      },
+      {
+        section: 'Test job',
         key: 'order-id',
         label: 'order_id from POST /orders',
         hint: 'Just the ID, e.g. ORD-1A2B3C4D — not the whole JSON.',
-      },
-      {
-        section: 'App user',
-        key: 'app-user',
-        label: 'User inside the container',
-        hint: 'Username only from inside order-svc (docker exec …).',
       },
     ],
   },
   'docker-02-inspect-and-manage-payment-handler': {
     intro:
-      'Inspect the containers in the terminal, then record merchant ID, IP, and settlement exit code here. Copy the receipt file on the machine. Values differ every session. Incomplete Investigation fails on Submit.',
+      'Capture the evidence from Kitchen and shift-close, then record Kitchen’s current IP after the restart.',
     steps: [
       {
-        id: 'payment',
-        title: 'payment-handler',
-        blurb: 'Merchant account and container IP.',
-        fieldKeys: ['merchant-id', 'payment-ip'],
+        id: 'kitchen',
+        title: 'Kitchen snapshot',
+        blurb: 'Record the configured report format and the shift-report staging file before restarting kitchen.',
+        fieldKeys: ['report-format', 'report-input'],
       },
       {
-        id: 'settlement',
-        title: 'settlement-job',
-        blurb: 'Exit code before you remove the container.',
-        fieldKeys: ['settlement-exit-code'],
+        id: 'shift',
+        title: 'Failed shift-close job',
+        blurb: 'Record the exit code while the stopped container is still on the host.',
+        fieldKeys: ['shift-exit-code'],
+      },
+      {
+        id: 'handoff',
+        title: 'Next-shift handoff',
+        blurb: 'Restart kitchen for next-shift hygiene (do not re-run shift-close), record its IP, then remove the failed job.',
+        fieldKeys: ['kitchen-ip'],
       },
     ],
     fields: [
       {
-        section: 'payment-handler',
-        key: 'merchant-id',
-        label: 'MERCHANT_ID',
-        hint: 'Value of MERCHANT_ID in payment-handler’s environment.',
+        section: 'Kitchen snapshot',
+        key: 'report-format',
+        label: 'Report format (REPORT_FORMAT)',
+        hint: 'Copy just the value of REPORT_FORMAT from kitchen’s environment.',
       },
       {
-        section: 'payment-handler',
-        key: 'payment-ip',
-        label: 'Container IP address',
-        hint: 'payment-handler’s IP from docker inspect.',
+        section: 'Kitchen snapshot',
+        key: 'report-input',
+        label: 'Shift-report input',
+        hint: 'Exact contents of /tmp/shift-report-input.txt inside kitchen — what shift-close would read.',
       },
       {
-        section: 'settlement-job',
-        key: 'settlement-exit-code',
+        section: 'Failed shift-close job',
+        key: 'shift-exit-code',
         label: 'Exit code',
-        hint: 'Digits only — how settlement-job stopped.',
+        hint: 'Enter the numeric exit code from the stopped shift-close container.',
+      },
+      {
+        section: 'Next-shift handoff',
+        key: 'kitchen-ip',
+        label: 'Container IP address',
+        hint: 'Use kitchen’s container IP after the restart, not the host IP.',
       },
     ],
   },
   'docker-09-keep-the-payment-key-out-of-the-image': {
     intro:
-      'Find the key baked into the hotfix image, then record it here. Lock down the secret and Compose on the machine. Values differ every session. Incomplete Investigation fails on Submit.',
+      'Find the key baked into the hotfix kitchen image, then record it here. Lock down the secret and Compose on the machine. Values differ every session. Incomplete Investigation fails on Submit.',
     steps: [
       {
         id: 'leak',
         title: 'Leaked key',
-        blurb: 'API key baked into quickbyte/payment-handler:1.1-hotfix.',
+        blurb: 'API key baked into quickbyte/kitchen:1.1-hotfix.',
         fieldKeys: ['leaked-key'],
       },
     ],
@@ -3327,11 +3357,33 @@ export function emptyInvestigation(challengeId: string): Record<string, string> 
   return value;
 }
 
-export function investigationComplete(value: Record<string, string>): boolean {
+/** Only current spec keys count — leftover keys from an older form revision must not block Submit. */
+export function investigationComplete(
+  value: Record<string, string>,
+  spec?: SparkInvestigationSpec | null,
+): boolean {
+  const keys = spec?.fields?.map((field) => field.key);
+  if (keys && keys.length > 0) {
+    return keys.every((key) => String(value[key] || '').trim() !== '');
+  }
   const fields = Object.values(value);
   // Labs with no Investigation fields (empty-state tab) are complete by default.
   if (fields.length === 0) return true;
   return fields.every((field) => field.trim() !== '');
+}
+
+/** Drop unknown keys so Submit / ~/answers match the current Investigation form. */
+export function pruneInvestigation(
+  value: Record<string, string>,
+  spec?: SparkInvestigationSpec | null,
+): Record<string, string> {
+  const keys = spec?.fields?.map((field) => field.key);
+  if (!keys || keys.length === 0) return { ...value };
+  const next: Record<string, string> = {};
+  keys.forEach((key) => {
+    next[key] = String(value[key] ?? '');
+  });
+  return next;
 }
 
 export function loadInvestigation(challengeId: string): Record<string, string> {
@@ -3351,7 +3403,8 @@ export function loadInvestigation(challengeId: string): Record<string, string> {
 
 export function saveInvestigation(challengeId: string, value: Record<string, string>): void {
   try {
-    sessionStorage.setItem(`devlabs.investigation.${challengeId}`, JSON.stringify(value));
+    const pruned = pruneInvestigation(value, sparkInvestigation(challengeId));
+    sessionStorage.setItem(`devlabs.investigation.${challengeId}`, JSON.stringify(pruned));
   } catch {
     /* the form still works for this page load */
   }

@@ -186,6 +186,8 @@ const STATEMENTS: string[] = [
      source        TEXT,
      created_at    BIGINT NOT NULL
    )`,
+  // Enrollment was prototyped then pulled; drop if a local migrate created it.
+  `DROP TABLE IF EXISTS subtrack_enrollments`,
 
   // Paper of the Month: an admin picks a paper from the pool; the latest pick is current.
   `ALTER TABLE IF EXISTS weekly_paper_picks RENAME TO monthly_paper_picks`,

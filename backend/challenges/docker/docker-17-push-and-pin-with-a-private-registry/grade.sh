@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
-repo=quickbyte/order-svc
+repo=quickbyte/dispatch
 ref=localhost:5000/$repo
 accept='application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json'
 
@@ -39,4 +39,4 @@ container_exists op-pinned || fail "no container named op-pinned"
 [[ "$(box_json http://127.0.0.1:8087/health .status)" == ok ]] || fail "http://127.0.0.1:8087/health doesn't answer"
 ok "op-pinned runs the exact image by digest"
 
-pass "order-svc is published to the private registry and deployed by digest"
+pass "dispatch is published to the private registry and deployed by digest"

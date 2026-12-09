@@ -1,6 +1,7 @@
 import React from 'react';
 import MarkdownProse from './MarkdownProse';
 import { ShowspotErmDiagram } from './ShowspotErmDiagram';
+import { blogReferencesForLab } from '../constants/labBlogReferences';
 import type { ChallengePublic, ChallengeFull } from '../types/domain';
 
 export type ProblemStatementTab =
@@ -321,6 +322,7 @@ export default function ProblemStatement({
 }: ProblemStatementProps): JSX.Element | null {
   if (!challenge) return null;
 
+  const blogRefs = blogReferencesForLab(challenge.id);
   const ps = getPs(challenge);
   const hasLegacyStructured = Boolean(ps.incident || ps.situation);
   const hasBatchStructured = Boolean(
@@ -791,6 +793,26 @@ export default function ProblemStatement({
         </>
       ) : !hasDescription ? (
         <p className="dim" style={{ fontSize: 13 }}>No problem statement available.</p>
+      ) : null}
+
+      {blogRefs.length > 0 ? (
+        <section className="statement-section statement-blog-refs" aria-label="Blog references">
+          <h4>References</h4>
+          <ol className="statement-blog-refs-list">
+            {blogRefs.map((ref) => (
+              <li key={ref.slug}>
+                <a
+                  href={ref.href}
+                  className="statement-blog-refs-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {ref.href}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
       ) : null}
     </div>
   );

@@ -2,8 +2,8 @@
   "id": "docker-04-fast-rebuilds-and-a-clean-image",
   "number": 404,
   "finalized": true,
-  "title": "Fast Rebuilds and a Clean Image",
-  "description": "**SITUATION:**\n\nEvery change to **order-svc** means a slow rebuild: a one-line edit to `app.py` reinstalls every Python package. Worse, security found that the published image contains the team's `.git` history, logs, tests, and a `.env` file with a **live payment key**.\n\n`~/order-svc` is the working copy. Its Dockerfile starts with `COPY . .`, so everything in the folder lands in the image.\n\nWork as `learner`.\n\n**YOUR TASK:**\n\n1. Add `~/order-svc/.dockerignore` so at least `.git`, `.env`, and `logs` stay out of the build.\n2. Reorder the Dockerfile so changing `app.py` does not reinstall dependencies.\n3. Build `quickbyte/order-svc:1.5` with `ENV APP_VERSION=v1.5`. Inside `/app` the image should hold only `app.py` and `requirements.txt`, with flask and gunicorn installed. Then **Submit**.\n",
+  "title": "Fast Rebuilds for Dispatch",
+  "description": "**SITUATION:**\n\nYou already packaged **Dispatch** with a Dockerfile so QA could validate a release. Since then a teammate reworked `~/dispatch/Dockerfile` so their debugging builds would pick up the whole working tree in one shot \u2014 that edited recipe is what sits on this box now, not the packaging you wrote for QA.\n\nThe working tree has grown as well \u2014 logs, tests, and a `.env` holding a **live dispatch token**. Security flagged that this kind of material is showing up inside published images and wants it kept out of anything that ships.\n\nSeparately, engineers are complaining that tiny edits to app code \u2014 with no new packages \u2014 still force a full rebuild that reinstalls every dependency from scratch. Platform wants that pain gone for the next packaging pass.\n\nThey want the cleanup tagged **1.4**.\n\n**YOUR TASK:**\n\n1. Fix what Security flagged so `.env` and `logs` do not land in the image, and rewrite `~/dispatch/Dockerfile` so dependency installs do not run again on ordinary code-only changes.\n2. Build **quickbyte/dispatch:1.4** with `ENV APP_VERSION=v1.4` \u2014 `/app` should hold only `app.py` and `requirements.txt`, with fastapi and uvicorn installed. Then **Submit**.\n",
   "difficulty": "L1",
   "tags": [
     "docker",
@@ -20,14 +20,13 @@
   },
   "problemStatement": {
     "hints": [
-      "You are `learner` on a real Ubuntu host with Docker — `docker` works without `sudo`.",
-      ".dockerignore must exclude .git (and .env, logs) or the image ships history and secrets.",
-      "Copy requirements and install before copying app.py so code edits reuse the pip layer.",
-      "Submit grades .dockerignore, image contents, and cache behaviour. Blog: [Dockerfiles, Layers, and Cache](/play/devops-engineer/docker/read/dockerfiles-layers-and-cache)."
+      "Keep .env and logs out of the published image — Security will fail the build if they show up under /app.",
+      "Install from requirements.txt in a layer that does not change when you only edit app.py.",
+      "Submit grades image contents and whether a code-only rebuild reuses the pip layer. Blog: [Dockerfiles, Layers, and Cache](/play/devops-engineer/docker/read/dockerfiles-layers-and-cache)."
     ],
-    "overview": "Keep secrets out with .dockerignore and reorder layers so app.py edits hit the cache — build 1.5, then Submit.",
-    "brief": "Clean, cache-friendly order-svc image, then Submit.",
-    "solution": "# Solution — Fast Rebuilds and a Clean Image\n\nTwo problems with one cause: `COPY . .` copies **everything** in the folder, before anything else.\n\n- **Slow:** every edit to `app.py` changes that `COPY` layer, so every layer after it (including `pip install`) runs again.\n- **Dirty:** `.git`, logs, tests, bytecode and `.env` (with a live payment key!) end up inside the image, where anyone who pulls it can read them.\n\nDocs: [.dockerignore](https://docs.docker.com/build/concepts/context/#dockerignore-files) · [Build cache](https://docs.docker.com/build/cache/)\n\n## See the problem\n\n```bash\ncd ~/order-svc\nls -A                                   # .env .git logs tests __pycache__ wheels ...\ndu -sh .git logs\ndocker build -t quickbyte/order-svc:1.5 .      # \"transferring context: 9MB\"\ndocker run --rm --entrypoint ls quickbyte/order-svc:1.5 -A /app\ndocker run --rm --entrypoint cat quickbyte/order-svc:1.5 /app/.env   # the key, leaked\n```\n\n## .dockerignore\n\n```bash\nnano ~/order-svc/.dockerignore\n```\n\n```text\n.git\n.env\nlogs\ntests\n__pycache__\n*.pyc\nDockerfile\n.dockerignore\n```\n\n`.dockerignore` filters the **build context**, the files the CLI sends to the builder. Excluded files can't be copied by any instruction, and the context upload gets smaller and faster.\n\n## Reorder the Dockerfile\n\n```dockerfile\nFROM python:3.12-slim\n\nWORKDIR /app\n\nCOPY requirements.txt .\nCOPY wheels/ ./wheels/\nRUN pip install --no-cache-dir --no-index --find-links=wheels -r requirements.txt \\\n    && rm -rf wheels\n\nCOPY app.py .\n\nENV APP_VERSION=v1.5\nEXPOSE 8000\n\nCMD [\"gunicorn\", \"--bind\", \"0.0.0.0:8000\", \"--workers\", \"1\", \"--threads\", \"2\", \"app:app\"]\n```\n\n- Things that rarely change (requirements, wheels, the install) go **first**; the code that changes all the time goes **last**.\n- Copy `app.py` by name: `/app` gets exactly what the app needs.\n- `rm -rf wheels` in the **same** `RUN` keeps the wheels out of the final filesystem.\n\n## Build and prove the cache works\n\n```bash\ndocker build -t quickbyte/order-svc:1.5 ~/order-svc\ndocker run --rm --entrypoint ls quickbyte/order-svc:1.5 -A /app      # app.py requirements.txt\necho '# tweak' >> ~/order-svc/app.py\ndocker build --progress=plain -t quickbyte/order-svc:1.5 ~/order-svc 2>&1 | grep -A1 'pip install'\n# #8 CACHED\n```\n\nDocker reuses a layer when its instruction **and everything before it** are unchanged. Only `COPY app.py` and what follows run again: a rebuild in about a second.\n\nThen **Submit**.\n",
+    "overview": "Security wants secrets and junk out of Dispatch images; platform wants code-only edits to stop forcing full dependency reinstalls — ship 1.4, then Submit.",
+    "brief": "Keep secrets out of the image and stop code-only rebuilds from reinstalling packages, then Submit.",
+    "solution": "# Solution \u2014 Fast Rebuilds for Dispatch\n\nTwo problems with one cause: `COPY . .` copies **everything** in the folder, before anything else.\n\n## 1. See the problem\n\n```bash\ncd ~/dispatch\nls -A\ndocker build -t quickbyte/dispatch:1.4 .\ndocker run --rm --entrypoint ls quickbyte/dispatch:1.4 -A /app\n```\n\n## 2. Rewrite the Dockerfile\n\nCopy and install `requirements.txt` first, then copy only `app.py` so secrets/junk stay out and code edits reuse the pip layer.\n\n```dockerfile\nFROM python:3.12-slim\n\nWORKDIR /app\n\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\n\nCOPY app.py .\n\nENV APP_VERSION=v1.4\nEXPOSE 8000\n\nCMD [\"uvicorn\", \"app:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]\n```\n\n```bash\ndocker build -t quickbyte/dispatch:1.4 ~/dispatch\ndocker run --rm --entrypoint ls quickbyte/dispatch:1.4 -A /app\necho '# tweak' >> ~/dispatch/app.py\ndocker build --progress=plain -t quickbyte/dispatch:1.4 ~/dispatch 2>&1 | grep -A1 'pip install'\n```\n\nThen **Submit**.\n",
     "idLabel": "04",
     "theory": ""
   },
@@ -44,5 +43,5 @@
     }
   },
   "visibleTo": "users",
-  "tokens": 10
+  "tokens": 5
 }

@@ -1,15 +1,19 @@
-# Solution — Open TravelBuddy to the Browser
+# Solution — CORS (Python)
 
-## CORS
+In `scorecard-service/main.py`, build CORS headers from the request `Origin`:
 
-Allow only `http://localhost:5173`, with credentials. Handle OPTIONS preflight for the methods and headers the frontend sends. Deny other origins. Never combine `*` with `Access-Control-Allow-Credentials: true`.
+```python
+def _cors_headers(self) -> dict | None:
+    origin = self.headers.get("Origin") or ""
+    if origin != FAN_ORIGIN:
+        return None
+    return {
+        "Access-Control-Allow-Origin": FAN_ORIGIN,
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Vary": "Origin",
+    }
+```
 
-## Problem Details
-
-Every error response:
-
-- `Content-Type: application/problem+json`
-- Body fields: `type`, `title`, `status`, `detail`, `code`
-- Stable codes such as `name_empty`, `trip_not_found`, `empty_date`, `duplicate_date`
-
-Route domain errors through one helper. Override framework validation / 404 / 405 handlers so they use the same shape. Include CORS headers on those error responses.
+Only attach these headers when the origin matches. Never return `*`.

@@ -345,7 +345,9 @@ export function ReadingSection({
       })}
       {section.table ? <ReadingTable table={section.table} /> : null}
       {section.bullets && section.bullets.length > 0 ? (
-        <ul className="spark-primer-example-list spark-primer-bullets">
+        <ul
+          className={`spark-primer-example-list spark-primer-bullets${section.bulletsAs === 'letters' ? ' spark-primer-bullets--letters' : ''}`}
+        >
           {section.bullets.map((item, bi) => (
             <li key={`${section.id}-bullet-${bi}`}>
               <RichText text={item} />

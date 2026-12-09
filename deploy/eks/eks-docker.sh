@@ -30,8 +30,9 @@ NS=dl-docker-spike
 PODS=(box-docker)
 POOL=labs-docker-elastic
 MIRROR=registry-mirror.dl-mirror.svc.cluster.local:5000
+PYPI=pypi-mirror.dl-mirror.svc.cluster.local:8080
 
-# NRI + seccomp on every pool=docker node, plus the registry mirror on system-k8s.
+# NRI + seccomp on every pool=docker node, plus image + PyPI mirrors on system-k8s.
 # DaemonSets select devlabs.io/pool=docker, so Karpenter elastic nodes pick them up.
 plugins() {
   echo "==> NRI plugin nri-cgroup-rw-docker (dl-system, every devlabs.io/pool=docker node)"
@@ -44,6 +45,41 @@ plugins() {
     echo "    anonymous and rate-limited per IP. See deploy/eks/docker/registry-mirror.yaml."
   fi
   kubectl -n dl-mirror rollout status deploy/registry-mirror --timeout=5m
+  echo "==> PyPI-style mirror (dl-mirror, on system-k8s)"
+  kubectl apply -f "$ROOT/docker/pypi-mirror.yaml"
+  kubectl -n dl-mirror rollout status deploy/pypi-mirror --timeout=5m
+  seed_pypi_mirror
+}
+
+# Copy fastapi/uvicorn wheels into the pypi-mirror PVC (hosted packages, no runtime PyPI fetch).
+seed_pypi_mirror() {
+  local pkg_dir="$ROOT/../../images/pypi-mirror/packages"
+  mkdir -p "$pkg_dir"
+  # Drop retired flask/gunicorn wheels so Dockerfile labs install fastapi/uvicorn.
+  # Keep click — uvicorn depends on it.
+  rm -f "$pkg_dir"/Flask-*.whl "$pkg_dir"/flask-*.whl \
+    "$pkg_dir"/gunicorn-*.whl "$pkg_dir"/Gunicorn-*.whl \
+    "$pkg_dir"/MarkupSafe-*.whl "$pkg_dir"/Werkzeug-*.whl \
+    "$pkg_dir"/Jinja2-*.whl "$pkg_dir"/blinker-*.whl \
+    "$pkg_dir"/itsdangerous-*.whl 2>/dev/null || true
+  if ! compgen -G "$pkg_dir"/fastapi-*.whl >/dev/null \
+    || ! compgen -G "$pkg_dir"/uvicorn-*.whl >/dev/null; then
+    echo "    seeding fastapi/uvicorn wheels into $pkg_dir"
+    python3 -m pip download --no-cache-dir --dest "$pkg_dir" \
+      fastapi==0.115.6 uvicorn==0.34.0 >/dev/null
+    for plat in manylinux2014_x86_64 manylinux2014_aarch64; do
+      python3 -m pip download --no-cache-dir --dest "$pkg_dir" --only-binary=:all: \
+        --platform "$plat" --python-version 3.12 --implementation cp \
+        fastapi==0.115.6 uvicorn==0.34.0 >/dev/null
+    done
+    # Drop host-only wheels (macOS) — builders are Linux.
+    rm -f "$pkg_dir"/*macosx*.whl
+  fi
+  local pod
+  pod="$(kubectl -n dl-mirror get pod -l app=pypi-mirror -o jsonpath='{.items[0].metadata.name}')"
+  echo "    copying packages into $pod:/data"
+  kubectl -n dl-mirror cp "$pkg_dir/." "$pod:/data/"
+  kubectl -n dl-mirror exec "$pod" -- sh -c 'ls /data/*.whl | wc -l'
 }
 
 base() {
@@ -144,8 +180,10 @@ CHECKS=(
   "mirror reachable from box|curl -fsS --max-time 5 -o /dev/null http://$MIRROR/v2/"
   "pull through mirror|docker pull -q alpine:3.20 >/dev/null"
   "image cached in mirror|curl -fsS --max-time 5 http://$MIRROR/v2/_catalog | grep -q library/alpine"
+  "PyPI mirror reachable from box|curl -fsS --max-time 5 -o /dev/null http://$PYPI/simple/"
   "run a container|docker run --rm alpine:3.20 true"
   "container DNS + egress to mirror|docker run --rm alpine:3.20 wget -q -T 5 -O /dev/null http://$MIRROR/v2/"
+  "container DNS + egress to PyPI mirror|docker run --rm alpine:3.20 wget -q -T 5 -O /dev/null http://$PYPI/simple/"
   "publish a port (-p)|docker run -d --name spike-web -p 8081:80 nginx:alpine >/dev/null; ok=1; for i in \$(seq 15); do if curl -fsS -o /dev/null localhost:8081; then ok=0; break; fi; sleep 1; done; docker rm -f spike-web >/dev/null; exit \$ok"
   "user-defined network DNS|docker network create spike-net >/dev/null && docker run -d --name spike-a --network spike-net alpine:3.20 sleep 60 >/dev/null && docker run --rm --network spike-net alpine:3.20 ping -c1 -W3 spike-a >/dev/null; rc=\$?; docker rm -f spike-a >/dev/null; docker network rm spike-net >/dev/null; exit \$rc"
   "memory limit enforced|[ \"\$(docker run --rm --memory 64m alpine:3.20 cat /sys/fs/cgroup/memory.max)\" = 67108864 ]"

@@ -2,14 +2,14 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 trap grade_cleanup EXIT
 
-dir=/home/learner/order-svc
-image=quickbyte/order-svc:1.3
-run=op-13
+dir=/home/learner/dispatch
+image=quickbyte/dispatch:1.3
+run=dispatch
 
 wait_docker
 
 box_ok "test -f $dir/Dockerfile" || fail "$dir/Dockerfile does not exist"
-image_exists "$image" || fail "no image $image (docker build -t $image ~/order-svc)"
+image_exists "$image" || fail "no image $image (docker build -t $image ~/dispatch)"
 ok "image $image built"
 
 base="$(inspect python:3.12-slim '{{join .RootFS.Layers " "}}')"
@@ -20,17 +20,17 @@ layers="$(inspect "$image" '{{join .RootFS.Layers " "}}')"
 inspect "$image" '{{range $p, $_ := .Config.ExposedPorts}}{{println $p}}{{end}}' | grep -qx 8000/tcp \
   || fail "document the app's port with EXPOSE 8000"
 cmd="$(inspect "$image" '{{json .Config.Entrypoint}} {{json .Config.Cmd}}')"
-[[ "$cmd" == *gunicorn* ]] || fail "the image's command must start gunicorn (CMD)"
+[[ "$cmd" == *uvicorn* ]] || fail "the image's command must start uvicorn (CMD)"
 [[ "$cmd" != *'"/bin/sh","-c"'* ]] \
-  || fail "write CMD in exec form, CMD [\"gunicorn\", ...]: shell form wraps the app in /bin/sh, which doesn't pass on docker stop's SIGTERM"
+  || fail "write CMD in exec form, CMD [\"uvicorn\", ...]: shell form wraps the app in /bin/sh, which doesn't pass on docker stop's SIGTERM"
 ok "base, workdir, env, port and exec-form CMD"
 
-dk_ok run --rm --entrypoint python "$image" -c 'import flask, gunicorn' \
-  || fail "flask and gunicorn are not installed in the image (pip install --no-index --find-links=wheels -r requirements.txt)"
-dk_ok run -d --name dl-grade-op13 -p 127.0.0.1:18081:8000 "$image" \
+dk_ok run --rm --entrypoint python "$image" -c 'import fastapi, uvicorn' \
+  || fail "fastapi and uvicorn are not installed in the image (pip install -r requirements.txt)"
+dk_ok run -d --name dl-grade-dispatch -p 127.0.0.1:18081:8000 "$image" \
   || fail "a container from $image did not start"
 version="$(box_json http://127.0.0.1:18081/health .version)" \
-  || fail "a fresh container from $image does not answer /health on port 8000 (docker logs on your op-13)"
+  || fail "a fresh container from $image does not answer /health on port 8000 (docker logs on your dispatch)"
 [[ "$version" == v1.3 ]] || fail "/health reports $version; expected v1.3"
 ok "a fresh container from $image serves /health"
 
@@ -42,4 +42,4 @@ container_exists "$run" || fail "no container named $run"
 [[ "$(box_json http://127.0.0.1:8081/health .version)" == v1.3 ]] || fail "http://127.0.0.1:8081/health does not report v1.3"
 ok "$run serves v1.3 on 8081"
 
-pass "order-svc has a Dockerfile and a working 1.3 image"
+pass "dispatch has a Dockerfile and a working 1.3 image"

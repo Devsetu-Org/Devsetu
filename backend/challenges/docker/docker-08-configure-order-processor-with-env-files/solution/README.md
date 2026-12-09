@@ -1,4 +1,4 @@
-# Solution — Configure Order-svc with an Env File
+# Solution — Configure Dispatch with an Env File
 
 The same image runs in dev, QA and production. What changes between them is **configuration**, and the simplest way to hand it to a container is environment variables: one at a time with `-e`, or many at once from a file with `--env-file`.
 
@@ -7,11 +7,11 @@ Docs: [Set environment variables](https://docs.docker.com/reference/cli/docker/c
 ## Read the file, run it
 
 ```bash
-cat ~/config/order-svc.env
+cat ~/config/dispatch.env
 docker run -d --name op-config -p 8085:8000 \
-  --env-file ~/config/order-svc.env \
+  --env-file ~/config/dispatch.env \
   -e LOG_LEVEL=WARNING \
-  devsetu/order-svc:v1.2
+  quickbyte/dispatch:v1.2
 ```
 
 `-e` on the command line wins over the same variable in `--env-file`: the file holds the defaults, the command line overrides them for one container without touching the shared file.
@@ -19,7 +19,7 @@ docker run -d --name op-config -p 8085:8000 \
 ## The orders don't follow the minimum
 
 ```bash
-MIN=$(sed -n 's/^MIN_ORDER_VALUE=//p' ~/config/order-svc.env | tr -d '"')
+MIN=$(sed -n 's/^MIN_ORDER_VALUE=//p' ~/config/dispatch.env | tr -d '"')
 curl -s -X POST http://127.0.0.1:8085/orders -H 'Content-Type: application/json' \
   -d "{\"items\":[\"chai\"],\"total\":$((MIN - 1))}"
 # 201 created, but it should have been rejected
@@ -33,12 +33,12 @@ docker exec op-config env | grep MIN_ORDER_VALUE
 ## Fix the file, recreate the container
 
 ```bash
-sed -i 's/^MIN_ORDER_VALUE="\(.*\)"$/MIN_ORDER_VALUE=\1/' ~/config/order-svc.env
-cat ~/config/order-svc.env
+sed -i 's/^MIN_ORDER_VALUE="\(.*\)"$/MIN_ORDER_VALUE=\1/' ~/config/dispatch.env
+cat ~/config/dispatch.env
 docker rm -f op-config
 docker run -d --name op-config -p 8085:8000 \
-  --env-file ~/config/order-svc.env -e LOG_LEVEL=WARNING \
-  devsetu/order-svc:v1.2
+  --env-file ~/config/dispatch.env -e LOG_LEVEL=WARNING \
+  quickbyte/dispatch:v1.2
 docker exec op-config env | grep -E 'MIN_ORDER|MAX_ITEMS|LOG_LEVEL'
 ```
 

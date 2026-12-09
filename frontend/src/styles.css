@@ -4935,6 +4935,23 @@ a.project-stage-open:hover {
   text-decoration: none;
 }
 
+.code-lab-editor-stack {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.code-lab-editor-stack > .project-carry-note {
+  flex: 0 0 auto;
+  margin: 8px 12px 0;
+}
+
+.code-lab-editor-stack > .spark-project-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .project-module-title {
   display: flex;
   align-items: baseline;
@@ -5095,8 +5112,10 @@ a.project-stage-open:hover {
 
 .app .spark-editor-tabs-actions button.project-run-icon-btn:disabled,
 .spark-editor-tabs-actions button.project-run-icon-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.55;
   cursor: not-allowed;
+  background: transparent;
+  filter: none;
 }
 
 .app .spark-editor-tabs-actions button.project-run-icon-btn--stop,
@@ -5117,6 +5136,13 @@ a.project-stage-open:hover {
 .spark-editor-tabs-actions button.project-run-icon-btn--reset {
   color: #93c5fd;
   border-color: rgba(147, 197, 253, 0.45);
+}
+
+.app .spark-editor-tabs-actions button.project-run-icon-btn--reset:disabled,
+.spark-editor-tabs-actions button.project-run-icon-btn--reset:disabled {
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.45);
+  background: transparent;
 }
 
 .app .spark-editor-tabs-actions button.project-run-icon-btn--reset:hover:not(:disabled),
@@ -12460,6 +12486,11 @@ button.play-primer-link {
   margin: 8px 0 4px;
 }
 
+.spark-primer-bullets--letters,
+.spark-primer-bullets--letters li {
+  list-style: none;
+}
+
 .spark-primer-quote {
   margin: 14px 0 4px;
   padding: 12px 14px;
@@ -12998,6 +13029,23 @@ button.play-primer-link {
   border-color: rgba(52, 211, 153, 0.45);
   color: var(--brand-bright);
   box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.12);
+}
+
+.play-track-blogs {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(14, 14, 14, 0.96), rgba(6, 6, 6, 0.94));
+  padding: 12px 14px 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+.play-track-blogs-list {
+  margin: 0;
+}
+
+.play-track-blogs .track-roadmap-item.is-locked {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .play-problems-table-wrap {
@@ -15390,6 +15438,46 @@ button.login-modal-close:active,
 .statement-section:first-of-type {
   margin-top: 14px;
 }
+
+.statement-blog-refs {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.statement-blog-refs h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.statement-blog-refs-list {
+  list-style: decimal;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.statement-blog-refs-list li {
+  margin-bottom: 6px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.statement-blog-refs-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--brand-bright);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.statement-blog-refs-link:hover {
+  text-decoration: underline;
+}
+
 .statement ol, .statement ul { padding-left: 22px; margin: 8px 0; }
 .statement ol li, .statement ul li {
   margin-bottom: 6px;
@@ -23320,11 +23408,6 @@ button.phase-tracker--clickable.phase-tracker--compact {
   box-shadow: none;
 }
 
-.spark-ide-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 .spark-ide-btn--run {
   background: transparent;
   color: var(--text);
@@ -23353,6 +23436,35 @@ button.phase-tracker--clickable.phase-tracker--compact {
 
 .spark-ide-btn--submit:hover:not(:disabled) {
   filter: brightness(1.04);
+}
+
+/* Keep Reset / Submit colors when disabled — global button:disabled turns them grey. */
+.app .spark-ide-actionbar button.spark-ide-btn:disabled,
+button.spark-ide-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.app .spark-ide-actionbar button.spark-ide-btn.spark-ide-btn--run:disabled,
+button.spark-ide-btn.spark-ide-btn--run:disabled {
+  background: transparent;
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.app .spark-ide-actionbar button.spark-ide-btn.spark-ide-btn--submit:disabled,
+button.spark-ide-btn.spark-ide-btn--submit:disabled {
+  background: linear-gradient(180deg, #2aad7e, #158a64);
+  color: #04120c;
+  border-color: rgba(0, 0, 0, 0.25);
+}
+
+.app .spark-ide-toolbar button.btn.btn-primary:disabled,
+.spark-ide-toolbar button.btn.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
 }
 
 .spark-ide-btn--kill {
@@ -25919,6 +26031,202 @@ button.spark-results-tab {
 .pricing-plans.is-inview {
   opacity: 1;
   transform: none;
+}
+
+/* —— First-lab chrome tour —— */
+.lab-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  pointer-events: none;
+}
+
+.lab-tour-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.lab-tour-hole {
+  position: fixed;
+  z-index: 1;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(2, 6, 12, 0.72);
+  outline: 1.5px solid rgba(52, 211, 153, 0.55);
+  transition:
+    top 0.22s ease,
+    left 0.22s ease,
+    width 0.22s ease,
+    height 0.22s ease;
+  pointer-events: none;
+}
+
+.lab-tour-card {
+  position: fixed;
+  z-index: 2;
+  pointer-events: auto;
+  padding: 16px 16px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(18, 18, 18, 0.98), rgba(8, 8, 8, 0.96));
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  animation: lab-tour-card-in 0.2s ease;
+}
+
+@keyframes lab-tour-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.lab-tour-kicker {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand-bright);
+}
+
+.lab-tour-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.lab-tour-body {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.lab-tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lab-tour-skip {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lab-tour-skip:hover {
+  color: var(--text);
+}
+
+.lab-tour-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lab-tour-back,
+.lab-tour-next {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lab-tour-back {
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: var(--text);
+}
+
+.lab-tour-back:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.lab-tour-next {
+  padding: 7px 14px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.35), rgba(16, 185, 129, 0.18));
+  color: var(--brand-bright);
+}
+
+.lab-tour-next:hover {
+  filter: brightness(1.08);
+}
+
+.pricing-page {
+  position: relative;
+}
+
+.pricing-page-gate {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: min(70vh, 560px);
+  padding: 48px 20px;
+}
+
+.pricing-page-gate-card {
+  max-width: 420px;
+  text-align: center;
+  padding: 28px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(18, 18, 18, 0.98), rgba(8, 8, 8, 0.96));
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+}
+
+.pricing-page-gate-kicker {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-bright);
+}
+
+.pricing-page-gate-title {
+  margin: 0 0 12px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+}
+
+.pricing-page-gate-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.pricing-page-blocked {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  filter: blur(2.5px);
+  opacity: 0.28;
 }
 
 .pricing-page .pricing-plans {
@@ -30841,13 +31149,21 @@ kbd {
 }
 
 .k8s-lab-main-tab--icon {
-  padding: 5px 8px;
+  padding: 5px 10px;
   min-width: 32px;
   justify-content: center;
 }
 
+.k8s-lab-main-tab-label {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .k8s-lab-main-tab--icon .k8s-lab-term-status {
-  margin-left: -2px;
+  margin-left: 0;
 }
 
 .k8s-lab-term-status {

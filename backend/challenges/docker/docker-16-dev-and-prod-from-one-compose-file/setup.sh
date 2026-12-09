@@ -3,19 +3,19 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull devsetu/order-svc:v1.2 devsetu/payment-handler:v1.1 alpine:3.20
+prepull devsetu/dispatch:v1.2 devsetu/kitchen:v1.1 alpine:3.20
 
 box_script <<'EOF'
 rm -rf /home/learner/order-stack
 install -d -o learner -g learner /home/learner/order-stack
 cat > /home/learner/order-stack/compose.yaml <<'YAML'
 services:
-  payment-handler:
-    image: devsetu/payment-handler:v1.1
+  kitchen:
+    image: devsetu/kitchen:v1.1
     restart: unless-stopped
 
-  order-svc:
-    image: devsetu/order-svc:v1.2
+  dispatch:
+    image: devsetu/dispatch:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"
@@ -23,7 +23,7 @@ services:
       LOG_LEVEL: INFO
       MIN_ORDER_VALUE: "10"
     depends_on:
-      - payment-handler
+      - kitchen
 YAML
 chown learner:learner /home/learner/order-stack/compose.yaml
 EOF

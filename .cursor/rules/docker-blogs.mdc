@@ -1,51 +1,61 @@
 ---
-description: Structuring and voice rules for Docker track blogs (B0+)
+description: End-to-end writing, structuring, example, and figure rules for Docker track blogs, modeled on B0 (What a Container Really Is)
 globs: frontend/src/constants/dockerReadings.ts,frontend/src/components/DockerReadingAnims.tsx
 alwaysApply: false
 ---
 
 # Docker blogs (DevOps Engineer track)
 
-Apply when editing Docker reading copy or blog figures. Audience is beginners who finished Linux; scope stays teaching-complete, language stays plain. Curriculum and lab clubbing live in `docs/docker-blogs-curriculum.md`.
+Apply when writing or editing any Docker blog or its figures. **B0 (`what-a-container-really-is`) is the reference standard.** Audience is beginners who finished Linux; curriculum and lab clubbing live in `docs/docker-blogs-curriculum.md`; generic-scenario bans live in `.cursor/rules/docker-blogs-generic-scenarios.mdc`; full animation design/motion rules live in `.cursor/rules/blog-reading-animations.mdc`.
 
-## Voice
+## End-to-end flow
 
-- Prefer everyday words over jargon. Introduce the idea first, then the Docker term (`frozen template` → later `image`; `the app's own small world` → later `namespace`).
-- Lede under the title sets *why / what this post covers* — never open with commands that belong later in the series.
-- When a code sample introduces an opaque flag or path (`-p 127.0.0.1:8080:8000`, `--cap-drop`, `/var/lib/docker`, exit `137`), explain each part in plain language next to the sample.
-- **Code blocks: max 3–4 commands** (Dockerfile / compose snippets: keep under ~12 lines). Blank line between commands. Comment each non-obvious line.
-- Link back to Linux ideas the reader already knows (processes, signals, users, mounts, ports) instead of re-teaching them.
+- **Concept blogs, never lab mirrors.** One blog per topic, clubbing adjacent labs — never one blog per lab, never a planted-bug walkthrough or capstone write-up.
+- **Lede:** Bridge from what the reader already knows for *this* topic — usually the previous Docker blog, and Linux only when the section truly needs a Linux idea (processes, signals, mounts, ports). Do not force a Linux bridge into every lede or section. State the core twist in plain words and preview the arc of the post. Never open with commands that belong later.
+- **Narrative spine:** Problem first → mental model → core definitions & contrasts → mechanics under the hood → wider ecosystem / real-world context → short bridge to the next blog.
+- **Handoff between sections:** Each `h2` does one job (one question, one answer). Open from the question the previous section left; close (`after`) by handing off to the next.
+- **Section rhythm:** Plain prose → visual or structured aid (lettered list, figure, table, or short code) → short "so what" paragraph (`after`) → optional callout.
+- **Ending:** Short bridge section ("What comes next"), 3–4 concrete beginner **Takeaways**, and a brief `relatedLabsIntro` + `relatedLabs` pointer.
 
-## Structure
+## Voice, examples, and definitions
 
-- **Concept blogs, never lab mirrors.** A blog teaches an idea in depth (how it works, why it exists, what goes wrong). It never walks a specific lab, bug or graded task, and never has a capstone/incident write-up of its own.
-- One blog per topic, clubbing adjacent labs — never one blog per lab.
-- One job per `h2`: one question, one answer.
-- **Free-flowing narrative.** Each section opens from the question the previous one left, and its last paragraph hands off to the next. Start from the problem, then the idea, then the Docker term (B0 is the model: app is more than code → a container is a fenced process → image vs container → not a VM → what `docker run` does).
-- **Explain → figure → practice takeaway.**
-- **Figures: 2 animations per blog (the B0 opener may use up to 4), at most 1 static image.** Use the animation names planned in the curriculum doc.
-- **Callout boxes: max 2 per blog**, body 2–3 sentences (rule + why + what to do).
-- Takeaways: 3–4 concrete bullets in beginner language.
-- Next-step sections are a short bridge paragraph only.
+- **Idea first, jargon second.** Explain the behaviour in everyday words, then name the term (`private view` → **namespaces**; `resource cap` → **cgroups**; `frozen stack` → **image**).
+- **Never write textbook definitions.** Define concepts through one running, concrete app and the same machines across the whole post (`my-api:v1.4`, `my-api:v4.2.0`, Laptop / Staging / Prod).
+- **Point back to earlier figures.** Number every figure by blog (`Figure 0.1`, `Figure 0.2` in B0; `Figure 1.1`, `Figure 1.2` in B1, etc.) and reference them in later explanations (`**Figure 0.1**`, `**Figure 0.2**`) so prose and diagrams reinforce each other.
+- **Ground analogies in real code.** When drawing a programming analogy, name the languages and syntax (`class MyApi` vs `new MyApi()` in Java/C++), not a vague mention of "classes".
+- **Separate the concept from the vendor tool.** Use `container hosting software (Docker)` when describing general container runtime behaviour so Docker is not framed as the only tool. Name `docker` directly when describing the CLI (`a command-line tool for talking to the Docker engine`) or Docker-specific commands, and place Docker in the wider OCI ecosystem when relevant.
+- **Link prerequisite side terms.** When a term sits outside the blog's scope (e.g. `[hypervisor](https://en.wikipedia.org/wiki/Hypervisor)`), link to a clean definition instead of derailing the section.
+- **Reuse Linux only when the topic needs it.** If the idea is a process, signal, mount, user, or port, reuse the Linux term the reader already knows instead of re-teaching it. If the section is pure Docker day-to-day (`ps`, `logs`, `exec`, cleanup), stay on the Docker map — do not pad with a Linux bridge.
+
+## Formatting and budgets
+
+- **Lettered breakdowns (`bulletsAs: 'letters'`):** When listing distinct dimensions of one concept, label them `**a. Files:**`, `**b. Network:**`, `**c. Processes:**`, `**d. Limits:**` (letter + subheading + colon) and set `bulletsAs: 'letters'` so no bullet disc doubles up.
+- **Figures vs tables:** Give a section an animation only when there is a contrast, reveal, or journey to watch (**2 animations per blog; B0 opener up to 4; at most 1 static image**). Use compact tables for attribute comparisons (Image vs Container, VM vs Container, tool maps).
+- **Subsections (`h3`):** Use only for one focused detail inside a section (e.g. "How images are named") without breaking the main narrative.
+- **Code blocks:** Max 3–4 commands (Dockerfile / Compose snippets under ~12 lines). Inline `#` comment on every non-obvious line; explain opaque flags, exit codes, or paths in plain words next to the block.
+- **Callouts:** Max 2 per blog (`idea` for a core mental-model trap, `warn` for a real security/operational risk). Body is 2–3 sentences: rule, why it matters, and what goes wrong or what to do.
 
 ## Diagrams (`DockerReadingAnims`)
 
-- Same dark primer / brand-green language as Git and Linux.
-- Labels match the reader's world: `Your laptop`, `Host`, `Image v2`, `Container`, `Registry` — not raw IDs or hashes without a gloss.
-- Every animation teaches one idea in one of two shapes: a visible **asymmetry** (bad vs good, before vs after) or a **journey** (numbered steps lighting up in order, like `docker run` going client → engine → registry → host).
-- Caption restates the idea in one skimmable sentence; the thesis line above the figure says it in plain words.
-- Motion only when it teaches; still mode must remain readable.
-- The default (non-animated) styles are the finished frame. Animate only under `.docker-motion:not(.git-motion--still)`, one keyframe per sequential step. Don't put the shared `gm-phase-*` classes on whole panels: they blank the panel for part of every loop.
+Follow `.cursor/rules/blog-reading-animations.mdc`, plus:
+
+- Prefix every figure caption with its blog number: `Figure <blog#>.<fig#> — <one concrete sentence>`.
+- Reuse the exact nouns and concrete values from the section prose (`python 3.13` vs `3.12`, `48213` vs `PID 1`, `~30 s` vs `~0.3 s`, `my-api:v4.2.0`).
+- Every figure has one shape: **asymmetry** (`VS` before/after, optionally with a race), **reveal** (familiar object → viewpoint change → hidden facts), or **journey** (command → numbered stops → result; conditional stops dashed).
+- Default CSS is the finished frame. Animate only under `.docker-motion:not(.git-motion--still)` on one shared clock per figure; never put `gm-phase-*` on whole panels.
 
 ## Examples
 
 ```text
-❌ Lede: Run docker run -d --name x -p 8080:8000 --env-file prod.env --restart unless-stopped …
-✅ Lede: The same image has to run in dev and prod with different settings — without baking either into the image.
+❌ Textbook definition: "An image is an immutable OCI artifact composed of union-mounted layers."
+✅ Grounded definition: Define it through the running web API, contrast hand-built drift with the packed stack, and point directly to **Figure 0.1**.
 
-❌ One blog per lab: "Named volumes", then "Bind mounts and tmpfs"
-✅ One blog: "Where container data lives" covering both labs
+❌ Vendor lock-in wording: "When Docker starts it, the kernel gives it a private view..."
+✅ Concept vs tool: "When container hosting software (Docker) starts it, the kernel gives it a private view..." (and explicitly introduce `docker` as a command-line tool for talking to the Docker engine).
 
-❌ Figure shows sha256:3f9a… boxes with no explanation
-✅ Figure shows "tag v2" moving while "digest (exact bytes)" stays put
+❌ Vague analogy: "If you know classes, an image is like a class."
+✅ Concrete analogy: "Java and C++ already teach this split: `class MyApi` is the image; `new MyApi()` is a container."
+
+❌ Unlinked side jargon: "A hypervisor emulates hardware..."
+✅ Linked side jargon: "A [hypervisor](https://en.wikipedia.org/wiki/Hypervisor) pretends to be hardware..."
 ```

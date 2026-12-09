@@ -1,6 +1,6 @@
-# QuickByte Order-svc (lab workload image)
+# QuickByte Dispatch (lab workload image)
 
-Minimal Flask service for Kubernetes CKAD labs.
+Minimal FastAPI service for Kubernetes CKAD labs.
 
 - `POST /orders` → create order (version-aware validation)
 - `GET /health` → `{"status":"ok","version":"…"}`
@@ -19,5 +19,5 @@ For the liveness “hung /health” demo see `../zombie-order-svc` (`zombie-orde
 ## Build & push (multi-arch: arm64 learner nodes + amd64)
 
 ```bash
-./images/build-all.sh order-svc   # v1.0 v1.1 v1.2
+./images/build-all.sh dispatch   # v1.0 v1.1 v1.2
 ```

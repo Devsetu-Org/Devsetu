@@ -26,11 +26,49 @@ wait_docker() {
     || fail "Docker is not running on this machine (systemctl status docker)"
 }
 
+# Internal PyPI-style index (deploy/eks/docker/pypi-mirror.yaml). Learners never set this —
+# the box exports it for the host shell, and python:3.12-slim is retagged with /etc/pip.conf
+# so `RUN pip install` inside docker build works without Dockerfile env.
+PIP_MIRROR_HOST="${PIP_MIRROR_HOST:-pypi-mirror.dl-mirror.svc.cluster.local}"
+PIP_MIRROR_INDEX="${PIP_MIRROR_INDEX:-http://${PIP_MIRROR_HOST}:8080/simple}"
+
+# ensure_pip_mirror_base — retag python:3.12-slim with pip pointed at the in-cluster index.
+# Idempotent (label devlabs.io/pip-index=pypi-mirror). Call after pulling python:3.12-slim.
+ensure_pip_mirror_base() {
+  local label
+  label="$(inspect python:3.12-slim '{{index .Config.Labels "devlabs.io/pip-index"}}')"
+  if [[ "$label" == pypi-mirror ]]; then
+    return 0
+  fi
+  image_exists python:3.12-slim \
+    || fail "python:3.12-slim is not on the box (prepull python:3.12-slim first)"
+  # Values expand on the grader host into the script sent to the box.
+  box_script <<EOF
+docker tag python:3.12-slim python:3.12-slim-upstream >/dev/null
+cat > /tmp/dl-pip-base.Dockerfile <<'DOCKERFILE'
+FROM python:3.12-slim-upstream
+LABEL devlabs.io/pip-index=pypi-mirror
+RUN printf '%s\n' \
+  '[global]' \
+  'index-url = ${PIP_MIRROR_INDEX}' \
+  'trusted-host = ${PIP_MIRROR_HOST}' \
+  > /etc/pip.conf
+DOCKERFILE
+docker build -q -t python:3.12-slim -f /tmp/dl-pip-base.Dockerfile /tmp >/dev/null
+EOF
+  [[ "$(inspect python:3.12-slim '{{index .Config.Labels "devlabs.io/pip-index"}}')" == pypi-mirror ]] \
+    || fail "could not prepare python:3.12-slim with the in-cluster pip index"
+}
+
 # prepull <image>... — pull through the registry mirror so the learner's first run is fast.
+# python:3.12-slim is also wired to the in-cluster pip index (invisible to learners).
 prepull() {
   local img
   for img in "$@"; do
     dk pull -q "$img" >/dev/null || fail "could not pull $img (registry mirror down?)"
+    if [[ "$img" == python:3.12-slim ]]; then
+      ensure_pip_mirror_base
+    fi
   done
 }
 

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# order-svc and payment-handler on the default bridge, where containers can only
+# dispatch and kitchen on the default bridge, where containers can only
 # reach each other by IP.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull devsetu/order-svc:v1.2 devsetu/payment-handler:v1.1 devsetu/notification-service:v1.1
+prepull devsetu/dispatch:v1.2 devsetu/kitchen:v1.1 devsetu/notification-service:v1.1
 
 box_script <<'EOF'
-docker rm -f order-svc payment-handler notification-service >/dev/null 2>&1 || true
+docker rm -f dispatch kitchen notification-service >/dev/null 2>&1 || true
 docker network rm quickbyte-net >/dev/null 2>&1 || true
-docker run -d --name payment-handler devsetu/payment-handler:v1.1 >/dev/null
-docker run -d --name order-svc -p 8080:8000 devsetu/order-svc:v1.2 >/dev/null
+docker run -d --name kitchen devsetu/kitchen:v1.1 >/dev/null
+docker run -d --name dispatch -p 8080:8000 devsetu/dispatch:v1.2 >/dev/null
 EOF
 fresh_answers
-ok "order-svc and payment-handler are running"
+ok "dispatch and kitchen are running"

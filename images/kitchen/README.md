@@ -1,4 +1,4 @@
-# QuickByte Payment Handler (lab workload image)
+# QuickByte Kitchen (lab workload image)
 
 Minimal Flask service for Kubernetes CKAD labs.
 
@@ -11,5 +11,5 @@ Minimal Flask service for Kubernetes CKAD labs.
 
 ```bash
 # v1.0, plus v1.1 for the blue-green / canary labs
-./images/build-all.sh payment-handler
+./images/build-all.sh kitchen
 ```

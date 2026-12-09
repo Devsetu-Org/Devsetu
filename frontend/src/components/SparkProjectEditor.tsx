@@ -680,6 +680,7 @@ function SparkProjectEditor({
               <button
                 type="button"
                 className="spark-explorer-arrow project-run-icon-btn project-run-icon-btn--reset"
+                data-lab-tour="reset"
                 title="Reset to starter code"
                 aria-label="Reset to starter code"
                 disabled={resetting || runInFlight}

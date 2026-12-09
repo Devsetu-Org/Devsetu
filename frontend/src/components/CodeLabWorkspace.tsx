@@ -29,11 +29,18 @@ import {
   phasesFromJob,
 } from '../utils/codeLabProgress';
 import { readSavedFiles, workspaceFilesKeys } from '../utils/workspaceFiles';
+import {
+  codeLabCarryNote,
+  planCodeLabCarry,
+  resolveEarlierCodeLabSteps,
+  type CodeLabCarryPlan,
+} from '../utils/codeLabCarry';
 import { removeMigrating, writeMigrating } from '../utils/storageMigrate';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
 import { useCodeLabZubanLsp } from '../hooks/useCodeLabZubanLsp';
 import BriefBackButton from './BriefBackButton';
 import ConfirmDialog from './ConfirmDialog';
+import LabFirstTour from './LabFirstTour';
 import ProblemStatement, {
   challengeHasSchemaTab,
   challengeHasErmTab,
@@ -44,11 +51,13 @@ import SparkProjectEditor from './SparkProjectEditor';
 import WorkspaceMobileSwitcher, { type WorkspaceMobilePane } from './WorkspaceMobileSwitcher';
 import SparkInvestigationForm, {
   investigationComplete,
+  pruneInvestigation,
   loadInvestigation,
   saveInvestigation,
   sparkInvestigation,
 } from './SparkInvestigationForm';
 import { IconInvestigation, IconPen } from './ChromeIcons';
+import type { LabTourStepId } from '../constants/labTour';
 import type { SparkProjectFiles } from '../fixtures/dailyProductSalesL1';
 
 const BRIEF_RATIO = 0.4;
@@ -234,10 +243,17 @@ export default function CodeLabWorkspace({
   challenge,
   session,
 }: CodeLabWorkspaceProps): JSX.Element {
-  const { onBackToLibrary, onSelectChallenge, refreshChallenges } = useAppState();
+  const { challenges, onBackToLibrary, onSelectChallenge, refreshChallenges } = useAppState();
   const challengeId = challenge?.id || '';
   const notStarted = Boolean(session.notStarted);
   const bootSeq = session.bootSeq || 0;
+  const solvedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const entry of challenges) {
+      if (entry.solved) ids.add(entry.id);
+    }
+    return ids;
+  }, [challenges]);
 
   const [briefChallenge, setBriefChallenge] = useState(challenge);
   const [briefTab, setBriefTab] = useState<ProblemStatementTab>('description');
@@ -265,6 +281,8 @@ export default function CodeLabWorkspace({
   const [files, setFiles] = useState<SparkProjectFiles>({});
   const [entryFile, setEntryFile] = useState('streakbuddy/main.py');
   const [language, setLanguage] = useState(() => readSavedLanguage(challengeId) || 'python');
+  const [carryGate, setCarryGate] = useState<CodeLabCarryPlan | null>(null);
+  const [carryNote, setCarryNote] = useState<string | null>(null);
   const [starterError, setStarterError] = useState<string | null>(null);
   const [loadingStarter, setLoadingStarter] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
@@ -272,12 +290,8 @@ export default function CodeLabWorkspace({
   const [bootSkipLsp, setBootSkipLsp] = useState(false);
   const [bootFailedIndex, setBootFailedIndex] = useState<number | null>(null);
   const [bootFailMessage, setBootFailMessage] = useState<string | null>(null);
-  const [lspAvailable, setLspAvailable] = useState(false);
   const [lspWanted, setLspWanted] = useState(false);
-  const [lspStarting, setLspStarting] = useState(false);
   const [lspPodReady, setLspPodReady] = useState(false);
-  const [lspUiState, setLspUiState] = useState<'idle' | 'connecting' | 'ready' | 'error'>('idle');
-  const [lspDetail, setLspDetail] = useState<string | null>(null);
   const [activeEditorPath, setActiveEditorPath] = useState('');
 
   const persistId = challengeId
@@ -294,10 +308,6 @@ export default function CodeLabWorkspace({
     enabled: lspLive,
     files,
     activePath: activeEditorPath || entryFile,
-    onState: (state, detail) => {
-      setLspUiState(state);
-      setLspDetail(detail || null);
-    },
   });
 
   const [job, setJob] = useState<CodeLabJobRecord | null>(null);
@@ -336,7 +346,11 @@ export default function CodeLabWorkspace({
     saveInvestigation(challengeId, investigation);
   }, [investigationLab, challengeId, investigation]);
 
-  const loadStarter = useCallback(async (opts?: { reset?: boolean }): Promise<{
+  const loadStarter = useCallback(async (opts?: {
+    reset?: boolean;
+    /** Soft-gate bypass: open this lab on the planted reference for unfinished earlier labs. */
+    acceptReference?: boolean;
+  }): Promise<{
     lspAvailable: boolean;
     language: string;
     files: Record<string, string>;
@@ -351,12 +365,12 @@ export default function CodeLabWorkspace({
       setLanguage(lang);
       persistLanguage(challengeId, lang);
       const available = Boolean(starter.lspAvailable) && lang === 'python';
-      setLspAvailable(Boolean(starter.lspAvailable));
       if (!available) {
         setLspWanted(false);
         setLspPodReady(false);
       }
       const scopedPersist = `code-lab.${challengeId}.${lang}`;
+      const planted = withoutRunnerOnlyFiles({ ...starter.files });
       if (opts?.reset) {
         try {
           const { next, legacy } = workspaceFilesKeys(scopedPersist);
@@ -365,13 +379,44 @@ export default function CodeLabWorkspace({
           /* ignore */
         }
       }
-      const nextFiles = opts?.reset
-        ? withoutRunnerOnlyFiles({ ...starter.files })
-        : loadSaved(scopedPersist, starter.files);
+
+      const earlier = resolveEarlierCodeLabSteps(challengeId, lang);
+      const returning = !opts?.reset && Boolean(readSavedFiles(scopedPersist));
+      let nextFiles = planted;
+      let gate: CodeLabCarryPlan | null = null;
+      let note: string | null = null;
+
+      if (returning) {
+        nextFiles = loadSaved(scopedPersist, starter.files);
+      } else if (earlier.length > 0) {
+        const plan = planCodeLabCarry(planted, earlier, solvedIds);
+        if (plan.unfinished.length > 0 && !opts?.acceptReference) {
+          gate = plan;
+          nextFiles = planted;
+        } else {
+          // plan.files already keeps the planted reference for unfinished steps.
+          nextFiles = plan.files;
+          note = codeLabCarryNote(
+            opts?.acceptReference && plan.unfinished.length > 0
+              ? {
+                  ...plan,
+                  fromReference: [...plan.fromReference, ...plan.unfinished],
+                  unfinished: [],
+                }
+              : plan,
+          );
+        }
+      } else if (!opts?.reset) {
+        nextFiles = loadSaved(scopedPersist, starter.files);
+      }
+
+      setCarryGate(gate);
+      setCarryNote(note);
       setFiles(nextFiles);
       setEntryFile(starter.entryFile);
       setActiveEditorPath(starter.entryFile);
-      persistFiles(scopedPersist, nextFiles);
+      // Do not persist while gated — accepting reference or carrying should be intentional.
+      if (!gate) persistFiles(scopedPersist, nextFiles);
       return { lspAvailable: available, language: lang, files: nextFiles };
     } catch (err) {
       setStarterError(err instanceof Error ? err.message : 'Failed to load starter');
@@ -379,26 +424,36 @@ export default function CodeLabWorkspace({
     } finally {
       setLoadingStarter(false);
     }
-  }, [challengeId]);
+  }, [challengeId, solvedIds]);
 
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   const handleResetToStarter = useCallback((): void => {
-    if (busy || loadingStarter || !workspaceReady) return;
+    if (busy || loadingStarter || !workspaceReady || carryGate) return;
     setResetConfirmOpen(true);
-  }, [busy, loadingStarter, workspaceReady]);
+  }, [busy, loadingStarter, workspaceReady, carryGate]);
 
   const confirmResetToStarter = useCallback((): void => {
     setResetConfirmOpen(false);
     void loadStarter({ reset: true });
   }, [loadStarter]);
 
+  const handleAcceptCarryReference = useCallback((): void => {
+    if (busy || loadingStarter) return;
+    void loadStarter({ reset: true, acceptReference: true });
+  }, [busy, loadingStarter, loadStarter]);
+
+  const handleGoToEarlierLab = useCallback((): void => {
+    const earlierId = carryGate?.unfinished[0]?.challengeId;
+    if (!earlierId) return;
+    const earlierChallenge = challenges.find((entry) => entry.id === earlierId);
+    if (!earlierChallenge) return;
+    void onSelectChallenge(earlierChallenge, { start: true });
+  }, [carryGate, challenges, onSelectChallenge]);
+
   const startLspForFiles = useCallback(async (projectFiles: Record<string, string>): Promise<boolean> => {
     if (!challengeId) return false;
     setLspWanted(true);
-    setLspStarting(true);
-    setLspDetail('Starting language intelligence… First start may take a moment while a node and image come up.');
-    setLspUiState('connecting');
     try {
       const lsp = await startCodeLabLsp({
         challengeId,
@@ -409,16 +464,11 @@ export default function CodeLabWorkspace({
         throw new Error(lsp.error || `Unexpected status: ${lsp.status}`);
       }
       setLspPodReady(true);
-      setLspDetail(null);
       return true;
-    } catch (err) {
+    } catch {
       setLspWanted(false);
       setLspPodReady(false);
-      setLspUiState('error');
-      setLspDetail(err instanceof Error ? err.message : 'Failed to start language intelligence');
       return false;
-    } finally {
-      setLspStarting(false);
     }
   }, [challengeId]);
 
@@ -472,7 +522,7 @@ export default function CodeLabWorkspace({
         const ok = await startLspForFiles(bootFilesRef.current);
         if (cancelled) return;
         if (!ok) {
-          // Non-blocking: still open the editor; LSP toggle can retry.
+          // Non-blocking: still open the editor without language intelligence.
         }
         await dwell(350);
         if (cancelled) return;
@@ -535,9 +585,9 @@ export default function CodeLabWorkspace({
   const onChangeFiles = useCallback(
     (next: SparkProjectFiles) => {
       setFiles(next);
-      persistFiles(persistId, next);
+      if (!carryGate) persistFiles(persistId, next);
     },
-    [persistId],
+    [persistId, carryGate],
   );
 
   const onContentChange = useCallback(
@@ -553,33 +603,6 @@ export default function CodeLabWorkspace({
     [challengeId, lspPodReady, lspWanted, notifyFileChange],
   );
 
-  const toggleLsp = useCallback(async () => {
-    if (!challengeId || !lspAvailable || language !== 'python' || !workspaceReady) return;
-    if (lspWanted) {
-      setLspWanted(false);
-      setLspPodReady(false);
-      disposeLspClient();
-      try {
-        await stopCodeLabLsp(challengeId);
-      } catch {
-        /* ignore */
-      }
-      setLspUiState('idle');
-      setLspDetail(null);
-      return;
-    }
-    await startLspForFiles(files);
-  }, [
-    challengeId,
-    disposeLspClient,
-    files,
-    language,
-    lspAvailable,
-    lspWanted,
-    startLspForFiles,
-    workspaceReady,
-  ]);
-
   useEffect(() => {
     return () => {
       if (!challengeId || !lspPodReady) return;
@@ -594,8 +617,6 @@ export default function CodeLabWorkspace({
       setLspPodReady(false);
       disposeLspClient();
       void stopCodeLabLsp(challengeId).catch(() => undefined);
-      setLspUiState('idle');
-      setLspDetail(null);
     }
   }, [notStarted, challengeId, disposeLspClient, lspPodReady, lspWanted]);
 
@@ -694,7 +715,7 @@ export default function CodeLabWorkspace({
 
   const submitJob = useCallback(async () => {
     if (!challengeId || busy || loadingStarter) return;
-    if (investigationLab && !investigationComplete(investigation)) {
+    if (investigationLab && !investigationComplete(investigation, investigationSpec)) {
       setRunError('Fill every field in the Investigation tab, then Submit.');
       setMainTab('investigation');
       return;
@@ -708,7 +729,7 @@ export default function CodeLabWorkspace({
     const ac = new AbortController();
     abortRef.current = ac;
     const submitFiles = investigationLab
-      ? { ...files, ...investigationFiles(investigation) }
+      ? { ...files, ...investigationFiles(pruneInvestigation(investigation, investigationSpec)) }
       : files;
     try {
       const finished = await runCodeLabJob({
@@ -766,6 +787,15 @@ export default function CodeLabWorkspace({
   const showWorkspace = isNarrow ? mobilePane === 'workspace' : true;
   const showResize = !isNarrow && !briefCollapsed;
 
+  const onLabTourStep = useCallback((stepId: LabTourStepId) => {
+    setBriefCollapsed(false);
+    if (stepId === 'brief' || stepId === 'submissions') {
+      setBriefTab(stepId === 'brief' ? 'description' : 'submissions');
+    }
+    if (stepId === 'investigation') setMainTab('investigation');
+    else if (stepId === 'editor' || stepId === 'workspace') setMainTab('editor');
+  }, []);
+
   useEffect(() => {
     const onMove = (e: MouseEvent): void => {
       if (!dragging.current || !shellRef.current) return;
@@ -816,6 +846,7 @@ export default function CodeLabWorkspace({
                 role="tab"
                 aria-selected={briefTab === 'description'}
                 className={`spark-brief-tab${briefTab === 'description' ? ' active' : ''}`}
+                data-lab-tour="brief"
                 onClick={() => setBriefTab('description')}
               >
                 Description
@@ -862,6 +893,7 @@ export default function CodeLabWorkspace({
                 role="tab"
                 aria-selected={briefTab === 'submissions'}
                 className={`spark-brief-tab${briefTab === 'submissions' ? ' active' : ''}`}
+                data-lab-tour="submissions"
                 onClick={() => setBriefTab('submissions')}
               >
                 Submissions
@@ -1000,11 +1032,13 @@ export default function CodeLabWorkspace({
                   role="tab"
                   aria-selected={mainTab === 'editor'}
                   className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'editor' ? ' active' : ''}`}
+                  data-lab-tour="editor"
                   onClick={() => setMainTab('editor')}
                   aria-label="Editor"
                   title="Editor"
                 >
                   <IconPen />
+                  <span className="k8s-lab-main-tab-label">Editor</span>
                 </button>
               ) : null}
               {investigationLab ? (
@@ -1013,6 +1047,7 @@ export default function CodeLabWorkspace({
                   role="tab"
                   aria-selected={mainTab === 'investigation'}
                   className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'investigation' ? ' active' : ''}`}
+                  data-lab-tour="investigation"
                   onClick={() => setMainTab('investigation')}
                   aria-label={investigationSpec?.tabLabel || 'Investigation'}
                   title={
@@ -1022,52 +1057,13 @@ export default function CodeLabWorkspace({
                   }
                 >
                   <IconInvestigation />
+                  <span className="k8s-lab-main-tab-label">
+                    {investigationSpec?.tabLabel || 'Investigation'}
+                  </span>
                 </button>
               ) : null}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              {workspaceReady && lspAvailable && language === 'python' && mainTab === 'editor' ? (
-                (() => {
-                  const lspPending = lspStarting || lspUiState === 'connecting';
-                  const lspOn = lspWanted && lspUiState === 'ready';
-                  return (
-                    <button
-                      type="button"
-                      className={[
-                        'code-lab-lsp-toggle',
-                        lspOn ? 'is-on' : '',
-                        lspPending ? 'is-pending' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      role="switch"
-                      aria-checked={lspOn}
-                      aria-busy={lspPending}
-                      aria-label={
-                        lspPending
-                          ? 'Language intelligence starting'
-                          : 'Language intelligence'
-                      }
-                      disabled={loadingStarter || lspPending}
-                      title={
-                        lspPending
-                          ? 'Starting language intelligence… First start may take a moment.'
-                          : lspUiState === 'error' && lspDetail
-                            ? lspDetail
-                            : 'Language intelligence (diagnostics & completions)'
-                      }
-                      onClick={() => void toggleLsp()}
-                    >
-                      <span className="code-lab-lsp-toggle-label">
-                        {lspPending ? 'LSP…' : 'LSP'}
-                      </span>
-                      <span className="code-lab-lsp-switch" aria-hidden>
-                        <span className="code-lab-lsp-switch-knob" />
-                      </span>
-                    </button>
-                  );
-                })()
-              ) : null}
               {busy ? (
                 <button type="button" className="btn btn-ghost" onClick={() => void stopJob()}>
                   Stop
@@ -1075,11 +1071,13 @@ export default function CodeLabWorkspace({
               ) : null}
               <button
                 type="button"
-                className="btn btn-primary"
+                className="spark-ide-btn spark-ide-btn--submit"
+                data-lab-tour="submit"
                 disabled={
                   busy ||
                   !workspaceReady ||
                   loadingStarter ||
+                  Boolean(carryGate) ||
                   (mainTab === 'editor' && Object.keys(files).length === 0)
                 }
                 onClick={() => void submitJob()}
@@ -1095,6 +1093,7 @@ export default function CodeLabWorkspace({
             ]
               .filter(Boolean)
               .join(' ')}
+            data-lab-tour="workspace"
           >
             {notStarted ? (
               <div className="k8s-lab-locked k8s-lab-standby" role="status">
@@ -1144,6 +1143,57 @@ export default function CodeLabWorkspace({
                   ) : null}
                 </div>
               </div>
+            ) : carryGate ? (
+              <div className="panel spark-ide-panel project-carry-gate" style={{ flex: 1, height: '100%' }}>
+                <div className="project-carry-gate-card">
+                  <p className="project-carry-gate-eyebrow">Earlier lab first</p>
+                  <h2 className="project-carry-gate-title">
+                    Finish {carryGate.unfinished[0].label} first
+                  </h2>
+                  <p className="project-carry-gate-body">
+                    This lab builds on TravelBuddy from the previous step. Finish it so your trips
+                    code carries forward — or start from the reference baseline if you want to skip
+                    ahead.
+                  </p>
+                  <ul className="project-carry-gate-list">
+                    {carryGate.unfinished.map((step) => {
+                      const saved = readSavedFiles(step.persistId);
+                      const status = solvedIds.has(step.challengeId)
+                        ? 'solved'
+                        : saved
+                          ? 'in progress'
+                          : 'not started';
+                      return (
+                        <li key={step.challengeId}>
+                          <span>{step.label}</span>
+                          <span>{status}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="project-carry-gate-actions">
+                    <button
+                      type="button"
+                      className="spark-ide-btn spark-ide-btn--run"
+                      onClick={handleGoToEarlierLab}
+                    >
+                      Go to {carryGate.unfinished[0].label}
+                    </button>
+                    <button
+                      type="button"
+                      className="spark-ide-btn"
+                      onClick={handleAcceptCarryReference}
+                      disabled={loadingStarter}
+                    >
+                      Use reference baseline
+                    </button>
+                  </div>
+                  <p className="project-carry-gate-hint">
+                    Using the reference opens this lab with the planted trips API already working.
+                    Your own trips code is used instead once that earlier lab is finished here.
+                  </p>
+                </div>
+              </div>
             ) : (mainTab === 'investigation' || investigationPrimary) && investigationLab && investigationSpec ? (
               <div className="k8s-lab-investigation-pane" style={{ overflow: 'auto', height: '100%' }}>
                 <SparkInvestigationForm
@@ -1153,16 +1203,26 @@ export default function CodeLabWorkspace({
                 />
               </div>
             ) : (
-              <SparkProjectEditor
-                key={persistId}
-                files={files}
-                onChangeFiles={onChangeFiles}
-                entryFile={entryFile}
-                onContentChange={onContentChange}
-                onActivePathChange={setActiveEditorPath}
-                onResetToStarter={handleResetToStarter}
-                onEditorMount={bindEditor}
-              />
+              <div className="code-lab-editor-stack">
+                {carryNote ? (
+                  <div className="project-carry-note" role="status">
+                    <span>{carryNote}</span>
+                    <button type="button" aria-label="Dismiss" onClick={() => setCarryNote(null)}>
+                      ×
+                    </button>
+                  </div>
+                ) : null}
+                <SparkProjectEditor
+                  key={persistId}
+                  files={files}
+                  onChangeFiles={onChangeFiles}
+                  entryFile={entryFile}
+                  onContentChange={onContentChange}
+                  onActivePathChange={setActiveEditorPath}
+                  onResetToStarter={handleResetToStarter}
+                  onEditorMount={bindEditor}
+                />
+              </div>
             )}
 
             {drawerOpen ? (
@@ -1353,9 +1413,11 @@ export default function CodeLabWorkspace({
         busy={loadingStarter}
       >
         <p>
-          Reset to the starter files for this lab. Your edits in the editor are discarded.
+          Reset this lab. Your edits here are discarded. Finished earlier labs stay as they are, and
+          their code is carried in again when this lab reopens.
         </p>
       </ConfirmDialog>
+      <LabFirstTour enabled={!isNarrow} onActivateStep={onLabTourStep} />
     </div>
   );
 }

@@ -3,10 +3,10 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull devsetu/order-svc:v1.2 devsetu/notification-service:v1.1 alpine:3.20
+prepull devsetu/dispatch:v1.2 devsetu/notification-service:v1.1 alpine:3.20
 
 box_script <<'EOF'
-docker rm -f order-svc order-sync notification-service >/dev/null 2>&1 || true
+docker rm -f dispatch order-sync notification-service >/dev/null 2>&1 || true
 rm -rf /tmp/sync && mkdir -p /tmp/sync
 cat > /tmp/sync/Dockerfile <<'DOCKERFILE'
 FROM alpine:3.20

@@ -8,14 +8,14 @@ Docs: [Compose file reference](https://docs.docker.com/reference/compose-file/) 
 
 ```bash
 cd ~/order-stack
-cat order-svc.env      # the settings ops gave you
+cat dispatch.env      # the settings ops gave you
 nano compose.yaml
 ```
 
 ```yaml
 services:
-  payment-handler:
-    image: devsetu/payment-handler:v1.1
+  kitchen:
+    image: devsetu/kitchen:v1.1
     restart: unless-stopped
     networks: [orders-net]
     healthcheck:
@@ -25,26 +25,26 @@ services:
       retries: 3
       start_period: 5s
 
-  order-svc:
-    image: devsetu/order-svc:v1.2
+  dispatch:
+    image: devsetu/dispatch:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"
-    env_file: order-svc.env
+    env_file: dispatch.env
     networks: [orders-net]
     depends_on:
-      payment-handler:
+      kitchen:
         condition: service_healthy
 
 networks:
   orders-net:
 ```
 
-- **Project**: Compose names everything after the folder, `order-stack`. Containers become `order-stack-order-svc-1`, the network `order-stack_orders-net`.
-- **Service names are DNS names** on the network. order-svc reaches `http://payment-handler:8000` with no IPs and no `/etc/hosts`.
-- **Only order-svc has `ports:`**. payment-handler is reachable from orders-net but not from outside the box. Publish only what users need.
+- **Project**: Compose names everything after the folder, `order-stack`. Containers become `order-stack-dispatch-1`, the network `order-stack_orders-net`.
+- **Service names are DNS names** on the network. dispatch reaches `http://kitchen:8000` with no IPs and no `/etc/hosts`.
+- **Only dispatch has `ports:`**. kitchen is reachable from orders-net but not from outside the box. Publish only what users need.
 - **`env_file`** keeps settings (and the API key) out of `compose.yaml`, so the file can be committed and shared.
-- **`depends_on` with `condition: service_healthy`** starts order-svc only once payment-handler's healthcheck passes. Plain `depends_on` only waits for the container to *start*, not for the app to be ready.
+- **`depends_on` with `condition: service_healthy`** starts dispatch only once kitchen's healthcheck passes. Plain `depends_on` only waits for the container to *start*, not for the app to be ready.
 - **`restart: unless-stopped`**: restart after crashes and reboots, but not if you stopped it on purpose.
 
 ## Bring it up
@@ -52,8 +52,8 @@ networks:
 ```bash
 docker compose config        # validate, and show the file with env_file values resolved
 docker compose up -d
-docker compose ps            # payment-handler (healthy), then order-svc Up
-docker compose logs -f order-svc     # Ctrl+C to stop following
+docker compose ps            # kitchen (healthy), then dispatch Up
+docker compose logs -f dispatch     # Ctrl+C to stop following
 ```
 
 ## Try it
@@ -62,15 +62,15 @@ docker compose logs -f order-svc     # Ctrl+C to stop following
 curl http://127.0.0.1:8080/health
 curl -s -X POST http://127.0.0.1:8080/orders -H 'Content-Type: application/json' \
   -d '{"items":["chai"],"total":99}'
-docker compose exec order-svc python -c \
-  "import urllib.request; print(urllib.request.urlopen('http://payment-handler:8000/health').read())"
-curl http://127.0.0.1:8000/health          # fails: payment-handler isn't published
+docker compose exec dispatch python -c \
+  "import urllib.request; print(urllib.request.urlopen('http://kitchen:8000/health').read())"
+curl http://127.0.0.1:8000/health          # fails: kitchen isn't published
 ```
 
 ## Day-2 commands
 
 ```bash
-docker compose restart order-svc
+docker compose restart dispatch
 docker compose down          # stop and remove containers + network (named volumes stay)
 docker compose up -d         # back again, identical
 ```

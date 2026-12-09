@@ -4,8 +4,8 @@ Lab-only image: listens immediately, but **`GET /health` returns 503 for 25s**
 (override with `BOOT_DELAY_SECONDS`). With aggressive liveness and **no** startup
 probe, kubelet kills mid-warmup → CrashLoopBackOff.
 
-Image: `devsetu/slow-order-svc:1.0`
+Image: `devsetu/slow-dispatch:1.0`
 
 ```bash
-./images/build-all.sh slow-order-svc   # multi-arch: arm64 + amd64
+./images/build-all.sh slow-dispatch   # multi-arch: arm64 + amd64
 ```
