@@ -286,6 +286,8 @@ export interface K8sReadingSection {
   /** Optional second table (e.g. after elaboration). */
   tableAfter?: K8sReadingTable;
   bullets?: string[];
+  /** `letters` — items already start with a. b. c.; hide the disc marker. */
+  bulletsAs?: 'letters';
   figure?: K8sReadingFigure;
   callout?: K8sReadingCallout;
   code?: K8sReadingCodeBlock;

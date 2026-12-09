@@ -8,7 +8,7 @@
 #   - procMount: Unmasked (allowed only with hostUsers: false) leaves /proc/sys writable,
 #     so dockerd can set net.ipv4.ip_forward. Every net.* sysctl is per network namespace
 #     and owned by the pod's user namespace, so this changes only the box itself.
-#   - Namespace NetworkPolicy also allows the registry mirror.
+#   - Namespace NetworkPolicy also allows the registry + PyPI mirrors.
 #   - seccomp is devlabs/docker-box.json (seccomp-profiles.yaml), not linux-box.json:
 #     keyrings and bpf stay allowed so runc can start containers.
 #
@@ -52,10 +52,13 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: dl-mirror
           podSelector:
-            matchLabels:
-              app: registry-mirror
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [registry-mirror, lab-images, pypi-mirror]
       ports:
         - {protocol: TCP, port: 5000}
+        - {protocol: TCP, port: 8080}
 ---
 apiVersion: v1
 kind: Pod

@@ -2,19 +2,19 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 name=op-config
-file=/home/learner/config/order-svc.env
+file=/home/learner/config/dispatch.env
 read -r min max key <<<"$(in_box 'cat /root/.lab/env')"
 
 wait_docker
 
 container_exists "$name" || fail "no container named $name"
-[[ "$(inspect "$name" '{{.Config.Image}}')" == devsetu/order-svc:v1.2 ]] || fail "$name must run devsetu/order-svc:v1.2"
+[[ "$(inspect "$name" '{{.Config.Image}}')" == quickbyte/dispatch:v1.2 ]] || fail "$name must run quickbyte/dispatch:v1.2"
 [[ "$(container_state "$name")" == running ]] || fail "$name is not running (docker logs $name)"
 [[ "$(published_port "$name" 8000)" == 8085 ]] || fail "publish $name's port 8000 on host port 8085"
-ok "$name runs v1.2 on 8085"
+ok "$name runs dispatch v1.2 on 8085"
 
 [[ "$(container_env "$name" PAYMENT_API_KEY)" == "$key" ]] \
-  || fail "$name doesn't have PAYMENT_API_KEY from the env file (--env-file ~/config/order-svc.env)"
+  || fail "$name doesn't have PAYMENT_API_KEY from the env file (--env-file ~/config/dispatch.env)"
 [[ "$(container_env "$name" MAX_ITEMS_PER_ORDER)" == "$max" ]] || fail "$name doesn't have MAX_ITEMS_PER_ORDER=$max from the env file"
 box_ok "grep -qx 'LOG_LEVEL=INFO' $file" || fail "leave LOG_LEVEL=INFO in the env file; override it for this container only"
 [[ "$(container_env "$name" LOG_LEVEL)" == WARNING ]] || fail "$name must run with LOG_LEVEL=WARNING (override the file's value on the command line)"
@@ -32,4 +32,4 @@ code="$(http_code POST http://127.0.0.1:8085/orders "{\"items\":[\"chai\"],\"tot
 [[ "$code" == 201 ]] || fail "a normal order should be accepted; got HTTP $code"
 ok "orders follow MIN_ORDER_VALUE=$min and MAX_ITEMS_PER_ORDER=$max"
 
-pass "order-svc takes its settings from the env file"
+pass "dispatch takes its settings from the env file"

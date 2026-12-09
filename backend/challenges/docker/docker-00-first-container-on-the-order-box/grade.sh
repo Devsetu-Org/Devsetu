@@ -6,8 +6,34 @@ wait_docker
 [[ -n "$(answer docker-version)" ]] || fail "Fill every field in the Investigation tab, then Submit"
 server="$(dk version -f '{{.Server.Version}}')"
 [[ "$(answer docker-version)" == "$server" ]] \
-  || fail "Investigation docker-version should be the Server (Engine) version from docker version, not the Client's"
+  || fail "Investigation docker-version should be the Server (Engine) version, not the Client's"
 ok "engine version"
+
+[[ -n "$(answer alpine-image-id)" ]] || fail "Fill every field in the Investigation tab, then Submit"
+img_id="$(dk images -q alpine:3.20 | head -n1 | tr -d '\r')"
+[[ -n "$img_id" ]] || fail "alpine:3.20 is not on this host (unexpected)"
+ans_img="$(answer alpine-image-id | tr -d '[:space:]')"
+# Accept short or full ID (learner may paste either column from docker images).
+case "$img_id" in
+  "$ans_img"|${ans_img}*) ;;
+  *)
+    # Also allow when they pasted a longer id that starts with the short one.
+    case "$ans_img" in
+      "$img_id"|${img_id}*) ;;
+      *) fail "Investigation alpine-image-id should be the image ID for alpine:3.20 from the image listing" ;;
+    esac
+    ;;
+esac
+ok "alpine image ID"
+
+[[ -n "$(answer last-batch)" ]] || fail "Fill every field in the Investigation tab, then Submit"
+[[ "$(answer last-batch)" == "$(in_box 'cat /root/.lab/last-batch')" ]] \
+  || fail "Investigation last-batch should be the last 'processed batch …' line in dummy-1's logs (docker logs dummy-1)"
+ok "last processed batch"
+if container_exists dummy-1; then
+  fail "dummy-1 still exists: remove it once you've read its logs (docker rm dummy-1)"
+fi
+ok "dummy-1 removed"
 
 [[ "$(container_state scratchpad)" == running ]] \
   || fail "no running container named scratchpad (docker run -d --name scratchpad ...)"
@@ -16,24 +42,19 @@ ok "engine version"
   || fail "scratchpad's command must be: sleep infinity"
 ok "scratchpad is running"
 
-container_exists hello-once \
-  || fail "no container named hello-once (don't use --rm: the grader reads it after it exits)"
-[[ "$(inspect hello-once '{{.Config.Image}}')" == alpine:3.20 ]] || fail "hello-once must run the alpine:3.20 image"
-state="$(container_state hello-once)"
-[[ "$state" == exited ]] || fail "hello-once should have finished (state exited); it is $state"
-code="$(inspect hello-once '{{.State.ExitCode}}')"
-[[ "$code" == 0 ]] || fail "hello-once exited with code $code; expected 0"
-logs="$(dk logs hello-once 2>&1)"
-grep -qx 'order box ready' <<<"$logs" || fail "hello-once should print exactly: order box ready"
-ok "hello-once ran and exited"
-
-[[ -n "$(answer batch-id)" ]] || fail "Fill every field in the Investigation tab, then Submit"
-[[ "$(answer batch-id)" == "$(in_box 'cat /root/.lab/batch-id')" ]] \
-  || fail "Investigation batch-id doesn't match the BATCH-ID in old-batch's logs (docker logs old-batch)"
-ok "batch ID"
-if container_exists old-batch; then
-  fail "old-batch still exists: remove it once you've read its logs (docker rm old-batch)"
-fi
-ok "old-batch removed"
+[[ -n "$(answer scratchpad-id)" ]] || fail "Fill every field in the Investigation tab, then Submit"
+cid="$(inspect scratchpad '{{.Id}}')"
+short="$(inspect scratchpad '{{.Id}}' | cut -c1-12)"
+ans_cid="$(answer scratchpad-id | tr -d '[:space:]')"
+case "$cid" in
+  "$ans_cid"|${ans_cid}*) ;;
+  *)
+    case "$ans_cid" in
+      "$cid"|"$short"|${short}*) ;;
+      *) fail "Investigation scratchpad-id should be scratchpad's container ID from the container listing" ;;
+    esac
+    ;;
+esac
+ok "scratchpad ID"
 
 pass "you can run, inspect and clean up containers"

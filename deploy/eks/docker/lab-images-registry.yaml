@@ -2,7 +2,7 @@
 # Docker boxes list this first under registry-mirrors (images/docker-lab/daemon.json); Hub
 # pull-through stays second for alpine/python/nginx/etc. Push with:
 #   kubectl -n dl-mirror port-forward svc/lab-images 5000:5000
-#   docker tag <src> 127.0.0.1:5000/devsetu/order-svc:v1.0 && docker push 127.0.0.1:5000/devsetu/order-svc:v1.0
+#   docker tag <src> 127.0.0.1:5000/devsetu/dispatch:v1.0 && docker push 127.0.0.1:5000/devsetu/dispatch:v1.0
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

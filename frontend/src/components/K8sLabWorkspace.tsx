@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import K8sLabFileEditor from './K8sLabFileEditor';
 import BriefAdminEditor, { isEditableBriefTab } from './BriefAdminEditor';
@@ -6,6 +6,7 @@ import TerminalPanel from './TerminalPanel';
 import SparkClusterDiagram from './SparkClusterDiagram';
 import SparkInvestigationForm, {
   investigationComplete,
+  pruneInvestigation,
   loadInvestigation,
   saveInvestigation,
   sparkInvestigation,
@@ -13,8 +14,10 @@ import SparkInvestigationForm, {
 import SolutionGateModal, { hasAcknowledgedSolution } from './SolutionGateModal';
 import ConfirmDialog from './ConfirmDialog';
 import BriefBackButton from './BriefBackButton';
+import LabFirstTour from './LabFirstTour';
 import WorkspaceMobileSwitcher, { type WorkspaceMobilePane } from './WorkspaceMobileSwitcher';
 import DesktopOnlyNotice from './DesktopOnlyNotice';
+import type { LabTourStepId } from '../constants/labTour';
 import {
   IconClock,
   IconInvestigation,
@@ -1357,7 +1360,10 @@ export default function K8sLabWorkspace({
   };
 
   const onGrade = async () => {
-    if (investigationLab && !investigationComplete(investigation)) {
+    const investigationPayload = investigationLab
+      ? pruneInvestigation(investigation, investigationSpec)
+      : undefined;
+    if (investigationLab && !investigationComplete(investigation, investigationSpec)) {
       setMainTab('investigation');
       setEvalResult({
         passed: false,
@@ -1380,7 +1386,7 @@ export default function K8sLabWorkspace({
       if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait));
     };
     try {
-      const res = await gradeK8sSession(session.id, investigationLab ? investigation : undefined);
+      const res = await gradeK8sSession(session.id, investigationPayload);
       const at = Date.now();
       const result: EvalResult = {
         passed: res.passed,
@@ -1471,6 +1477,18 @@ export default function K8sLabWorkspace({
 
   const toggleHint = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘`' : 'Ctrl+`';
 
+  const onLabTourStep = useCallback((stepId: LabTourStepId) => {
+    setBriefCollapsed(false);
+    if (stepId === 'brief' || stepId === 'guide' || stepId === 'submissions') {
+      if (stepId === 'brief') setBriefTab('description');
+      else if (stepId === 'guide') setBriefTab('guide');
+      else setBriefTab('submissions');
+    }
+    if (stepId === 'terminal' || stepId === 'workspace') setMainTab('terminal');
+    else if (stepId === 'investigation') setMainTab('investigation');
+    else if (stepId === 'editor') setMainTab('editor');
+  }, []);
+
   return (
     <div
       ref={shellRef}
@@ -1501,6 +1519,7 @@ export default function K8sLabWorkspace({
                 role="tab"
                 aria-selected={briefTab === 'description'}
                 className={`spark-brief-tab${briefTab === 'description' ? ' active' : ''}`}
+                data-lab-tour="brief"
                 onClick={() => setBriefTab('description')}
               >
                 Description
@@ -1533,6 +1552,7 @@ export default function K8sLabWorkspace({
                   role="tab"
                   aria-selected={briefTab === 'guide'}
                   className={`spark-brief-tab${briefTab === 'guide' ? ' active' : ''}`}
+                  data-lab-tour="guide"
                   onClick={() => setBriefTab('guide')}
                 >
                   Guide
@@ -1562,6 +1582,7 @@ export default function K8sLabWorkspace({
                 role="tab"
                 aria-selected={briefTab === 'submissions'}
                 className={`spark-brief-tab${briefTab === 'submissions' ? ' active' : ''}`}
+                data-lab-tour="submissions"
                 onClick={() => {
                   setBriefTab('submissions');
                   refreshSubmissions();
@@ -1734,6 +1755,7 @@ export default function K8sLabWorkspace({
                   role="tab"
                   aria-selected={mainTab === 'editor'}
                   className={`k8s-lab-main-tab${mainTab === 'editor' ? ' active' : ''}`}
+                  data-lab-tour="editor"
                   onClick={() => setMainTab('editor')}
                   title={
                     !labReady
@@ -1749,6 +1771,7 @@ export default function K8sLabWorkspace({
                   role="tab"
                   aria-selected={mainTab === 'terminal'}
                   className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'terminal' ? ' active' : ''}`}
+                  data-lab-tour="terminal"
                   onClick={() => setMainTab('terminal')}
                   aria-label="Terminal"
                   title={
@@ -1764,6 +1787,7 @@ export default function K8sLabWorkspace({
                   }
                 >
                   <IconTerminal />
+                  <span className="k8s-lab-main-tab-label">Terminal</span>
                   <span
                     className={`k8s-lab-term-status${labReady && !terminalLocked && !showNotStarted ? ' is-ready' : ''}${terminalLocked || labComingSoon ? ' is-locked' : ''}${showNotStarted ? ' is-idle' : ''}`}
                     aria-label={labComingSoon ? 'coming soon' : showNotStarted ? 'not started' : terminalLocked ? 'unavailable' : labReady ? 'ready' : 'connecting'}
@@ -1775,6 +1799,7 @@ export default function K8sLabWorkspace({
                   role="tab"
                   aria-selected={mainTab === 'editor'}
                   className={`k8s-lab-main-tab${mainTab === 'editor' ? ' active' : ''}`}
+                  data-lab-tour="editor"
                   onClick={() => setMainTab('editor')}
                   title={
                     !labReady
@@ -1792,11 +1817,13 @@ export default function K8sLabWorkspace({
                   role="tab"
                   aria-selected={mainTab === 'investigation'}
                   className={`k8s-lab-main-tab k8s-lab-main-tab--icon${mainTab === 'investigation' ? ' active' : ''}`}
+                  data-lab-tour="investigation"
                   onClick={() => setMainTab('investigation')}
                   aria-label="Investigation"
                   title="Investigation — record what you find before submitting"
                 >
                   <IconInvestigation />
+                  <span className="k8s-lab-main-tab-label">Investigation</span>
                 </button>
                 )}
               </div>
@@ -1805,6 +1832,7 @@ export default function K8sLabWorkspace({
               {timeLeftMs != null && (
                 <span
                   className={`k8s-lab-timer${timeLeftMs <= LAB_TIMER_LOW_MS ? ' is-low' : ''}`}
+                  data-lab-tour="timer"
                   role="timer"
                   aria-label={`${formatLabTimer(timeLeftMs)} left in this lab`}
                   title="Time left in this lab. The terminal closes when it runs out."
@@ -1817,6 +1845,7 @@ export default function K8sLabWorkspace({
               <button
                 type="button"
                 className="spark-ide-btn spark-ide-btn--run spark-ide-btn--icon"
+                data-lab-tour="reset"
                 disabled={busy || !labReady}
                 aria-label="Reset"
                 onClick={() => setResetConfirmOpen(true)}
@@ -1839,6 +1868,7 @@ export default function K8sLabWorkspace({
                 <button
                   type="button"
                   className="spark-ide-btn spark-ide-btn--submit"
+                  data-lab-tour="submit"
                   disabled={busy || !labReady}
                   aria-label={busy ? 'Submitting' : 'Submit'}
                   onClick={() => void onGrade()}
@@ -1857,6 +1887,7 @@ export default function K8sLabWorkspace({
               resultsOpen && evalResult ? 'k8s-lab-term-pane--results-open' : '',
               !resultsOpen && evalResult ? 'k8s-lab-term-pane--has-results-bar' : '',
             ].filter(Boolean).join(' ')}
+            data-lab-tour="workspace"
             style={
               resultsOpen && evalResult
                 ? ({ '--k8s-results-h': `${resultsDrawerHeight}px` } as React.CSSProperties)
@@ -2194,6 +2225,7 @@ export default function K8sLabWorkspace({
           </>
         )}
       </ConfirmDialog>
+      <LabFirstTour enabled={!isNarrow} onActivateStep={onLabTourStep} />
     </div>
   );
 }

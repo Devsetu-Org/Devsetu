@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ~/reconciliation: the Go rewrite of the nightly reconciliation job (stdlib only, so it
-# builds offline) with a per-session build ID, and a single-stage Dockerfile that ships
-# the whole Go toolchain.
+# ~/reconciliation: the Go rewrite of the nightly order reconciliation job (stdlib only,
+# so it builds offline) with a per-session build ID, and a single-stage Dockerfile that
+# ships the whole Go toolchain — ready for a multi-stage rebuild.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 build="R-$(printf '%04X%04X' $RANDOM $RANDOM)"

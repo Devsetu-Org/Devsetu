@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The order stack after a bad Friday deploy. compose.yaml has three problems (a payment
-# image tag that doesn't exist, payment-handler on a network order-svc isn't on, a
+# image tag that doesn't exist, kitchen on a network dispatch isn't on, a
 # notification healthcheck probing the wrong port), and a forgotten debug container holds
 # port 8080.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
@@ -8,21 +8,21 @@ source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 min=$((RANDOM % 31 + 10))
 
 wait_docker
-prepull devsetu/order-svc:v1.2 devsetu/payment-handler:v1.1 devsetu/notification-service:v1.1 nginx:1.27-alpine
+prepull devsetu/dispatch:v1.2 devsetu/kitchen:v1.1 devsetu/notification-service:v1.1 nginx:1.27-alpine
 
 box_script <<EOF
 docker rm -f debug-nginx >/dev/null 2>&1 || true
 rm -rf /home/learner/order-stack
 install -d -o learner -g learner /home/learner/order-stack
 cd /home/learner/order-stack
-cat > order-svc.env <<'ENV'
+cat > dispatch.env <<'ENV'
 MIN_ORDER_VALUE=$min
 LOG_LEVEL=INFO
 ENV
 cat > compose.yaml <<'YAML'
 services:
-  payment-handler:
-    image: devsetu/payment-handler:v1.3
+  kitchen:
+    image: devsetu/kitchen:v1.3
     restart: unless-stopped
     networks: [payments-net]
     healthcheck:
@@ -41,15 +41,15 @@ services:
       timeout: 3s
       retries: 3
 
-  order-svc:
-    image: devsetu/order-svc:v1.2
+  dispatch:
+    image: devsetu/dispatch:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"
-    env_file: order-svc.env
+    env_file: dispatch.env
     networks: [orders-net]
     depends_on:
-      payment-handler:
+      kitchen:
         condition: service_healthy
       notification-service:
         condition: service_healthy
@@ -61,7 +61,7 @@ YAML
 cat > INCIDENT.txt <<'TXT'
 INC-2041  order stack down after Friday deploy
 - customers get connection errors on :8080
-- payment-handler runs v1.1 in production (release notes: v1.2 and v1.3 never shipped)
+- kitchen runs v1.1 in production (release notes: v1.2 and v1.3 never shipped)
 - notification-service listens on 8080 inside its container
 - someone was "debugging something with nginx" on this box last week
 TXT

@@ -1,71 +1,69 @@
 ---
-description: Situation / YOUR TASK structure and Investigation conventions for Docker labs
-globs: backend/challenges/packs/docker-*.json,frontend/src/components/SparkInvestigationForm.tsx
+description: Docker labs — world, names, and the line between Investigation and the box
+globs: backend/challenges/docker/**
 alwaysApply: false
 ---
 
-# Docker lab situations (DevOps — Docker panel)
+# Docker labs — situations, not tutorials
 
-Apply when writing or rewriting pack `description`, `overview`, `brief`, hints, or Investigation specs for Docker labs. Reference shape matches Linux: `linux-00-first-shift-on-the-order-box` (Investigation) and `linux-01-organize-the-release-folder` (machine-only).
-
-Companion: blogs use `.cursor/rules/docker-blogs.mdc` / `docker-blogs-generic-scenarios.mdc`.
+Same contract as other tracks: a **situation**, not a tour of flags. The learner
+does work a Docker operator would do. The machine is the source of truth;
+Investigation is for facts they could only learn by doing.
 
 ## World (constant)
 
-- Product frame: online store ops on the **host** (same machine nicknamed in Linux) running **order-svc**, plus **payment-handler** / **notification-service** where the lab needs them.
-- Learner account: **`learner`**. Docker works without `sudo` unless the lab is about daemon config (`/etc/docker/daemon.json`).
-- Values the grader checks against the live box must say they **differ every session** — use what is on the machine.
-- Naming **payment-handler** / **notification-service** is enough — no “On this host” callout that only explains they are other programs.
+QuickByte, same as Git / HTTP. The service on the box is **dispatch**:
+orders kitchens accept (Dispatch starts finding riders) and later mark ready for pickup.
 
-## Pack `description` shape
+| Role | Name | Notes |
+|---|---|---|
+| App | `dispatch` | Container, image `quickbyte/dispatch` (registry `devsetu/dispatch`), source `~/dispatch` from `_assets/dispatch` |
+| Kitchen service | `kitchen` | Shared restaurant dashboard (auth-scoped); image `quickbyte/kitchen` (registry `devsetu/kitchen`) |
+| Reconciliation job | `order-reconciliation` | Nightly batch job matching payments to orders; image `quickbyte/order-reconciliation`, source `~/reconciliation` |
+| Datastore (later) | `dispatch-db` | Postgres when a lab needs state |
+| Network (later) | `qb-dispatch` | When a lab needs a user-defined network |
 
-```text
-**SITUATION:**
+Do not invent a second product. Do not use `order-svc`, `payment-handler`,
+`web`, `app`, `myapp`, `demo`.
 
-<where we are on the host + what is broken / missing / needed>
-<concrete images, ports, paths, Compose files the learner must use>
-<constraints: account, sudo only when required>
+HTTP paths inside the **existing images** (`/orders`, `/health`, …) stay as the
+image defines them. Describe them in copy as the dispatch API — do not retcon
+the binary.
 
-**YOUR TASK:**
+## World intros in Description
 
-<optional one-line Investigation lead-in — Investigation labs only>
-1. …
-2. …
-```
+- **Lab 00** defines QuickByte + Dispatch once, in a top `> [!NOTE] Dispatch` box
+  (story only — no Docker how-to in the box).
+- Later labs **do not** repeat that QuickByte / Dispatch essay.
+- When a **new** named service or role first appears (Kitchen, a DB, a network),
+  introduce it in the same note-box form at the top — one short story blurb only.
+  Then jump into **SITUATION** / **YOUR TASK**.
 
-### Situation rules
+## Investigation vs the box
 
-- Concrete image tags, container names, ports, and paths — not abstract "explore Docker."
-- Fold former SPEC bullets into Situation / numbered tasks as plain requirements.
-- No `**SPEC:**` block in learner-facing description.
-- No "this lab", "the grader", or "probe" in Situation / tasks.
+**Investigation** (form only — never `~/answers/…`, never "write it to a file"):
 
-### YOUR TASK — two lab shapes
+- Values they had to **read** from inspect, logs, or `docker exec` (id, IP, a
+  line of output, an exit code).
+- Short YES/NO or a pick from `options` when the point is a distinction, not
+  prose.
 
-**Investigation lab** (facts taken from the machine → Investigation tab; machine work may also be required):
+**The box** (files, containers, images):
 
-1. Lead with one line: *Collect … into the **Investigation** form. … Then **Submit**.*
-2. Numbered steps list **what to find / do**, not "open the Investigation tab" as its own step.
-3. Investigation field keys match the answer files the grade script already reads (`docker-version`, `order-id`, …).
-4. **Do not** ask the learner to write those findings under `~/answers` themselves. Submit writes Investigation into `~/answers` for the grader. File copies that are machine deliverables (e.g. `docker cp` → `~/answers/last-receipt.txt`) stay as machine steps.
+- Source they **author** (`~/dispatch/Dockerfile`, app code).
+- Containers they **run**, images they **build**.
+- A file **inside a container** that the app itself wrote (e.g. shift-report input) is
+  evidence they exec-read; they paste the contents into Investigation. They do
+  not `docker cp` it onto the host as the deliverable.
 
-**Machine-only lab** (grader checks **state changes** — images, containers, Compose, daemon config):
+If a fact is only needed for grading and is already on the machine (container
+name, image tag, `USER`, `HEALTHCHECK`), **do not** also ask for it in
+Investigation.
 
-1. Numbered outcome steps only.
-2. Do **not** mention Investigation.
-3. Do **not** register an Investigation spec (no empty "Nothing to investigate" tab).
+## Grader
 
-### Hints
-
-- First hint: `learner` / Docker without `sudo` (or sudo when daemon.json is in scope).
-- Investigation labs: Incomplete Investigation fails on Submit.
-- Blog links last when useful (`/play/devops-engineer/docker/read/...`).
-- No command spoilers in tasks; commands belong in hints / solution.
-
-## Investigation UI conventions
-
-- Register a spec in `DOCKER_INVESTIGATIONS` **only** when there is at least one field to fill.
-- Prefer **single-line** `input` fields for short values (version, digest, exit code, IP).
-- Use `multiline` only for true multi-line pastes. Keep `rows: 3`–`4`.
-- Wizard `steps` when there are several pages; one short step is fine for a single field.
-- Intro: what to record + "values differ" + Incomplete Investigation fails on Submit.
+- Assert the machine: `docker inspect`, HTTP to a published port, image
+  history, `Config.User`, health status.
+- Compare Investigation answers to what inspect/exec still show — do not
+  hardcode report-format values, IPs, or report-input bodies in `grade.sh`.
+- Name leftover grader containers `dl-grade-*` and `grade_cleanup`.

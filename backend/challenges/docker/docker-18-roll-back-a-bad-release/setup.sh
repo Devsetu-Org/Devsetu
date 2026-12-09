@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# Two order-svc releases on the box: 1.7 (good) and 1.8, which binds gunicorn to
+# Two dispatch releases on the box: 1.7 (good) and 1.8, which binds uvicorn to
 # 127.0.0.1 inside the container so nothing outside it can connect. latest -> 1.8, and
-# order-svc runs :latest.
+# dispatch runs :latest.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull devsetu/order-svc:v1.2
+prepull devsetu/dispatch:v1.2
 
 box_script <<'EOF'
-docker rm -f order-svc >/dev/null 2>&1 || true
-docker rmi -f quickbyte/order-svc:1.7 quickbyte/order-svc:1.8 quickbyte/order-svc:latest >/dev/null 2>&1 || true
+docker rm -f dispatch >/dev/null 2>&1 || true
+docker rmi -f quickbyte/dispatch:1.7 quickbyte/dispatch:1.8 quickbyte/dispatch:latest >/dev/null 2>&1 || true
 rm -rf /tmp/rel && mkdir -p /tmp/rel/1.7 /tmp/rel/1.8
 cat > /tmp/rel/1.7/Dockerfile <<'DOCKERFILE'
-FROM devsetu/order-svc:v1.2
+FROM devsetu/dispatch:v1.2
 ENV APP_VERSION=v1.7
 LABEL org.opencontainers.image.version="1.7" com.quickbyte.change="faster order IDs"
 DOCKERFILE
 cat > /tmp/rel/1.8/Dockerfile <<'DOCKERFILE'
-FROM devsetu/order-svc:v1.2
+FROM devsetu/dispatch:v1.2
 ENV APP_VERSION=v1.8
-LABEL org.opencontainers.image.version="1.8" com.quickbyte.change="harden gunicorn bind"
-CMD ["gunicorn", "--bind", "127.0.0.1:8000", "--workers", "1", "--threads", "2", "app:app"]
+LABEL org.opencontainers.image.version="1.8" com.quickbyte.change="harden uvicorn bind"
+CMD ["uvicorn", "app:app", "--host", "127.0.0.1", "--port", "8000"]
 DOCKERFILE
-docker build -q -t quickbyte/order-svc:1.7 /tmp/rel/1.7 >/dev/null
-docker build -q -t quickbyte/order-svc:1.8 -t quickbyte/order-svc:latest /tmp/rel/1.8 >/dev/null
+docker build -q -t quickbyte/dispatch:1.7 /tmp/rel/1.7 >/dev/null
+docker build -q -t quickbyte/dispatch:1.8 -t quickbyte/dispatch:latest /tmp/rel/1.8 >/dev/null
 rm -rf /tmp/rel
-docker run -d --name order-svc --restart unless-stopped -p 8080:8000 quickbyte/order-svc:latest >/dev/null
+docker run -d --name dispatch --restart unless-stopped -p 8080:8000 quickbyte/dispatch:latest >/dev/null
 EOF
 fresh_answers
-ok "order-svc is running :latest"
+ok "dispatch is running :latest"

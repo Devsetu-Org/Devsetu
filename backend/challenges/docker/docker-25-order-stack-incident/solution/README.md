@@ -17,13 +17,13 @@ docker compose ps -a
 
 ```bash
 docker compose up -d
-# Error response from daemon: manifest for devsetu/payment-handler:v1.3 not found
+# Error response from daemon: manifest for devsetu/kitchen:v1.3 not found
 ```
 
 INCIDENT.txt says production runs **v1.1**. Fix the tag in compose.yaml and try again:
 
 ```bash
-sed -i 's#devsetu/payment-handler:v1.3#devsetu/payment-handler:v1.1#' compose.yaml
+sed -i 's#devsetu/kitchen:v1.3#devsetu/kitchen:v1.1#' compose.yaml
 docker compose up -d
 # dependency failed to start: container order-stack-notification-service-1 is unhealthy
 ```
@@ -49,24 +49,24 @@ docker rm -f debug-nginx
 
 `docker stop` alone isn't enough: it has `--restart always`, so it would come back on the next Docker restart.
 
-## 5. order-svc can't reach payments
+## 5. dispatch can't reach payments
 
 ```bash
 docker compose up -d
-docker compose exec order-svc python -c \
-  "import urllib.request as u; print(u.urlopen('http://payment-handler:8000/health').read())"
+docker compose exec dispatch python -c \
+  "import urllib.request as u; print(u.urlopen('http://kitchen:8000/health').read())"
 # Name or service not known
 docker network inspect order-stack_orders-net -f '{{range .Containers}}{{.Name}} {{end}}'
 ```
 
-payment-handler sits alone on `payments-net`. Containers only resolve names of containers on a **shared** network. Put payment-handler on `orders-net` too (or add `payments-net` to order-svc).
+kitchen sits alone on `payments-net`. Containers only resolve names of containers on a **shared** network. Put kitchen on `orders-net` too (or add `payments-net` to dispatch).
 
 ## The fixed compose.yaml
 
 ```yaml
 services:
-  payment-handler:
-    image: devsetu/payment-handler:v1.1
+  kitchen:
+    image: devsetu/kitchen:v1.1
     restart: unless-stopped
     networks: [orders-net, payments-net]
     healthcheck:
@@ -85,15 +85,15 @@ services:
       timeout: 3s
       retries: 3
 
-  order-svc:
-    image: devsetu/order-svc:v1.2
+  dispatch:
+    image: devsetu/dispatch:v1.2
     restart: unless-stopped
     ports:
       - "8080:8000"
-    env_file: order-svc.env
+    env_file: dispatch.env
     networks: [orders-net]
     depends_on:
-      payment-handler:
+      kitchen:
         condition: service_healthy
       notification-service:
         condition: service_healthy

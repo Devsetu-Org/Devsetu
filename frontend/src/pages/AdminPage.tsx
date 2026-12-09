@@ -283,6 +283,7 @@ export default function AdminPage(): JSX.Element {
         </Link>
       ) : null}
 
+
       <div className="admin-home-stage">
         <section className="admin-home-card admin-home-chart" aria-labelledby="admin-activity-heading">
           {overview ? (

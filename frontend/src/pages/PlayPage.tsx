@@ -20,7 +20,6 @@ import TrackLeaderboardModal from '../components/TrackLeaderboardModal';
 import MonthlyPaperCard, { MonthlyPaperBanner } from '../components/MonthlyPaperCard';
 import PlatformLeaderboardCard from '../components/PlatformLeaderboardCard';
 import TrackRoadmapModal from '../components/TrackRoadmapModal';
-import TrackBlogsModal from '../components/TrackBlogsModal';
 import PlayChapterShelf from '../components/PlayChapterShelf';
 import DevsetuLoader from '../components/DevsetuLoader';
 import { buildPanelRoadmapNodes } from '../lib/trackRoadmapNodes';
@@ -121,6 +120,7 @@ function labTrackId(challenge: ChallengePublic): string {
   return label === '—' ? '—' : `L${label}`;
 }
 
+
 function LibraryView({ challenges, challengesError, startError, onSelectChallenge }: LibraryViewProps): JSX.Element {
   const navigate = useNavigate();
   const { currentUser } = useAppState();
@@ -135,7 +135,6 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   const [kindFilter, setKindFilter] = useState<KindFilter>('lab');
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
-  const [blogsOpen, setBlogsOpen] = useState(false);
 
   const domainId =
     isPlayDomainId(params.domainId) && !getPlayDomain(params.domainId)?.comingSoon
@@ -166,6 +165,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
       panel.challengeIds.length === 0 && Boolean(readingTrackForPanel(domainId, panel.id));
     setKindFilter(readingsOnly ? 'blog' : 'lab');
   }, [panel, domainId]);
+
 
   const byId = useMemo(() => {
     const map = new Map<string, ChallengePublic>();
@@ -526,16 +526,6 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                 onClose={() => setRoadmapOpen(false)}
                 onSelectLab={onSelectChallenge}
               />
-              <TrackBlogsModal
-                open={blogsOpen}
-                trackLabel={panel.label}
-                nodes={roadmapNodes}
-                onClose={() => {
-                  setBlogsOpen(false);
-                  if (hasChapterShelf) setKindFilter('lab');
-                }}
-              />
-
               <section className="play-problems-toolbar" aria-label={`${panel.label} tools`}>
                 <label className="play-search">
                   <span className="sr-only">Search track</span>
@@ -543,7 +533,13 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder={hasChapterShelf ? 'Search chapters…' : 'Search track…'}
+                    placeholder={
+                      kindFilter === 'blog'
+                        ? 'Search blogs…'
+                        : hasChapterShelf
+                          ? 'Search chapters…'
+                          : 'Search track…'
+                    }
                   />
                 </label>
                 {showLabsBlogsToggle && (
@@ -561,10 +557,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                       className={`play-kind-toggle-btn${kindFilter === 'blog' ? ' is-active' : ''}`}
                       aria-pressed={kindFilter === 'blog'}
                       disabled={!hasTrackBlogs && hasChapterShelf}
-                      onClick={() => {
-                        setKindFilter('blog');
-                        if (hasChapterShelf) setBlogsOpen(true);
-                      }}
+                      onClick={() => setKindFilter('blog')}
                     >
                       Blogs
                     </button>
@@ -594,7 +587,53 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                 )}
               </section>
 
-              {panel.chapters?.length ? (
+              {kindFilter === 'blog' ? (
+                <section className="play-track-blogs" aria-label={`${panel.label} blogs`}>
+                  {(() => {
+                    const q = search.trim().toLowerCase();
+                    const blogs = roadmapNodes.filter(
+                      (n): n is Extract<typeof n, { kind: 'reading' }> => {
+                        if (n.kind !== 'reading') return false;
+                        if (!q) return true;
+                        const hay = [n.trackId, n.title, 'blog', 'reading'].join(' ').toLowerCase();
+                        return hay.includes(q);
+                      },
+                    );
+                    if (blogs.length === 0) {
+                      return (
+                        <div className="play-problems-empty">
+                          {hasTrackBlogs
+                            ? 'No blogs match these filters.'
+                            : 'No blogs loaded for this track yet.'}
+                        </div>
+                      );
+                    }
+                    return (
+                      <ol className="track-roadmap-list play-track-blogs-list">
+                        {blogs.map((node) => (
+                          <li key={node.key} className="track-roadmap-stop">
+                            <button
+                              type="button"
+                              className={`track-roadmap-item track-roadmap-item--blog${contentLocked ? ' is-locked' : ''}`}
+                              aria-label={`${node.trackId} ${node.title}, Blog`}
+                              title={contentLocked ? ACCESS_LOCKED_OPEN_MSG : undefined}
+                              onClick={() => {
+                                if (contentLocked) return;
+                                navigate(node.href);
+                              }}
+                            >
+                              <span className="track-roadmap-dot" aria-hidden />
+                              <span className="track-roadmap-id">{node.trackId}</span>
+                              <span className="track-roadmap-title">{node.title}</span>
+                              <span className="track-roadmap-meta">Blog</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    );
+                  })()}
+                </section>
+              ) : panel.chapters?.length ? (
                 <PlayChapterShelf
                   chapters={panel.chapters}
                   byId={byId}

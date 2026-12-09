@@ -302,7 +302,7 @@ function LifecycleAnim({ animate }: { animate: boolean }): JSX.Element {
                 data-a={i}
               >
                 {s.id === 'running' ? 'start' : s.id === 'exited' ? 'exit / stop' : 'rm'}
-              </span>
+        </span>
             )}
             <div
               className={`docker-life-state${s.id === 'removed' ? ' is-gone' : ''}`}
@@ -314,9 +314,9 @@ function LifecycleAnim({ animate }: { animate: boolean }): JSX.Element {
               {s.chip && (
                 <span className={`docker-life-chip${s.id === 'removed' ? ' is-gone' : ''}`}>
                   {s.chip}
-                </span>
+        </span>
               )}
-            </div>
+        </div>
           </React.Fragment>
         ))}
       </div>
@@ -342,7 +342,7 @@ function RunVsExecAnim({ animate }: { animate: boolean }): JSX.Element {
           <span className="git-motion-kicker">docker run</span>
           <div className="docker-rx-image">
             <em>image</em>
-            <strong>my-api:v1</strong>
+            <strong>my-api:v1.4</strong>
             <small>read-only layers</small>
           </div>
           <div className="docker-rx-arrow" data-side="run">
@@ -875,7 +875,7 @@ function ComposeUpAnim({ animate }: { animate: boolean }): JSX.Element {
       </p>
       <div className="docker-cmp">
         <div className="docker-cmp-runs" data-side="runs">
-          <code>docker run … my-api</code>
+          <code>docker run … web</code>
           <code>docker run … notes-db</code>
           <code>docker network create …</code>
           <code>docker volume create …</code>
@@ -886,7 +886,7 @@ function ComposeUpAnim({ animate }: { animate: boolean }): JSX.Element {
         </div>
         <div className="docker-cmp-file" data-side="file">
           <span className="git-motion-kicker">compose.yaml</span>
-          <strong>api + db</strong>
+          <strong>web + notes-db</strong>
           <em>network · volume · services</em>
         </div>
       </div>
@@ -909,10 +909,10 @@ function DependsHealthyAnim({ animate }: { animate: boolean }): JSX.Element {
           <span className="git-motion-kicker">depends_on only</span>
           <div className="docker-dep">
             <span className="is-db" data-side="bad">
-              db starting…
+              notes-db starting…
             </span>
             <span className="is-api is-err" data-side="bad">
-              api up → connection errors
+              web up → connection errors
             </span>
           </div>
           <p className="git-motion-footnote">Container started ≠ app ready</p>
@@ -926,10 +926,10 @@ function DependsHealthyAnim({ animate }: { animate: boolean }): JSX.Element {
           <span className="git-motion-kicker">service_healthy</span>
           <div className="docker-dep">
             <span className="is-db is-ok" data-side="good">
-              db healthy ✓
+              notes-db healthy ✓
             </span>
             <span className="is-api is-ok" data-side="good">
-              api starts after probe
+              web starts after probe
             </span>
           </div>
           <p className="git-motion-footnote">Needs a HEALTHCHECK on the dependency</p>
@@ -950,14 +950,14 @@ function ComposeMergeAnim({ animate }: { animate: boolean }): JSX.Element {
       <div className="docker-merge">
         <div className="docker-merge-card">
           <span className="git-motion-kicker">compose.yaml</span>
-          <code>services.api.image</code>
-          <code>services.db</code>
+          <code>services.web.image</code>
+          <code>services.notes-db</code>
         </div>
         <span className="docker-merge-plus">+</span>
         <div className="docker-merge-card is-over">
           <span className="git-motion-kicker">compose.prod.yaml</span>
           <code>restart: unless-stopped</code>
-          <code>deploy resources</code>
+          <code>no bind mounts</code>
         </div>
         <span className="docker-merge-plus">→</span>
         <div className="docker-merge-card is-out">
@@ -982,9 +982,9 @@ function TagVsDigestAnim({ animate }: { animate: boolean }): JSX.Element {
       </p>
       <div className="docker-tag">
         <div className="docker-tag-col">
-          <span className="git-motion-kicker">Tag v2</span>
+          <span className="git-motion-kicker">Tag v1.4</span>
           <div className="docker-tag-ptr" data-side="tag">
-            v2
+            v1.4
           </div>
           <div className="docker-tag-img is-old">build A</div>
           <div className="docker-tag-img is-new" data-side="tag">
@@ -997,7 +997,7 @@ function TagVsDigestAnim({ animate }: { animate: boolean }): JSX.Element {
           <div className="docker-tag-img is-old is-pinned">build A</div>
         </div>
       </div>
-      <p className="git-motion-footnote">Re-push moves the tag · digest still points at A</p>
+      <p className="git-motion-footnote">Re-push moves v1.4 · digest still points at A</p>
     </>,
   );
 }
@@ -1013,17 +1013,17 @@ function RollbackAnim({ animate }: { animate: boolean }): JSX.Element {
       <div className="docker-rb">
         <div className="docker-rb-step is-bad" data-r="1">
           <b>1</b>
-          <strong>v3 live</strong>
+          <strong>v1.5 live</strong>
           <em>errors spike</em>
         </div>
         <div className="docker-rb-step" data-r="2">
           <b>2</b>
-          <strong>pin v2 digest</strong>
+          <strong>pin v1.4 digest</strong>
           <em>known good</em>
         </div>
         <div className="docker-rb-step is-ok" data-r="3">
           <b>3</b>
-          <strong>replace containers</strong>
+          <strong>replace web</strong>
           <em>traffic recovers</em>
         </div>
       </div>

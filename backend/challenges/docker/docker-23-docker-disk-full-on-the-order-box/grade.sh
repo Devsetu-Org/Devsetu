@@ -8,12 +8,12 @@ wait_docker
   || fail "Investigation biggest-volume is not the biggest volume (docker system df -v)"
 ok "biggest volume identified"
 
-[[ "$(container_state order-svc)" == running ]] || fail "order-svc must keep running"
-image_exists devsetu/order-svc:v1.2 || fail "devsetu/order-svc:v1.2 is in use; it must stay"
+[[ "$(container_state dispatch)" == running ]] || fail "dispatch must keep running"
+image_exists devsetu/dispatch:v1.2 || fail "devsetu/dispatch:v1.2 is in use; it must stay"
 dk_ok volume inspect orders-backup || fail "orders-backup is gone: it held the only backup of the orders database"
 [[ "$(dk run --rm -v orders-backup:/data alpine:3.20 md5sum /data/orders-2026-10-01.sql.gz 2>/dev/null | cut -d' ' -f1)" \
   == "$(in_box 'cat /root/.lab/backup-md5')" ]] || fail "the backup file in orders-backup was changed or deleted"
-ok "order-svc, its image and orders-backup are intact"
+ok "dispatch, its image and orders-backup are intact"
 
 stopped="$(dk ps -aq --filter status=exited --filter status=created)"
 [[ -z "$stopped" ]] || fail "remove the stopped containers (docker container prune)"

@@ -1,16 +1,18 @@
-"""QuickByte Order-svc — Flask lab workload (v1.0 / v1.1 / v1.2)."""
+"""QuickByte Dispatch — FastAPI lab workload (v1.0 / v1.1 / v1.2)."""
 
 from __future__ import annotations
 
 import logging
 import os
 import uuid
+from typing import Any
 
-from flask import Flask, jsonify, request
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 APP_VERSION = os.environ.get("APP_VERSION", "v1.0").strip() or "v1.0"
 
-app = Flask(__name__)
+app = FastAPI()
 
 
 def _configure_logging() -> None:
@@ -20,7 +22,7 @@ def _configure_logging() -> None:
 
 
 _configure_logging()
-log = logging.getLogger("order-svc")
+log = logging.getLogger("dispatch")
 
 
 def _min_order_value() -> float:
@@ -43,14 +45,22 @@ def _max_items() -> int:
         return 100
 
 
+async def _json_body(request: Request) -> dict[str, Any]:
+    try:
+        payload = await request.json()
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
 @app.get("/health")
 def health():
-    return jsonify({"status": "ok", "version": APP_VERSION}), 200
+    return {"status": "ok", "version": APP_VERSION}
 
 
 @app.post("/orders")
-def create_order():
-    payload = request.get_json(silent=True) or {}
+async def create_order(request: Request):
+    payload = await _json_body(request)
     items = payload.get("items") or []
     total = payload.get("total")
     try:
@@ -61,21 +71,27 @@ def create_order():
     min_val = _min_order_value()
     if total_n < min_val:
         log.warning("reject order total=%s min=%s version=%s", total_n, min_val, APP_VERSION)
-        return jsonify({
-            "error": "order_total_too_low",
-            "min_order_value": min_val,
-            "version": APP_VERSION,
-        }), 400
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "order_total_too_low",
+                "min_order_value": min_val,
+                "version": APP_VERSION,
+            },
+        )
 
     if APP_VERSION >= "v1.2" and isinstance(items, list) and len(items) > _max_items():
-        return jsonify({
-            "error": "too_many_items",
-            "max_items_per_order": _max_items(),
-            "version": APP_VERSION,
-        }), 400
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "too_many_items",
+                "max_items_per_order": _max_items(),
+                "version": APP_VERSION,
+            },
+        )
 
     order_id = f"ORD-{uuid.uuid4().hex[:8].upper()}"
-    body = {
+    body: dict[str, Any] = {
         "order_id": order_id,
         "status": "created",
         "customer_id": payload.get("customer_id"),
@@ -87,8 +103,4 @@ def create_order():
     if APP_VERSION >= "v1.2":
         body["payment_configured"] = bool(os.environ.get("PAYMENT_API_KEY"))
     log.info("created %s version=%s", order_id, APP_VERSION)
-    return jsonify(body), 201
-
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000)
+    return JSONResponse(status_code=201, content=body)

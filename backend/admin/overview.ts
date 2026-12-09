@@ -130,7 +130,7 @@ async function adminOverview(tzRaw: unknown): Promise<AdminOverview> {
           AND submitted_at >= $1
         GROUP BY 1`,
       [seriesStart, shift],
-    ),
+    )
   ]);
 
   const users = (usersResult.rows[0] || {}) as Record<string, unknown>;

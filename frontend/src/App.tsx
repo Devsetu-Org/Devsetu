@@ -990,9 +990,13 @@ export default function App(): React.JSX.Element | null {
     if (authMode === 'resolving') return;
 
     // A locked or not-started lab keeps the catalog URL, so leaving that URL drops it.
+    // Blog/intro deep links are intentional destinations — do not rewrite them to the panel.
+    const abandonedPath = window.location.pathname.replace(/\/$/, '') || '/';
+    const abandonedToTrackDocument = /\/(read\/[^/]+|intro)\/?$/.test(abandonedPath);
     const abandoned =
       (pendingStartRef.current || Boolean(activeSession?.lockedMessage) || Boolean(activeSession?.notStarted))
-      && window.location.pathname !== pendingStartPathRef.current;
+      && window.location.pathname !== pendingStartPathRef.current
+      && !abandonedToTrackDocument;
     if (abandoned) {
       // Prefer the lab's panel (/track/.../linux), not the domain hub history may land on.
       const fromChallenge = catalogPathForChallenge(
@@ -1007,6 +1011,9 @@ export default function App(): React.JSX.Element | null {
       abandonPendingStart();
       navigate(panelDest, { replace: true });
       return;
+    }
+    if (abandonedToTrackDocument && (pendingStartRef.current || activeSession?.notStarted)) {
+      abandonPendingStart();
     }
     const currentPlayState: PlayState = abandoned ? 'library' : playState;
     const currentSession = abandoned ? null : activeSession;
@@ -1045,9 +1052,12 @@ export default function App(): React.JSX.Element | null {
             activeChallenge?.tags,
           );
           const landed = location.pathname.replace(/\/$/, '') || '/track';
+          // Blog/intro deep links under a domain must keep their URL — do not rewrite to the panel.
+          const isTrackDocument = /\/(read\/[^/]+|intro)\/?$/.test(landed);
           // Panel for this lab, not a domain hub entry from the history stack.
-          const catalogDest =
-            fromChallenge !== '/track'
+          const catalogDest = isTrackDocument
+            ? landed
+            : fromChallenge !== '/track'
               ? fromChallenge
               : (landed.startsWith('/track') ? landed : '/track');
           // Trackpad/browser back lands on a catalog URL. Ask before ending a started lab.
@@ -1056,6 +1066,17 @@ export default function App(): React.JSX.Element | null {
               navigate(`/track/${leaving.id}`, { replace: true });
               setLeaveLabPrompt({ session: leaving, dest: catalogDest });
             }
+            return;
+          }
+          if (isTrackDocument) {
+            // Already on the blog/intro URL — tear the lab down without navigating away.
+            void endActiveSessionBestEffort(leaving);
+            setEnding(false);
+            setPlayState('library');
+            setActiveSession(null);
+            setActiveChallenge(null);
+            setEndResult(null);
+            setLabLeaseLost(null);
             return;
           }
           dismissK8sLabToCatalog(leaving, catalogDest);

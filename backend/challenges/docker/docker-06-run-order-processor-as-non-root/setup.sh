@@ -1,34 +1,33 @@
 #!/usr/bin/env bash
-# ~/order-svc with lab 04's clean Dockerfile, which still runs the app as root.
+# ~/dispatch with the clean Dockerfile from your rebuild work, which still runs the app as root.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
 prepull python:3.12-slim
 
-in_box 'rm -rf /home/learner/order-svc'
-box_copy_dir "$DOCKER_ASSETS/order-svc" /home/learner/order-svc
+in_box 'rm -rf /home/learner/dispatch /home/learner/dispatch'
+box_copy_dir "$DOCKER_ASSETS/dispatch" /home/learner/dispatch
 box_script <<'EOF'
-cd /home/learner/order-svc
-cp -r /opt/devsetu/wheelhouse wheels
-printf 'Dockerfile\n.dockerignore\n' > .dockerignore
+docker rm -f kitchen shift-close settlement-job dispatch op-16 op-14 >/dev/null 2>&1 || true
+docker rmi -f quickbyte/dispatch:1.5 >/dev/null 2>&1 || true
+cd /home/learner/dispatch
+printf '.git\n.env\nlogs\ntests\n__pycache__\n*.pyc\nDockerfile\n.dockerignore\n' > .dockerignore
 cat > Dockerfile <<'DOCKERFILE'
 FROM python:3.12-slim
 
 WORKDIR /app
 
 COPY requirements.txt .
-COPY wheels/ ./wheels/
-RUN pip install --no-cache-dir --no-index --find-links=wheels -r requirements.txt \
-    && rm -rf wheels
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py .
 
-ENV APP_VERSION=v1.6
+ENV APP_VERSION=v1.5
 EXPOSE 8000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "app:app"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
 DOCKERFILE
-chown -R learner:learner /home/learner/order-svc
+chown -R learner:learner /home/learner/dispatch
 EOF
 fresh_answers
-ok "~/order-svc ready"
+ok "~/dispatch ready"

@@ -5,7 +5,7 @@
  * sudo-capable `learner`. Two flavors (challenges/labTypes):
  *   linux  — namespace lx-<user>, images/linux-lab, labs-linux pool
  *   docker — namespace dk-<user>, images/docker-lab (linux-lab + dockerd), labs-docker
- *            pool; pulls images only through the in-cluster mirror (dl-mirror)
+ *            pool; pulls images / PyPI packages only through in-cluster mirrors (dl-mirror)
  *
  * The pod is user-namespaced (hostUsers: false), so root and the added capabilities
  * only apply inside it; the nri-cgroup-rw plugin on box nodes makes its cgroupfs
@@ -131,16 +131,16 @@ function playgroundNamespace(userName: string): string {
 /**
  * Only the backend creates pods here, so the namespace runs the privileged Pod
  * Security level (the box adds capabilities and a custom seccomp profile). The
- * NetworkPolicy allows only same-namespace traffic and DNS (plus the registry mirror for
- * Docker boxes): no other boxes, VPC, instance metadata or public internet. Labs that need
- * the internet (apt) stay closed until boxes are hardened. It is enforced by the VPC CNI
- * network policy agent (enableNetworkPolicy in deploy/eks/env.sh).
+ * NetworkPolicy allows only same-namespace traffic and DNS (plus the image + PyPI mirrors
+ * for Docker boxes): no other boxes, VPC, instance metadata or public internet. Labs that
+ * need the internet (apt) stay closed until boxes are hardened. It is enforced by the VPC
+ * CNI network policy agent (enableNetworkPolicy in deploy/eks/env.sh).
  */
 function namespaceYaml(ns: string, flavor: BoxFlavor): string {
   const f = FLAVORS[flavor];
   const mirrorLabel = f.docker ? '\n    devlabs.io/registry-mirror: client' : '';
-  // Hub pull-through (registry-mirror) plus the plain lab-images registry that hosts
-  // DevSetu app images not yet published to Docker Hub.
+  // Hub pull-through (registry-mirror), plain lab-images registry, and the PyPI-style
+  // index (pypi-mirror) used by Dockerfile labs instead of a local wheels/ folder.
   const mirrorEgress = f.docker
     ? `
     - to:
@@ -151,9 +151,10 @@ function namespaceYaml(ns: string, flavor: BoxFlavor): string {
             matchExpressions:
               - key: app
                 operator: In
-                values: [registry-mirror, lab-images]
+                values: [registry-mirror, lab-images, pypi-mirror]
       ports:
-        - {protocol: TCP, port: 5000}`
+        - {protocol: TCP, port: 5000}
+        - {protocol: TCP, port: 8080}`
     : '';
   return `
 apiVersion: v1

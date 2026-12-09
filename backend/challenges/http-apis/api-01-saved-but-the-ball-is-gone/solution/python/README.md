@@ -1,11 +1,36 @@
-# Solution — Find Why Saved Stops Disappear
+# Solution — "Saved" but the Ball Is Gone (Python)
 
-Five independent faults are planted. Fix each one; do not invent new routes.
+The scorer app treats **any 2xx** as success. `Handler._send` ignored the `status` argument and always called `send_response(200)`.
 
-1. **False Save on create stop.** `POST /trips/{id}/stops` must not answer **2xx** when the store write fails. Propagate the error as **5xx** with a JSON body — never `{"saved": true}` on failure. Success stays **201**.
-2. **Crash on long date.** Oversized date strings should be **422** with JSON, not a plain-text Internal Server Error.
-3. **Missing Location.** `POST /trips` → **201** and `Location: /trips/{id}` that resolves to the new trip.
-4. **Wrong Content-Type.** Reject non-JSON write bodies with **415**.
-5. **Off-contract create.** Delete or hard-disable `POST /stops` (trip id in the body). Creates go through `POST /trips/{id}/stops` only.
+## Fix
 
-Re-run the simulator until what it prints matches the store.
+In `~/22yards/scoring-service/main.py`, send the real status:
+
+```python
+def _send(self, status: int, body: dict | list | None = None) -> None:
+    raw = b"" if body is None else json.dumps(body).encode()
+    self.send_response(status)
+    self.send_header("Content-Type", "application/json")
+    self.send_header("Content-Length", str(len(raw)))
+    self.end_headers()
+    if raw:
+        self.wfile.write(raw)
+```
+
+Optional cleanup: on failures, drop `"ok": true` from the JSON so clients do not see a success-shaped body.
+
+## Restart and check
+
+```bash
+~/22yards/bin/restart-scoring
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
+  -H 'Content-Type: application/json' -d '{"runs":4}' \
+  http://127.0.0.1:8080/matches/m_local_t20/balls
+# 201
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
+  -H 'Content-Type: application/json' -d '{"runs":1}' \
+  http://127.0.0.1:8080/matches/m_missing/balls
+# 404
+```
+
+Then **Submit**.

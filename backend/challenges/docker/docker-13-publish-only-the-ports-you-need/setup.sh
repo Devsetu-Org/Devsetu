@@ -3,15 +3,15 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
 wait_docker
-prepull devsetu/order-svc:v1.2 devsetu/payment-handler:v1.1 devsetu/notification-service:v1.1
+prepull devsetu/dispatch:v1.2 devsetu/kitchen:v1.1 devsetu/notification-service:v1.1
 
 box_script <<'EOF'
-docker rm -f order-svc payment-handler notification-service >/dev/null 2>&1 || true
+docker rm -f dispatch kitchen notification-service >/dev/null 2>&1 || true
 docker network rm orders-net >/dev/null 2>&1 || true
 docker network create orders-net >/dev/null
-docker run -d --name payment-handler --network orders-net -p 8000:8000 devsetu/payment-handler:v1.1 >/dev/null
+docker run -d --name kitchen --network orders-net -p 8000:8000 devsetu/kitchen:v1.1 >/dev/null
 docker run -d --name notification-service --network orders-net -p 8090:8080 devsetu/notification-service:v1.1 >/dev/null
-docker run -d --name order-svc --network orders-net -p 8080:8000 devsetu/order-svc:v1.2 >/dev/null
+docker run -d --name dispatch --network orders-net -p 8080:8000 devsetu/dispatch:v1.2 >/dev/null
 EOF
 fresh_answers
 ok "the order services are running"

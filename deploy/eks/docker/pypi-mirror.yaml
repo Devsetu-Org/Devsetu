@@ -1,0 +1,79 @@
+# In-cluster PyPI-style index for Docker-module boxes. Boxes have no public PyPI;
+# Dockerfile labs install Python deps from this service instead of a local wheels/ folder.
+#
+# Packages live on PVC pypi-mirror-data (seeded by eks-docker.sh plugins / seed-pypi-mirror).
+# Server image is the public pypiserver image — no custom image push required.
+#
+# URL used in labs:
+#   http://pypi-mirror.dl-mirror.svc.cluster.local:8080/simple
+#   PIP_TRUSTED_HOST=pypi-mirror.dl-mirror.svc.cluster.local
+#
+# Ingress is gated by dl-mirror-clients (registry-mirror.yaml) on TCP 8080.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pypi-mirror-data
+  namespace: dl-mirror
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: gp2
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pypi-mirror
+  namespace: dl-mirror
+  labels: {app: pypi-mirror}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: pypi-mirror}
+  template:
+    metadata:
+      labels: {app: pypi-mirror}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        devlabs.io/pool: system
+      tolerations:
+        - key: CriticalAddonsOnly
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: pypiserver
+          image: pypiserver/pypiserver:v2.3.2
+          args: ['run', '-p', '8080', '-a', '.', '-P', '.', '--disable-fallback', '/data']
+          ports:
+            - {name: http, containerPort: 8080}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+          readinessProbe:
+            httpGet: {path: /simple/, port: http}
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /simple/, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pypi-mirror-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pypi-mirror
+  namespace: dl-mirror
+spec:
+  selector: {app: pypi-mirror}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

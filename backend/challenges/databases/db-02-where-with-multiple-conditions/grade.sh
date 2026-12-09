@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
-use_showspot_db
+
+thr="$(seed_value threshold)"
+[[ -n "$thr" ]] || fail "lab seed missing (threshold); reset the lab"
+bail_if_failed
+
+box_ok 'pg_isready -q' || fail "PostgreSQL is not running on this machine"
+bail_if_failed
 
 if need_sql query.sql; then
-  sql_mentions query.sql 'select' "a SELECT statement" || true
-  sql_mentions query.sql 'join' "a JOIN" || true
-  grade_rows query.sql ordered "door list for show_galaxy_fri_1930" <<'SQL' || true
-SELECT
-  c.name AS customer_name,
-  se.row_label,
-  se.seat_number,
-  b.id AS booking_id
-FROM bookings b
-JOIN customers c ON c.id = b.customer_id
-JOIN booking_seats bs ON bs.booking_id = b.id
-JOIN seats se ON se.id = bs.seat_id
-WHERE b.show_id = 'show_galaxy_fri_1930'
-  AND b.status = 'confirmed'
-ORDER BY se.row_label, se.seat_number, b.id;
+  sql_mentions query.sql 'where' "a WHERE clause" || true
+  sql_mentions query.sql 'order[[:space:]]+by' "ORDER BY" || true
+  grade_rows query.sql ordered "pending orders over $thr, newest first" <<SQL || true
+SELECT id, customer_id, total, created_at FROM orders
+WHERE status = 'pending' AND total > $thr
+ORDER BY created_at DESC;
 SQL
 fi
 
-pass "door list matches"
+pass "multi-condition WHERE with the right ordering"

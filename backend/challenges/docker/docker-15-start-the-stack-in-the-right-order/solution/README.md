@@ -16,11 +16,11 @@ Docs: [Control startup order](https://docs.docker.com/compose/how-tos/startup-or
 cd ~/order-stack
 docker compose up -d
 docker compose ps -a
-docker compose logs order-svc | head
-docker inspect --format '{{json .State.Health}}' order-stack-order-svc-1 | jq '.Log[-1]'
+docker compose logs dispatch | head
+docker inspect --format '{{json .State.Health}}' order-stack-dispatch-1 | jq '.Log[-1]'
 ```
 
-`slow-order-svc` answers `503` on `/health` for its first **25 seconds** (cache warm-up). With `interval: 2s` and `retries: 1`, the first failed probe marks it **unhealthy**. Meanwhile it started while `migrate` was still applying the schema, and notification-service started without waiting for either.
+`slow-dispatch` answers `503` on `/health` for its first **25 seconds** (cache warm-up). With `interval: 2s` and `retries: 1`, the first failed probe marks it **unhealthy**. Meanwhile it started while `migrate` was still applying the schema, and notification-service started without waiting for either.
 
 ## The fixed compose.yaml
 
@@ -31,8 +31,8 @@ services:
     volumes:
       - schema:/schema
 
-  order-svc:
-    image: devsetu/slow-order-svc:1.0
+  dispatch:
+    image: devsetu/slow-dispatch:1.0
     restart: unless-stopped
     ports:
       - "8080:8000"
@@ -53,7 +53,7 @@ services:
     image: devsetu/notification-service:v1.1
     restart: unless-stopped
     depends_on:
-      order-svc:
+      dispatch:
         condition: service_healthy
 
 volumes:
@@ -72,7 +72,7 @@ The same three ideas exist in Kubernetes as an **init container** (migrate), a *
 ```bash
 docker compose down
 docker compose up -d --wait        # returns once everything is running/healthy, or fails
-docker compose ps -a               # migrate Exited (0), order-svc (healthy), notification-service Up
+docker compose ps -a               # migrate Exited (0), dispatch (healthy), notification-service Up
 docker compose logs migrate
 ```
 

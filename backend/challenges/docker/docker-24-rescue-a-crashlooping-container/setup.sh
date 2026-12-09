@@ -24,7 +24,7 @@ if ! python -c 'import json; json.load(open("/etc/notify/config.json"))' 2>/tmp/
   echo "notification-service: FATAL: /etc/notify/config.json is not valid JSON: \$(tail -n1 /tmp/err)" >&2; exit 78
 fi
 echo "notification-service: sending via \$SMTP_HOST"
-exec gunicorn --bind 0.0.0.0:8080 --workers 1 --threads 2 app:app
+exec uvicorn app:app --host 0.0.0.0 --port 8080
 SH
 cat > /tmp/ns/Dockerfile <<'DOCKERFILE'
 FROM devsetu/notification-service:v1.1

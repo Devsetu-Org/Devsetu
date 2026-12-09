@@ -1,24 +1,31 @@
 #!/usr/bin/env bash
-# A running payment-handler with a per-session merchant ID and receipt inside it, plus a
-# crashed one-off container with a per-session exit code.
+# A running shared kitchen container with per-session report format + staging input
+# for the evening shift-close job, plus a crashed shift-close with a per-session exit code.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/docker.sh"
 
-merchant="M-$(printf '%04X%04X' $RANDOM $RANDOM)"
-receipt="RCPT-$(printf '%04x%04x' $RANDOM $RANDOM)"
+report_format="summary-$(printf '%04X' $RANDOM)"
+order="ORD-$(printf '%04x%04x' $RANDOM $RANDOM)"
 code=$((RANDOM % 50 + 3))
 
 wait_docker
-prepull devsetu/payment-handler:v1.0 alpine:3.20
+prepull devsetu/kitchen:v1.0 alpine:3.20
 
 box_script <<EOF
-docker rm -f payment-handler settlement-job >/dev/null 2>&1 || true
-docker run -d --name payment-handler -e MERCHANT_ID=$merchant -e PAYMENT_REGION=ap-south-2 \
-  devsetu/payment-handler:v1.0 >/dev/null
-docker exec payment-handler sh -c 'echo "receipt $receipt for batch 2026-10-01" > /tmp/last-receipt.txt'
-docker run --name settlement-job alpine:3.20 sh -c 'echo "settling 1,204 payments"; echo "ERROR: bank API timeout"; exit $code' >/dev/null 2>&1 || true
+# Clear leftovers from earlier labs on this persistent host (e.g. dispatch from Run Dispatch).
+docker rm -f kitchen shift-close settlement-job dispatch >/dev/null 2>&1 || true
+docker rmi -f quickbyte/dispatch:v0.1 quickbyte/dispatch:v1.0 quickbyte/dispatch:v1.1 \
+  quickbyte/dispatch:v1.2 quickbyte/kitchen:v1.0 >/dev/null 2>&1 || true
+docker tag devsetu/kitchen:v1.0 quickbyte/kitchen:v1.0
+# Drop the mirror source name so learners only see the QuickByte story tag.
+docker rmi devsetu/kitchen:v1.0 >/dev/null 2>&1 || true
+docker run -d --name kitchen -e REPORT_FORMAT=$report_format \
+  quickbyte/kitchen:v1.0 >/dev/null
+docker exec kitchen sh -c 'echo "last_accepted=$order count=47" > /tmp/shift-report-input.txt'
+docker run --name shift-close alpine:3.20 sh -c \
+  'echo "preparing end-of-shift order report"; echo "ERROR: report export timed out" >&2; exit $code' >/dev/null 2>&1 || true
 install -d -m 700 /root/.lab
-echo $code > /root/.lab/settlement-code
-docker inspect -f '{{.State.StartedAt}}' payment-handler > /root/.lab/started-at
+echo $code > /root/.lab/shift-code
+docker inspect -f '{{.State.StartedAt}}' kitchen > /root/.lab/started-at
 EOF
 fresh_answers
-ok "payment-handler is running"
+ok "kitchen is running"

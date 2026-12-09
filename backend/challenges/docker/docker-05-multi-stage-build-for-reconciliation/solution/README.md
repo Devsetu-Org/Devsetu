@@ -1,6 +1,6 @@
 # Solution — Multi-Stage Build for Reconciliation
 
-To **build** a Go program you need the Go toolchain (hundreds of MB). To **run** it you need one static binary. A multi-stage Dockerfile uses a big image to build and a tiny one to ship, and copies only the result across.
+The **order reconciliation** job is a Go program. To **build** Go programs you need the Go toolchain (hundreds of MB). To **run** them you need one static binary. A multi-stage Dockerfile uses a big image to build and a tiny one to ship, and copies only the result across.
 
 Docs: [Multi-stage builds](https://docs.docker.com/build/building/multi-stage/)
 

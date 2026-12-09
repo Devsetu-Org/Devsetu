@@ -6,7 +6,7 @@ limits() { inspect "$1" '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{if .H
 
 wait_docker
 
-for c in report-big report-small order-svc; do
+for c in report-big report-small dispatch; do
   container_exists "$c" || fail "no container named $c"
 done
 [[ "$(inspect report-big '{{.Config.Image}}')" == quickbyte/report-builder:1.0 ]] || fail "report-big must run quickbyte/report-builder:1.0"
@@ -30,13 +30,13 @@ read -r mem cpus pids <<<"$(limits report-small)"
 dk logs report-small 2>&1 | grep -q '^report done' || fail "report-small didn't print 'report done'"
 ok "report-small fits in 128 MiB with 0.5 CPU and 64 PIDs"
 
-read -r mem cpus pids <<<"$(limits order-svc)"
-[[ "$(inspect order-svc '{{.Config.Image}}')" == devsetu/order-svc:v1.2 ]] || fail "order-svc must run devsetu/order-svc:v1.2"
-(( mem == 256 * mib )) || fail "order-svc needs --memory 256m"
-(( cpus == 1000000000 )) || fail "order-svc needs --cpus 1"
-(( pids == 128 )) || fail "order-svc needs --pids-limit 128"
-[[ "$(container_state order-svc)" == running ]] || fail "order-svc is not running"
-[[ "$(published_port order-svc 8000)" == 8080 ]] || fail "publish order-svc on 8080"
-ok "order-svc runs with 256 MiB, 1 CPU, 128 PIDs"
+read -r mem cpus pids <<<"$(limits dispatch)"
+[[ "$(inspect dispatch '{{.Config.Image}}')" == devsetu/dispatch:v1.2 ]] || fail "dispatch must run devsetu/dispatch:v1.2"
+(( mem == 256 * mib )) || fail "dispatch needs --memory 256m"
+(( cpus == 1000000000 )) || fail "dispatch needs --cpus 1"
+(( pids == 128 )) || fail "dispatch needs --pids-limit 128"
+[[ "$(container_state dispatch)" == running ]] || fail "dispatch is not running"
+[[ "$(published_port dispatch 8000)" == 8080 ]] || fail "publish dispatch on 8080"
+ok "dispatch runs with 256 MiB, 1 CPU, 128 PIDs"
 
 pass "every container on the box has limits"
