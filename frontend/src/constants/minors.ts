@@ -479,7 +479,7 @@ export const MINORS: MinorEntry[] = [
       'An LSM tree turns random writes into sequential ones. Writes land in a sorted in-memory memtable, backed by a write-ahead log so a crash loses nothing. A full memtable is flushed to disk as an immutable sorted file, an SSTable.',
       'Reads check the memtable, then tables from newest to oldest, with Bloom filters skipping files that cannot hold the key. Compaction merges tables in the background, keeping the newest version of each key and dropping deleted data. Each chapter ends with tests that prove that piece works.',
     ],
-    language: 'Go · Python',
+    language: 'Python',
     facts: [
       'Skiplist',
       'SSTables',
@@ -487,7 +487,7 @@ export const MINORS: MinorEntry[] = [
     ],
     status: 'ready',
     chapters: LSM_TREE_CHAPTERS,
-    languages: ['go', 'python'],
+    languages: ['python'],
   },
   {
     id: 'b-tree',

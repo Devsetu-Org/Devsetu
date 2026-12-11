@@ -23,7 +23,11 @@ const dist = path.join(root, 'dist');
 const skipDirs = new Set(['node_modules', 'dist', 'sandbox']);
 const copyExt = new Set([
   '.json', '.md', '.py', '.yml', '.yaml', '.sh', '.txt', '.sql', '.html', '.css',
+  '.go', '.mod', '.sum', '.proto',
 ]);
+// Code-lab graders run `make test`. Makefiles have no extension, so an
+// extension allowlist drops them and production fails with "No rule to make target 'test'".
+const copyNames = new Set(['Makefile', 'makefile', 'GNUmakefile', 'Dockerfile']);
 
 function walk(dir, rel = '') {
   for (const name of fs.readdirSync(dir)) {
@@ -36,7 +40,7 @@ function walk(dir, rel = '') {
       continue;
     }
     const ext = path.extname(name).toLowerCase();
-    if (!copyExt.has(ext)) continue;
+    if (!copyExt.has(ext) && !copyNames.has(name)) continue;
     const dest = path.join(dist, childRel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(abs, dest);

@@ -16,8 +16,6 @@ export type PlayPanelId = string;
 export type PlayChapterLab =
   | {
       challengeId: string;
-      /** Green “Free” mark on the chapter shelf (display only until billing covers Spark). */
-      free?: boolean;
     }
   | {
       title: string;
@@ -31,7 +29,6 @@ export type PlayChapterLab =
       chapterId: string;
       /** Optional task id (e.g. `1.1`) — workspace opens Tasks with that TODO expanded. */
       taskId?: string;
-      free?: boolean;
     };
 
 export interface PlayChapter {
@@ -120,8 +117,8 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Commits and Branches',
             readingSlug: 'why-git',
             labs: [
-              { challengeId: 'git-01-first-commit-on-sprint-service', free: true },
-              { challengeId: 'git-02-branch-for-the-flag-fix', free: true },
+              { challengeId: 'git-01-first-commit-on-sprint-service' },
+              { challengeId: 'git-02-branch-for-the-flag-fix' },
               { challengeId: 'git-03-untrack-the-leaked-env' },
               { challengeId: 'git-04-amend-the-last-commit' },
             ],
@@ -209,11 +206,11 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'From HTTP to REST APIs',
             readingSlug: 'core-http-end-to-end',
             labs: [
-              { challengeId: 'api-00-say-it-in-http', free: true },
-              { challengeId: 'api-f1-is-anyone-listening', free: true },
-              { challengeId: 'api-f1-design-the-contract', free: true },
-              { challengeId: 'api-f2-read-the-request', free: true },
-              { challengeId: 'api-f3-check-ins-and-profile', free: true },
+              { challengeId: 'api-00-say-it-in-http' },
+              { challengeId: 'api-f1-is-anyone-listening' },
+              { challengeId: 'api-f1-design-the-contract' },
+              { challengeId: 'api-f2-read-the-request' },
+              { challengeId: 'api-f3-check-ins-and-profile' },
               { challengeId: 'api-01-saved-but-the-ball-is-gone' },
               { challengeId: 'api-04-problem-details-everywhere' },
             ],
@@ -271,23 +268,24 @@ export const PLAY_DOMAINS: PlayDomain[] = [
         tileBlurb:
           'Query ShowSpot’s Postgres booking data first, then own booking-service — API-to-SQL, migrations, and concurrency on opening day.',
         blurb:
-          'Six chapters on Postgres (plus an optional QuickCart modelling chapter): investigate ShowSpot’s live booking data, then implement booking-service persistence, safe migrations, and opening-day concurrency.',
+          'Six chapters on Postgres (plus an optional first data-model chapter, Maple Library): investigate ShowSpot’s live booking data, then implement booking-service persistence, safe migrations, and opening-day concurrency.',
         challengeIds: [
           'db-00-orient-in-the-booking-data',
           'db-01-your-first-select',
           'db-02-where-with-multiple-conditions',
           'db-03-join-orders-to-customers',
           'db-04-left-join-find-orphan-records',
-          'db-05-aggregations-daily-revenue',
-          'db-06-group-by-and-having',
-          'db-07-subquery-orders-above-average',
-          'db-08-window-functions-running-total',
-          'db-09-cte-readable-complex-query',
-          'db-10-insert-update-delete-safely',
-          'db-11-transactions-transfer-money',
-          'db-12-add-an-index-speed-up-search',
-          'db-13-explain-read-the-query-plan',
-          'db-14-n-plus-one-one-query-instead-of-fifty',
+          'db-05-count-bookings-per-show',
+          'db-06-aggregations-daily-revenue',
+          'db-07-group-by-and-having',
+          'db-08-subquery-orders-above-average',
+          'db-09-window-functions-running-total',
+          'db-10-cte-readable-complex-query',
+          'db-11-insert-update-delete-safely',
+          'db-12-transactions-transfer-money',
+          'db-13-add-an-index-speed-up-search',
+          'db-14-explain-read-the-query-plan',
+          'db-15-n-plus-one-one-query-instead-of-fifty',
           'data-01-open-the-connection',
           'data-02-model-22-yards',
           'data-03-let-the-database-say-no',
@@ -307,11 +305,11 @@ export const PLAY_DOMAINS: PlayDomain[] = [
           {
             id: 'design-a-data-model',
             kicker: 'Optional',
-            title: 'Design a Data Model (QuickCart)',
+            title: 'Design a Data Model (Maple Library)',
             readingSlug: 'what-is-a-database',
             labs: [
-              { challengeId: 'db-opt-01-er-model-quickcart', free: true },
-              { challengeId: 'db-opt-02-ddl-quickcart', free: true },
+              { challengeId: 'db-opt-01-er-model-quickcart' },
+              { challengeId: 'db-opt-02-ddl-quickcart' },
             ],
           },
           {
@@ -320,9 +318,9 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Your First Week With the Data',
             readingSlug: 'what-is-a-database',
             labs: [
-              { challengeId: 'db-00-orient-in-the-booking-data', free: true },
-              { challengeId: 'db-01-your-first-select', free: true },
-              { challengeId: 'db-02-where-with-multiple-conditions', free: true },
+              { challengeId: 'db-00-orient-in-the-booking-data' },
+              { challengeId: 'db-01-your-first-select' },
+              { challengeId: 'db-02-where-with-multiple-conditions' },
               { challengeId: 'db-03-join-orders-to-customers' },
               { challengeId: 'db-04-left-join-find-orphan-records' },
             ],
@@ -333,11 +331,12 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Reports the Team Runs On',
             readingSlug: 'groups-aggregates-and-having',
             labs: [
-              { challengeId: 'db-05-aggregations-daily-revenue' },
-              { challengeId: 'db-06-group-by-and-having' },
-              { challengeId: 'db-07-subquery-orders-above-average' },
-              { challengeId: 'db-08-window-functions-running-total' },
-              { challengeId: 'db-09-cte-readable-complex-query' },
+              { challengeId: 'db-05-count-bookings-per-show' },
+              { challengeId: 'db-06-aggregations-daily-revenue' },
+              { challengeId: 'db-07-group-by-and-having' },
+              { challengeId: 'db-08-subquery-orders-above-average' },
+              { challengeId: 'db-09-window-functions-running-total' },
+              { challengeId: 'db-10-cte-readable-complex-query' },
             ],
           },
           {
@@ -346,11 +345,11 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Your First Writes',
             readingSlug: 'careful-writes-and-transactions',
             labs: [
-              { challengeId: 'db-10-insert-update-delete-safely' },
-              { challengeId: 'db-11-transactions-transfer-money' },
-              { challengeId: 'db-12-add-an-index-speed-up-search' },
-              { challengeId: 'db-13-explain-read-the-query-plan' },
-              { challengeId: 'db-14-n-plus-one-one-query-instead-of-fifty' },
+              { challengeId: 'db-11-insert-update-delete-safely' },
+              { challengeId: 'db-12-transactions-transfer-money' },
+              { challengeId: 'db-13-add-an-index-speed-up-search' },
+              { challengeId: 'db-14-explain-read-the-query-plan' },
+              { challengeId: 'db-15-n-plus-one-one-query-instead-of-fifty' },
             ],
           },
           {
@@ -359,7 +358,7 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'The Booking Service Is Yours',
             readingSlug: 'from-api-to-database',
             labs: [
-              { challengeId: 'data-01-open-the-connection', free: true },
+              { challengeId: 'data-01-open-the-connection' },
               { challengeId: 'data-02-model-22-yards' },
               { challengeId: 'data-03-let-the-database-say-no' },
               { challengeId: 'data-04-the-score-that-drifted' },
@@ -1021,8 +1020,8 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 1',
             title: 'Foundations of a Kafka Cluster',
             labs: [
-              { challengeId: 'kafka-01-stand-up-the-cluster-and-find-everything-on-disk', free: true },
-              { challengeId: 'kafka-02-open-a-topic-the-platform-way', free: true },
+              { challengeId: 'kafka-01-stand-up-the-cluster-and-find-everything-on-disk' },
+              { challengeId: 'kafka-02-open-a-topic-the-platform-way' },
               { challengeId: 'kafka-03-trace-a-produce-from-client-to-last-replica' },
               { challengeId: 'kafka-04-the-partition-and-replica-map' },
               { challengeId: 'kafka-05-under-replicated-is-not-a-failed-write' },
@@ -1147,8 +1146,8 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Foundations of a Spark Cluster',
             readingSlug: 'what-is-spark',
             labs: [
-              { challengeId: 'spark-01-stand-up-the-cluster-and-find-everything-on-disk', free: true },
-              { challengeId: 'spark-02-read-the-master-ui-and-a-worker-ui-as-instruments', free: true },
+              { challengeId: 'spark-01-stand-up-the-cluster-and-find-everything-on-disk' },
+              { challengeId: 'spark-02-read-the-master-ui-and-a-worker-ui-as-instruments' },
               { challengeId: 'spark-03-trace-a-job-from-submission-to-last-task' },
               { challengeId: 'spark-04-find-where-the-data-actually-lives' },
               { challengeId: 'spark-05-the-executor-memory-map' },
@@ -1378,10 +1377,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 1',
             title: 'The Eight Fallacies',
             labs: [
-              { challengeId: 'ds-foundations-01-unreliable-slow-network', free: true },
-              { challengeId: 'ds-foundations-02-constrained-network', free: true },
-              { challengeId: 'ds-foundations-03-changing-untrusted-network', free: true },
-              { challengeId: 'ds-foundations-04-heterogeneous-cluster', free: true },
+              { challengeId: 'ds-foundations-01-unreliable-slow-network' },
+              { challengeId: 'ds-foundations-02-constrained-network' },
+              { challengeId: 'ds-foundations-03-changing-untrusted-network' },
+              { challengeId: 'ds-foundations-04-heterogeneous-cluster' },
             ],
           },
           {
@@ -1389,10 +1388,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 2',
             title: 'Partial Failure',
             labs: [
-              { challengeId: 'ds-foundations-05-silent-failures', free: true },
-              { challengeId: 'ds-foundations-06-wrong-answer-failures', free: true },
-              { challengeId: 'ds-foundations-07-gray-failures', free: true },
-              { challengeId: 'ds-foundations-08-failure-detector', free: true },
+              { challengeId: 'ds-foundations-05-silent-failures' },
+              { challengeId: 'ds-foundations-06-wrong-answer-failures' },
+              { challengeId: 'ds-foundations-07-gray-failures' },
+              { challengeId: 'ds-foundations-08-failure-detector' },
             ],
           },
           {
@@ -1400,10 +1399,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 3',
             title: 'Time and Ordering',
             labs: [
-              { challengeId: 'ds-foundations-09-clocks-that-lie', free: true },
-              { challengeId: 'ds-foundations-10-lamport-clocks', free: true },
-              { challengeId: 'ds-foundations-11-vector-clocks', free: true },
-              { challengeId: 'ds-foundations-12-order-the-log', free: true },
+              { challengeId: 'ds-foundations-09-clocks-that-lie' },
+              { challengeId: 'ds-foundations-10-lamport-clocks' },
+              { challengeId: 'ds-foundations-11-vector-clocks' },
+              { challengeId: 'ds-foundations-12-order-the-log' },
             ],
           },
           {
@@ -1411,10 +1410,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 4',
             title: 'Consistency Models',
             labs: [
-              { challengeId: 'ds-foundations-13-linearizability', free: true },
-              { challengeId: 'ds-foundations-14-weaker-models', free: true },
-              { challengeId: 'ds-foundations-15-eventual-sessions', free: true },
-              { challengeId: 'ds-foundations-16-pick-the-model', free: true },
+              { challengeId: 'ds-foundations-13-linearizability' },
+              { challengeId: 'ds-foundations-14-weaker-models' },
+              { challengeId: 'ds-foundations-15-eventual-sessions' },
+              { challengeId: 'ds-foundations-16-pick-the-model' },
             ],
           },
           {
@@ -1422,10 +1421,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 5',
             title: 'CAP and PACELC',
             labs: [
-              { challengeId: 'ds-foundations-17-partitions-cp', free: true },
-              { challengeId: 'ds-foundations-18-ap-reconcile', free: true },
-              { challengeId: 'ds-foundations-19-pacelc', free: true },
-              { challengeId: 'ds-foundations-20-design-under-cap', free: true },
+              { challengeId: 'ds-foundations-17-partitions-cp' },
+              { challengeId: 'ds-foundations-18-ap-reconcile' },
+              { challengeId: 'ds-foundations-19-pacelc' },
+              { challengeId: 'ds-foundations-20-design-under-cap' },
             ],
           },
           {
@@ -1433,10 +1432,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 6',
             title: 'Safety vs Liveness',
             labs: [
-              { challengeId: 'ds-foundations-21-safety-properties', free: true },
-              { challengeId: 'ds-foundations-22-liveness-properties', free: true },
-              { challengeId: 'ds-foundations-23-flp-intuition', free: true },
-              { challengeId: 'ds-foundations-24-classify', free: true },
+              { challengeId: 'ds-foundations-21-safety-properties' },
+              { challengeId: 'ds-foundations-22-liveness-properties' },
+              { challengeId: 'ds-foundations-23-flp-intuition' },
+              { challengeId: 'ds-foundations-24-classify' },
             ],
           },
         ],

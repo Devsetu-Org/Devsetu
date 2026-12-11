@@ -166,7 +166,7 @@ use_showspot_db() {
   PGDATABASE=showspot
 }
 
-# seed_showspot — ShowSpot schema + fixed rows for Part A (db-00…db-14).
+# seed_showspot — ShowSpot schema + fixed rows for Part A (db-00…db-15).
 # Simplified for newbies: no cities / screens / show_seat_prices tables.
 # venues.city is plain text; seats + shows hang directly off venues.
 seed_showspot() {
@@ -360,6 +360,132 @@ INSERT INTO booking_seats (booking_id, seat_id) VALUES
   ('book_sat_fill_2', 'seat_g1_c4'),
   ('book_sat_fill_2', 'seat_g1_c5'),
   ('book_sat_fill_2', 'seat_g1_c6');
+
+-- ---------------------------------------------------------------------------
+-- Training volume: more catalog, seats, customers, shows, and confirmed sales.
+-- Keep exactly 3 venues and exactly 3 cancelled bookings (db-00 Investigation).
+-- ---------------------------------------------------------------------------
+INSERT INTO movies (id, title, runtime_min) VALUES
+  ('movie_monsoon', 'Monsoon Circuit', 119),
+  ('movie_silver', 'Silver Platform', 134),
+  ('movie_cargo', 'Cargo Lane', 101),
+  ('movie_harbor', 'Harbor Lights', 126),
+  ('movie_quartz', 'Quartz Hour', 98),
+  ('movie_ember', 'Ember Station', 115),
+  ('movie_north', 'Northbound', 137),
+  ('movie_glass', 'Glass Terminal', 108);
+
+-- Galaxy rows D–F (never-sold seats stay out of booking_seats so db-03 stays honest)
+INSERT INTO seats (id, venue_id, row_label, seat_number, category)
+SELECT
+  'seat_g1_' || lower(r.row_label) || n.n,
+  'venue_galaxy',
+  r.row_label,
+  n.n,
+  CASE WHEN n.n <= 2 THEN 'recliner' WHEN n.n = 8 THEN 'vip' ELSE 'standard' END
+FROM (VALUES ('D'), ('E'), ('F')) AS r(row_label)
+CROSS JOIN generate_series(1, 10) AS n(n);
+
+INSERT INTO seats (id, venue_id, row_label, seat_number, category)
+SELECT
+  'seat_lake_' || lower(r.row_label) || n.n,
+  'venue_lake',
+  r.row_label,
+  n.n,
+  CASE WHEN n.n <= 2 THEN 'recliner' ELSE 'standard' END
+FROM (VALUES ('B'), ('C'), ('D')) AS r(row_label)
+CROSS JOIN generate_series(1, 8) AS n(n);
+
+INSERT INTO seats (id, venue_id, row_label, seat_number, category)
+SELECT
+  'seat_forum_' || lower(r.row_label) || n.n,
+  'venue_forum',
+  r.row_label,
+  n.n,
+  CASE WHEN n.n = 1 THEN 'vip' WHEN n.n <= 3 THEN 'recliner' ELSE 'standard' END
+FROM (VALUES ('B'), ('C'), ('D'), ('E')) AS r(row_label)
+CROSS JOIN generate_series(1, 8) AS n(n);
+
+INSERT INTO customers (id, name, phone, email)
+SELECT
+  'cust_train_' || i,
+  (ARRAY[
+    'Asha', 'Kabir', 'Meera', 'Rohan', 'Diya', 'Vikram', 'Sana', 'Ishaan',
+    'Pooja', 'Nikhil', 'Ananya', 'Farhan', 'Tara', 'Karan', 'Lavanya', 'Sameer'
+  ])[1 + ((i - 1) % 16)]
+    || ' '
+    || (ARRAY[
+      'Iyer', 'Nair', 'Kapoor', 'Joshi', 'Reddy', 'Khan', 'Das', 'Pillai',
+      'Bose', 'Malhotra', 'Shetty', 'Chopra', 'Banerjee', 'Menon', 'Patil', 'Gupta'
+    ])[1 + ((i - 1) % 16)],
+  '91' || lpad(i::text, 8, '0'),
+  'trainee' || i || '@showspot.example'
+FROM generate_series(1, 80) AS i;
+
+INSERT INTO shows (id, venue_id, movie_id, starts_at, base_price_cents, status)
+SELECT
+  'show_train_' || i,
+  (ARRAY['venue_galaxy', 'venue_lake', 'venue_forum'])[1 + ((i - 1) % 3)],
+  (ARRAY[
+    'movie_neon', 'movie_tide', 'movie_orbit', 'movie_monsoon', 'movie_silver',
+    'movie_cargo', 'movie_harbor', 'movie_quartz', 'movie_ember', 'movie_north', 'movie_glass'
+  ])[1 + ((i - 1) % 11)],
+  to_char(TIMESTAMP '2026-11-01 10:00:00' + ((i - 1) * INTERVAL '7 hours'), 'YYYY-MM-DD HH24:MI:SS'),
+  25000 + ((i % 8) * 2500),
+  'scheduled'
+FROM generate_series(1, 48) AS i;
+
+-- Confirmed bookings across the training shows (no new cancelled rows).
+INSERT INTO bookings (id, show_id, customer_id, status, total_cents, created_at)
+SELECT
+  'book_train_' || i,
+  'show_train_' || (1 + ((i - 1) % 48)),
+  'cust_train_' || (1 + ((i - 1) % 80)),
+  CASE WHEN i % 17 = 0 THEN 'refunded' ELSE 'confirmed' END,
+  25000 + ((i % 8) * 2500),
+  to_char(TIMESTAMP '2026-11-01 09:00:00' + ((i - 1) * INTERVAL '5 hours'), 'YYYY-MM-DD HH24:MI:SS')
+FROM generate_series(1, 160) AS i;
+
+-- One seat each on lake/forum training inventory (ids exist from the bulk seat insert).
+INSERT INTO booking_seats (booking_id, seat_id)
+SELECT
+  'book_train_' || i,
+  CASE (i % 3)
+    WHEN 1 THEN 'seat_lake_b' || (1 + ((i - 1) % 8))
+    WHEN 2 THEN 'seat_forum_b' || (1 + ((i - 1) % 8))
+    ELSE 'seat_g1_d' || (1 + ((i - 1) % 10))
+  END
+FROM generate_series(1, 160) AS i
+ON CONFLICT DO NOTHING;
+
+INSERT INTO payments (id, booking_id, amount_cents, status, created_at)
+SELECT
+  'pay_train_' || i,
+  'book_train_' || i,
+  25000 + ((i % 8) * 2500),
+  CASE
+    WHEN i % 17 = 0 THEN 'refunded'
+    WHEN i % 23 = 0 THEN 'failed'
+    ELSE 'captured'
+  END,
+  to_char(TIMESTAMP '2026-11-01 09:05:00' + ((i - 1) * INTERVAL '5 hours'), 'YYYY-MM-DD HH24:MI:SS')
+FROM generate_series(1, 160) AS i;
+
+INSERT INTO refunds (id, booking_id, payment_id, amount_cents, created_at)
+SELECT
+  'ref_train_' || i,
+  'book_train_' || i,
+  'pay_train_' || i,
+  25000 + ((i % 8) * 2500),
+  to_char(TIMESTAMP '2026-11-02 12:00:00' + ((i - 1) * INTERVAL '11 hours'), 'YYYY-MM-DD HH24:MI:SS')
+FROM generate_series(1, 160) AS i
+WHERE i % 17 = 0;
+
+-- A few extra orphan captured payments for LEFT JOIN practice
+INSERT INTO payments (id, booking_id, amount_cents, status, created_at) VALUES
+  ('pay_orphan_3', NULL, 28000, 'captured', '2026-11-20 16:00:00'),
+  ('pay_orphan_4', NULL, 41000, 'captured', '2026-11-22 19:45:00'),
+  ('pay_orphan_5', 'book_does_not_exist', 33000, 'captured', '2026-11-25 08:20:00');
 
 ANALYZE;
 SQL

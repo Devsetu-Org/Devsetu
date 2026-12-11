@@ -1,0 +1,324 @@
+{
+  "id": "db-10-cte-readable-complex-query",
+  "number": 629,
+  "finalized": true,
+  "title": "Fix a Wrong Price and Cancel a Show Safely",
+  "description": "> [!NOTE] Training database\n> This is **not** ShowSpot’s live production database. It is the same **training database** for new joinees you opened in the previous lab — practise here, not on production.\n\n**SITUATION:**\n\nTwo write tickets on the same training database.\n\nFirst: the private premium show `show_galaxy_fri_1930` has a bad `base_price_cents` (`99999`). Set it to `52000` — **only** that show. Touching every show by mistake would break the schedule.\n\nSecond: ops is pulling the quiet midweek show `show_galaxy_wed_1100`. Mark that show **cancelled**, and mark its **confirmed** bookings **cancelled** so guest lists and revenue reports stay honest. Do not change bookings on other shows.\n\nWrite the changes in the **SQL** tab (`writes.sql`). A tight `WHERE` on each update is the safety rail.\n\n**YOUR TASK:**\n\nIn `writes.sql`:\n\n- Set `base_price_cents = 52000` for show `show_galaxy_fri_1930` only.\n- Set show `show_galaxy_wed_1100` to status `cancelled`.\n- Set that show’s **confirmed** bookings to status `cancelled`.\n\nLeave every other show and booking unchanged.\n",
+  "difficulty": "L1",
+  "tags": [
+    "l1",
+    "sql",
+    "update",
+    "showspot",
+    "databases",
+    "postgres",
+    "chapter-reports-the-team-runs-on"
+  ],
+  "category": "databases",
+  "sandboxType": "linux",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "databases"
+  },
+  "problemStatement": {
+    "hints": [
+      "UPDATE needs a precise WHERE — one show id for the price, one show id for the cancel.",
+      "Cancel confirmed bookings for show_galaxy_wed_1100 only.",
+      "Other shows (e.g. show_galaxy_sat_1430) must keep their prices and bookings.",
+      "Write in the SQL tab (writes.sql), then Submit."
+    ],
+    "overview": "Precise UPDATEs: fix one show price; cancel one show and its confirmed bookings.",
+    "brief": "Fix show_galaxy_fri_1930 price; cancel show_galaxy_wed_1100 and its confirmed bookings.",
+    "solution": "# Solution — Fix a Wrong Price and Cancel a Show Safely\n\n```sql\nUPDATE shows\nSET base_price_cents = <ticket_price>\nWHERE id = '<price_show>';\n\nUPDATE shows SET status = 'cancelled' WHERE id = '<cancel_show>';\n\nUPDATE bookings\nSET status = 'cancelled'\nWHERE show_id = '<cancel_show>' AND status = 'confirmed';\n```\n",
+    "idLabel": "10",
+    "theory": "",
+    "schema": {
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
+      "tables": [
+        {
+          "name": "venues",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "city",
+              "type": "TEXT",
+              "notes": "City name on the venue row"
+            }
+          ]
+        },
+        {
+          "name": "seats",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK → venues"
+            },
+            {
+              "name": "row_label",
+              "type": "TEXT"
+            },
+            {
+              "name": "seat_number",
+              "type": "INTEGER"
+            },
+            {
+              "name": "category",
+              "type": "TEXT",
+              "notes": "standard / recliner / vip"
+            }
+          ]
+        },
+        {
+          "name": "movies",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "title",
+              "type": "TEXT"
+            },
+            {
+              "name": "runtime_min",
+              "type": "INTEGER"
+            }
+          ]
+        },
+        {
+          "name": "shows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "venue_id",
+              "type": "TEXT",
+              "notes": "FK → venues"
+            },
+            {
+              "name": "movie_id",
+              "type": "TEXT",
+              "notes": "FK → movies"
+            },
+            {
+              "name": "starts_at",
+              "type": "TEXT"
+            },
+            {
+              "name": "base_price_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "scheduled / cancelled"
+            }
+          ]
+        },
+        {
+          "name": "customers",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "name",
+              "type": "TEXT"
+            },
+            {
+              "name": "phone",
+              "type": "TEXT"
+            },
+            {
+              "name": "email",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "bookings",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "show_id",
+              "type": "TEXT",
+              "notes": "FK → shows"
+            },
+            {
+              "name": "customer_id",
+              "type": "TEXT",
+              "notes": "FK → customers"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "confirmed / cancelled / refunded"
+            },
+            {
+              "name": "total_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "booking_seats",
+          "columns": [
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK → bookings"
+            },
+            {
+              "name": "seat_id",
+              "type": "TEXT",
+              "notes": "FK → seats"
+            }
+          ]
+        },
+        {
+          "name": "payments",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "Nullable — orphans exist"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "status",
+              "type": "TEXT",
+              "notes": "captured / failed / refunded"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "columns": [
+            {
+              "name": "id",
+              "type": "TEXT",
+              "notes": "PK"
+            },
+            {
+              "name": "booking_id",
+              "type": "TEXT",
+              "notes": "FK → bookings"
+            },
+            {
+              "name": "payment_id",
+              "type": "TEXT",
+              "notes": "FK → payments"
+            },
+            {
+              "name": "amount_cents",
+              "type": "INTEGER"
+            },
+            {
+              "name": "created_at",
+              "type": "TEXT"
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": "seats.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.venue_id",
+          "to": "venues.id"
+        },
+        {
+          "from": "shows.movie_id",
+          "to": "movies.id"
+        },
+        {
+          "from": "bookings.show_id",
+          "to": "shows.id"
+        },
+        {
+          "from": "bookings.customer_id",
+          "to": "customers.id"
+        },
+        {
+          "from": "booking_seats.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "booking_seats.seat_id",
+          "to": "seats.id"
+        },
+        {
+          "from": "payments.booking_id",
+          "to": "bookings.id",
+          "notes": "May be NULL"
+        },
+        {
+          "from": "refunds.booking_id",
+          "to": "bookings.id"
+        },
+        {
+          "from": "refunds.payment_id",
+          "to": "payments.id"
+        }
+      ]
+    }
+  },
+  "platformSpec": {
+    "box": {
+      "hostname": "dev-box",
+      "unprivileged": true,
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
+    },
+    "setup": {
+      "script": "setup.sh"
+    },
+    "grade": {
+      "script": "grade.sh",
+      "timeoutSeconds": 90
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 10
+}

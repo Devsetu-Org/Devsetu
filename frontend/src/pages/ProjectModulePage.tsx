@@ -11,10 +11,12 @@ import { MAJORS_PATH, getProject, getProjectModule } from '../constants/projects
 import { getModuleContent } from '../fixtures/projectModules';
 import type { ProjectModuleContent } from '../fixtures/projectModules';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
+import { useCodeLabZubanLsp } from '../hooks/useCodeLabZubanLsp';
 import {
   runProjectModule,
   type ProjectRunStatus,
 } from '../services/projectRun';
+import { startCodeLabLsp, stopCodeLabLsp, syncCodeLabLsp } from '../services/codeLabLspApi';
 import {
   type CarryPlan,
   type EarlierChapter,
@@ -68,6 +70,97 @@ function runShortId(id: string): string {
 function clampBriefWidth(width: number, shellWidth: number): number {
   const max = Math.max(BRIEF_MIN, Math.floor(shellWidth * BRIEF_MAX_RATIO));
   return Math.min(max, Math.max(BRIEF_MIN, Math.round(width)));
+}
+
+const PROJECT_BOOT_STEPS = ['Starting the language server', 'Opening the editor'] as const;
+
+type ProjectBootPhase = 'hold' | 'lsp' | 'editor' | 'ready' | 'failed';
+
+type ProjectBootStepState = 'done' | 'current' | 'upcoming' | 'failed';
+
+function ProjectBootMark({ state }: { state: ProjectBootStepState }): JSX.Element {
+  if (state === 'done') {
+    return (
+      <span className="k8s-lab-boot-mark is-done" aria-hidden="true">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <path d="M2.2 6.15 4.7 8.55 9.8 3.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    );
+  }
+  if (state === 'failed') {
+    return (
+      <span className="k8s-lab-boot-mark is-failed" aria-hidden="true">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <path d="M3 3l6 6M9 3 3 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  }
+  return <span className={`k8s-lab-boot-mark is-${state}`} aria-hidden="true" />;
+}
+
+/** Same start-workspace board as coding labs. The wait is the Python language server. */
+function ProjectLanguageServerBoot({
+  phase,
+  error,
+  onStart,
+}: {
+  phase: Exclude<ProjectBootPhase, 'ready'>;
+  error: string | null;
+  onStart: () => void;
+}): JSX.Element {
+  const currentIndex = phase === 'editor' ? 1 : 0;
+  const failed = phase === 'failed';
+  return (
+    <div className="panel spark-ide-panel" style={{ flex: 1 }}>
+      <div className="panel-body flush spark-ide-body">
+        {phase === 'hold' ? (
+          <div className="k8s-lab-locked k8s-lab-standby" role="status">
+            <svg className="k8s-lab-locked-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M10 8.5v7l6-3.5-6-3.5z" fill="currentColor" />
+            </svg>
+            <strong>Your workspace is not started</strong>
+            <p>
+              The theory is on the left. Start the workspace when you want the editor and the Python language server.
+            </p>
+            <button type="button" className="spark-ide-btn k8s-lab-locked-retry" onClick={onStart}>
+              Start workspace
+            </button>
+          </div>
+        ) : (
+          <div className="k8s-lab-terminal-warming is-boot" role="status" aria-live="polite">
+            <div>
+              <div className="k8s-lab-boot">
+                <strong>Starting your workspace</strong>
+                <ol className="k8s-lab-boot-log">
+                  {PROJECT_BOOT_STEPS.map((step, index) => {
+                    let state: ProjectBootStepState = 'upcoming';
+                    if (failed) state = index === 0 ? 'failed' : 'upcoming';
+                    else if (index < currentIndex) state = 'done';
+                    else if (index === currentIndex) state = 'current';
+                    return (
+                      <li key={step} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+                        <ProjectBootMark state={state} />
+                        <span>{step}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {error ? <p className="k8s-lab-boot-fail">{error}</p> : null}
+              </div>
+              {failed ? (
+                <button type="button" className="spark-ide-btn k8s-lab-locked-retry" onClick={onStart}>
+                  Try again
+                </button>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function theoryStorageKeys(persistId: string): { next: string; legacy: string } {
@@ -722,6 +815,11 @@ interface ModuleWorkspaceProps {
   runLanguage?: LanguageId | null;
   /** Open Tasks with this TODO expanded (from track shelf `?task=`). */
   initialTaskId?: string | null;
+  /**
+   * Hold the editor behind Start workspace, and use that wait to bring up
+   * the Python language server. Files are already local.
+   */
+  languageServer?: boolean;
 }
 
 export function ModuleWorkspace({
@@ -734,6 +832,7 @@ export function ModuleWorkspace({
   runScopeId,
   runLanguage = null,
   initialTaskId = null,
+  languageServer = false,
 }: ModuleWorkspaceProps): JSX.Element {
   // Callers build this list on every render; only persistId and content key a reset.
   const earlierRef = useRef(earlierChapters);
@@ -741,6 +840,12 @@ export function ModuleWorkspace({
   const historyScope = runScopeId || persistId;
   const [boot] = useState(() => startState(persistId, content, earlierChapters));
   const [files, setFiles] = useState<Record<string, string>>(boot.files);
+  const [workspaceBoot, setWorkspaceBoot] = useState<ProjectBootPhase>(
+    () => (languageServer ? 'hold' : 'ready'),
+  );
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [lspPodReady, setLspPodReady] = useState(false);
+  const [activeEditorPath, setActiveEditorPath] = useState(content.entryFile);
   const [gate, setGate] = useState<CarryPlan | null>(boot.gate);
   const [note, setNote] = useState<string | null>(boot.note);
   const isNarrow = useIsNarrowUi();
@@ -775,6 +880,27 @@ export function ModuleWorkspace({
   runLanguageRef.current = runLanguage;
   const liveRunIdRef = useRef(liveRunId);
   liveRunIdRef.current = liveRunId;
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const bootToken = useRef(0);
+  const lspSyncTimerRef = useRef<number | null>(null);
+  const bootKey = `${persistId}:${languageServer ? 'lsp' : 'off'}`;
+  const [bootKeySeen, setBootKeySeen] = useState(bootKey);
+  if (bootKeySeen !== bootKey) {
+    bootToken.current += 1;
+    setBootKeySeen(bootKey);
+    setWorkspaceBoot(languageServer ? 'hold' : 'ready');
+    setLspPodReady(false);
+    setBootError(null);
+  }
+
+  const lspLive = languageServer && workspaceBoot === 'ready' && lspPodReady;
+  const { bindEditor, notifyFileChange } = useCodeLabZubanLsp({
+    challengeId: persistId,
+    enabled: lspLive,
+    files,
+    activePath: activeEditorPath || focusFile,
+  });
 
   const viewingRun = runHistory.find((r) => r.id === viewingRunId) ?? runHistory[0] ?? null;
   const displayLogs =
@@ -827,7 +953,72 @@ export function ModuleWorkspace({
     const latest = history[0] ?? null;
     setViewingRunId(latest?.id ?? null);
     setRunLogs(latest?.logs ?? '');
+    setActiveEditorPath(content.entryFile);
   }, [persistId, content, historyScope]);
+
+  // Leave the language server when this chapter closes. The next open starts cold.
+  useEffect(() => {
+    return () => {
+      bootToken.current += 1;
+      if (lspSyncTimerRef.current != null) window.clearTimeout(lspSyncTimerRef.current);
+      if (languageServer) void stopCodeLabLsp(persistId).catch(() => undefined);
+    };
+  }, [persistId, languageServer]);
+
+  useEffect(() => {
+    if (!lspLive) return undefined;
+    if (lspSyncTimerRef.current != null) window.clearTimeout(lspSyncTimerRef.current);
+    lspSyncTimerRef.current = window.setTimeout(() => {
+      void syncCodeLabLsp({ challengeId: persistId, files: filesRef.current }).catch(() => undefined);
+    }, 1200);
+    return () => {
+      if (lspSyncTimerRef.current != null) window.clearTimeout(lspSyncTimerRef.current);
+    };
+  }, [lspLive, persistId, files]);
+
+  const startWorkspace = useCallback(async (): Promise<void> => {
+    if (!languageServer) return;
+    const token = ++bootToken.current;
+    setBootError(null);
+    setLspPodReady(false);
+    setWorkspaceBoot('lsp');
+    try {
+      const lsp = await startCodeLabLsp({
+        challengeId: persistId,
+        language: 'python',
+        files: filesRef.current,
+      });
+      if (token !== bootToken.current) {
+        void stopCodeLabLsp(persistId).catch(() => undefined);
+        return;
+      }
+      if (lsp.status !== 'ready') {
+        throw new Error(lsp.error || 'Language server did not start');
+      }
+      setWorkspaceBoot('editor');
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 400);
+      });
+      if (token !== bootToken.current) {
+        void stopCodeLabLsp(persistId).catch(() => undefined);
+        return;
+      }
+      setLspPodReady(true);
+      setWorkspaceBoot('ready');
+    } catch (err) {
+      if (token !== bootToken.current) return;
+      setLspPodReady(false);
+      setBootError(err instanceof Error ? err.message : 'Could not start the language server');
+      setWorkspaceBoot('failed');
+    }
+  }, [languageServer, persistId]);
+
+  const onEditorContent = useCallback(
+    (path: string, contentText: string): void => {
+      notifyFileChange(path, contentText);
+    },
+    [notifyFileChange],
+  );
 
   useEffect(() => {
     return () => {
@@ -1152,6 +1343,14 @@ export function ModuleWorkspace({
                   </p>
                 </div>
               </div>
+            ) : languageServer && workspaceBoot !== 'ready' ? (
+              <ProjectLanguageServerBoot
+                phase={workspaceBoot}
+                error={bootError}
+                onStart={() => {
+                  void startWorkspace();
+                }}
+              />
             ) : (
               <>
                 {note && (
@@ -1185,6 +1384,9 @@ export function ModuleWorkspace({
                       files={files}
                       onChangeFiles={setFiles}
                       entryFile={focusFile}
+                      onContentChange={onEditorContent}
+                      onActivePathChange={setActiveEditorPath}
+                      onEditorMount={bindEditor}
                       onResetToStarter={handleResetToStarter}
                       onRun={handleRun}
                       onStopRun={handleStopRun}

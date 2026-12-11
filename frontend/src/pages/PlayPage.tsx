@@ -797,13 +797,14 @@ export default function PlayPage(): JSX.Element {
     });
   }, [labId, authMode, onRequestLogin]);
 
-  // Signed-in but lab missing / not finalized: drop ?lab= so we do not spin forever.
+  // Signed-in but the lab id is not in the catalog: drop ?lab= so we do not spin forever.
+  // Unfinalized labs still restore — the shelf opens their brief.
   useEffect(() => {
     if (!labId || authMode !== 'interviewer') return;
     if (playState !== 'library') return;
     if (challenges.length === 0 && !challengesError) return; // still fetching
     const challenge = challenges.find((c) => c.id === labId);
-    if (challenge && (challenge as { finalized?: boolean }).finalized !== false) return;
+    if (challenge) return;
     navigate(`${window.location.pathname}`, { replace: true });
   }, [labId, authMode, playState, challenges, challengesError, navigate]);
 
@@ -814,7 +815,7 @@ export default function PlayPage(): JSX.Element {
     if (playState !== 'library') return;
     if (challenges.length === 0 && !challengesError) return;
     const challenge = challenges.find((c) => c.id === labId);
-    if (!challenge || (challenge as { finalized?: boolean }).finalized === false) return;
+    if (!challenge) return;
     const timer = window.setTimeout(() => {
       navigate(window.location.pathname, { replace: true });
     }, 8000);

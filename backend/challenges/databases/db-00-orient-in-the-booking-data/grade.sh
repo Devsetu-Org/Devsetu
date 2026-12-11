@@ -11,7 +11,14 @@ answer() {
 }
 
 trim() {
-  sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$1"
+  # Args (trim "x") or stdin (sql_scalar | trim) — set -u rejects a bare "$1".
+  local s
+  if [[ $# -gt 0 ]]; then
+    s=$1
+  else
+    IFS= read -r s || true
+  fi
+  sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$s"
 }
 
 # Lowercase + strip optional ".id" so "shows" and "shows.id" both pass FK-table answers.
@@ -73,20 +80,4 @@ ok "venue_id foreign key"
   || fail "Investigation Neon Express runtime should match movies.runtime_min for that title"
 ok "Neon Express runtime"
 
-if need_sql query.sql; then
-  sql_mentions query.sql 'select' "a SELECT statement" || true
-  sql_mentions query.sql 'from[[:space:]]+movies' "the movies table" || true
-  # Orientation lab: no JOIN yet.
-  if sql_text query.sql | grep -Eqi 'join[[:space:]]'; then
-    fail "query.sql should stay on one table — no JOIN yet"
-  else
-    ok "query.sql has no JOIN"
-  fi
-  grade_rows query.sql ordered "all movies by title" <<'SQL' || true
-SELECT id, title, runtime_min
-FROM movies
-ORDER BY title;
-SQL
-fi
-
-pass "orientation Investigation and query.sql match"
+pass "orientation Investigation matches"

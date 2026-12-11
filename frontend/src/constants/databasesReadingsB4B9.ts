@@ -10,7 +10,7 @@ export const DATABASES_READINGS_B4_B9: K8sReading[] = [
     eyebrow: '',
     title: 'Careful writes and transactions',
     showBlogStamp: true,
-    gatedByChallengeId: 'db-09-cte-readable-complex-query',
+    gatedByChallengeId: 'db-10-cte-readable-complex-query',
     lede:
       'Reading data is forgiving. Changing it is not. This post covers precise UPDATE and DELETE — why a missing WHERE is a catastrophe — and transactions that make several writes succeed together or not at all.',
     sections: [
@@ -99,11 +99,11 @@ COMMIT;
     ],
     relatedLabs: [
       {
-        challengeId: 'db-09-cte-readable-complex-query',
+        challengeId: 'db-10-cte-readable-complex-query',
         label: 'Targeted updates with a tight WHERE',
       },
       {
-        challengeId: 'db-10-insert-update-delete-safely',
+        challengeId: 'db-11-insert-update-delete-safely',
         label: 'Refund all or nothing',
       },
     ],
@@ -116,7 +116,7 @@ COMMIT;
     eyebrow: '',
     title: 'Indexes, plans, and one query',
     showBlogStamp: true,
-    gatedByChallengeId: 'db-11-transactions-transfer-money',
+    gatedByChallengeId: 'db-12-transactions-transfer-money',
     lede:
       'Correct results can still be too slow. This post covers indexes as shortcuts for lookups, EXPLAIN as asking the planner what it will do, killing N+1 round trips with one join, and adding a column without breaking old rows.',
     sections: [
@@ -203,19 +203,19 @@ ON customers (phone);`,
     ],
     relatedLabs: [
       {
-        challengeId: 'db-11-transactions-transfer-money',
+        challengeId: 'db-12-transactions-transfer-money',
         label: 'Index a hot lookup column',
       },
       {
-        challengeId: 'db-12-add-an-index-speed-up-search',
+        challengeId: 'db-13-add-an-index-speed-up-search',
         label: 'Read the plan and fix the path',
       },
       {
-        challengeId: 'db-13-explain-read-the-query-plan',
+        challengeId: 'db-14-explain-read-the-query-plan',
         label: 'Load related rows in one query',
       },
       {
-        challengeId: 'db-14-n-plus-one-one-query-instead-of-fifty',
+        challengeId: 'db-15-n-plus-one-one-query-instead-of-fifty',
         label: 'Add a column with a default',
       },
     ],

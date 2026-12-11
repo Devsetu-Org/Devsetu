@@ -1,14 +1,52 @@
 #!/usr/bin/env bash
-# Optional ER modelling — Investigation only (entities, choices, relationship notes).
-source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
-use_showspot_db
+# Optional ER modelling — Maple Library (four entities, three 1:N links).
+# Form-only submits set ANSWERS_DIR and grade on the backend, with no machine.
+# A started box still reads ~/answers inside the pod.
+if [[ -n "${ANSWERS_DIR:-}" ]]; then
+  set -euo pipefail
+  _grade_failures=0
+  _grade_miss=0
+  fail() {
+    echo "FAIL: $*" >&2
+    echo "fail: $*"
+    _grade_failures=$((_grade_failures + 1))
+    _grade_miss=1
+  }
+  pass() {
+    if [[ "${_grade_failures}" -gt 0 ]]; then
+      exit 1
+    fi
+    echo "PASS: $*"
+    exit 0
+  }
+  ok() {
+    if [[ "${_grade_miss}" -eq 0 ]]; then
+      echo "ok: $*"
+    fi
+    _grade_miss=0
+  }
+  bail_if_failed() {
+    if [[ "${_grade_failures}" -gt 0 ]]; then
+      exit 1
+    fi
+  }
+  answer() {
+    local key=$1
+    if [[ -f "$ANSWERS_DIR/$key" ]]; then
+      sed -e 's/[[:space:]]*$//' "$ANSWERS_DIR/$key"
+    fi
+  }
+else
+  source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
+  use_showspot_db
 
-answers=/home/learner/answers
+  answers=/home/learner/answers
 
-answer() {
-  local key=$1
-  in_box "test -f $answers/$key && cat $answers/$key" 2>/dev/null | sed -e 's/[[:space:]]*$//' || true
-}
+  answer() {
+    local key=$1
+    in_box "test -f $answers/$key && cat $answers/$key" 2>/dev/null | sed -e 's/[[:space:]]*$//' || true
+  }
+fi
 
 trim() {
   sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$1"
@@ -19,13 +57,26 @@ norm() {
 }
 
 got_entities="$(norm "$(answer entitiesList)")"
-got_addr="$(norm "$(answer addressModel)")"
-got_price="$(norm "$(answer priceHistory)")"
-got_cart="$(norm "$(answer cartManyProducts)")"
+got_author="$(norm "$(answer authorModel)")"
+got_loan="$(norm "$(answer loanModel)")"
+got_email="$(norm "$(answer emailModel)")"
 got_notes="$(norm "$(answer modelNotes)")"
 
-[[ -n "$got_entities" && -n "$got_addr" && -n "$got_price" && -n "$got_cart" && -n "$got_notes" ]] \
+[[ -n "$got_entities" && -n "$got_author" && -n "$got_loan" && -n "$got_email" && -n "$got_notes" ]] \
   || fail "Fill every Investigation field, then Submit"
+
+entity_count=0
+while IFS= read -r part; do
+  part="$(trim "$part")"
+  [[ -z "$part" ]] && continue
+  entity_count=$((entity_count + 1))
+  if [[ "$part" =~ ^e-?mails?$ ]]; then
+    fail "Email is a column on members, not its own entity"
+  fi
+done < <(printf '%s\n' "$got_entities" | tr ',' '\n')
+
+[[ "$entity_count" -le 5 ]] \
+  || fail "List at most 5 entities. Maple Library needs members, authors, books, and loans (got $entity_count names)"
 
 need_ent() {
   local needle=$1 label=$2
@@ -36,35 +87,31 @@ need_ent() {
   return 0
 }
 
-need_ent customer "customers" || true
-need_ent address "addresses (or delivery_address)" || true
-need_ent product "products" || true
-need_ent categor "categories" || true
-need_ent cart "carts" || true
-need_ent order "orders" || true
-need_ent payment "payments" || true
-need_ent refund "refunds" || true
-need_ent warehouse "warehouses" || true
-if [[ "$got_entities" != *invent* && "$got_entities" != *stock* ]]; then
-  fail "Investigation entities should mention inventory (or stock) (got: $got_entities)"
-fi
+need_ent member "members" || true
+need_ent author "authors" || true
+need_ent book "books" || true
+need_ent loan "loans" || true
 bail_if_failed
-ok "core entities listed"
+ok "four entities listed"
 
-[[ "$got_addr" == "addresses_fk" ]] \
-  || fail "Addresses: prefer a separate addresses table with customer_id FK (not one column on customers)"
-ok "address modelling"
+[[ "$got_author" == "authors_fk" ]] \
+  || fail "Author: use a separate authors table and books.author_id (one author, many books)"
+ok "author modelling"
 
-[[ "$got_price" == "line_price" ]] \
-  || fail "Price history: store the charged price on the order line (do not rely only on today's product price)"
-ok "historical price"
+[[ "$got_loan" == "loans_table" ]] \
+  || fail "Loan: use a loans table with member_id, book_id, and a due date"
+ok "loan modelling"
 
-[[ "$got_cart" == "cart_items" ]] \
-  || fail "Carts: use a cart_items (or similar) table for the many-to-many with products"
-ok "cart line items"
+[[ "$got_email" == "column_on_member" ]] \
+  || fail "Email: keep it as a column on members (one email does not need a table)"
+ok "email stays a column"
 
-echo "$got_notes" | grep -Eq 'foreign|fk|relationship|1:|n:|many' \
-  || fail "Relationship notes should mention relationships / FKs / 1:N / many-to-many (even briefly)"
+echo "$got_notes" | grep -Eq 'foreign|fk|relationship|1:|one.to.many|many' \
+  || fail "Relationship notes should mention the links (1:N, foreign key, or many)"
+echo "$got_notes" | grep -Eq 'author' \
+  || fail "Relationship notes should say how authors link to books (one author, many books)"
+echo "$got_notes" | grep -Eq 'loan|borrow' \
+  || fail "Relationship notes should say how loans link members and books"
 ok "relationship notes"
 
-pass "QuickCart ER investigation"
+pass "Maple Library ER investigation"

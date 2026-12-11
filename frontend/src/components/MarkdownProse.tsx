@@ -468,6 +468,18 @@ function renderMarkdown(
         i += 1;
         const flushIndented = (indented: string[]): void => {
           if (!indented.length) return;
+          const nonBlank = indented.filter((l) => l.trim() !== '');
+          const allBullets = nonBlank.length > 0 && nonBlank.every((l) => /^[-*]\s/.test(l));
+          if (allBullets) {
+            chunks.push(
+              <ul key={`c-${key}-${chunks.length}`} className="markdown-list markdown-list--nested">
+                {nonBlank.map((l, idx) => (
+                  <li key={idx}>{inlineMarkdown(l.replace(/^[-*]\s+/, ''))}</li>
+                ))}
+              </ul>,
+            );
+            return;
+          }
           chunks.push(
             <pre key={`c-${key}-${chunks.length}`} className="markdown-pre markdown-list-pre">
               <code>{indented.join('\n')}</code>

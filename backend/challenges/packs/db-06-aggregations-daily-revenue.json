@@ -1,18 +1,18 @@
 {
-  "id": "db-14-n-plus-one-one-query-instead-of-fifty",
-  "number": 633,
+  "id": "db-06-aggregations-daily-revenue",
+  "number": 625,
   "finalized": true,
-  "title": "Add a Convenience Fee to Bookings",
-  "description": "**SITUATION:**\n\nProduct adds a **convenience fee** on every booking. Existing rows must keep working: add `convenience_fee_cents` to `bookings` as NOT NULL with default `0` so old reads do not break. Then set fee `1500` on booking `book_ria_ok` only \u2014 leave every other booking at the default.\n\nThis is a small **schema change** plus a targeted backfill. You are not doing expand/migrate/contract yet (that comes later when the service is live under load); here the lab database can take a straightforward `ALTER TABLE`.\n\nSave under `~/answers/migration.sql` and apply it.\n\n**YOUR TASK:**\n\n1. Add `bookings.convenience_fee_cents INTEGER NOT NULL DEFAULT 0`.\n2. Set `convenience_fee_cents = 1500` on `book_ria_ok` only.\n3. Leave other bookings at `0`.\n",
+  "title": "Flag Shows That Are Mostly Empty",
+  "description": "> [!NOTE] Training database\n> This is **not** ShowSpot’s live production database. It is the same **training database** for new joinees you opened in the previous lab — practise here, not on production.\n\n**SITUATION:**\n\nSame ShowSpot training database. Ops reviews the schedule every few days and cancels screenings that are clearly not filling up — otherwise they keep spending on ads and staffing an almost empty house.\n\nThey asked you for a list of every show that is still **scheduled** (not already cancelled) and is **mostly empty**: confirmed bookings cover **under 20%** of the seats at that venue. Cancelled or refunded bookings do not count as sold seats. A nearly full house should stay off this list.\n\nUse the **ER Diagram** to see how shows, venue seats, and bookings connect. Write a read-only query in the **SQL** tab.\n\n**YOUR TASK:**\n\nReturn scheduled shows with occupancy under `0.20`.\n\nColumns: `show_id`, `movie_title`, `starts_at`, `seats_sold`, `seat_capacity`, `occupancy`  \nOrder by: `occupancy`, then `show_id`\n\nOccupancy = distinct seats on **confirmed** bookings for the show ÷ seats at that venue.\n",
   "difficulty": "L1",
   "tags": [
     "l1",
     "sql",
-    "schema",
+    "having",
     "showspot",
     "databases",
     "postgres",
-    "chapter-your-first-writes"
+    "chapter-reports-the-team-runs-on"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -22,17 +22,18 @@
   },
   "problemStatement": {
     "hints": [
-      "ALTER TABLE bookings ADD COLUMN convenience_fee_cents INTEGER NOT NULL DEFAULT 0;",
-      "UPDATE only `book_ria_ok`.",
-      "Save to `~/answers/migration.sql` and apply against the ShowSpot Postgres database."
+      "ER Diagram: shows → venues/seats, bookings → booking_seats.",
+      "Only shows.status = scheduled. Confirmed bookings only for seats sold.",
+      "Filter groups after aggregating (occupancy < 0.20).",
+      "Write your query in the SQL tab, then Submit."
     ],
-    "overview": "Add convenience_fee_cents with default 0; set one booking to 1500.",
-    "brief": "ALTER bookings add convenience fee column and targeted UPDATE.",
-    "solution": "# Solution \u2014 Add a Convenience Fee to Bookings\n\n```sql\nALTER TABLE bookings\n  ADD COLUMN convenience_fee_cents INTEGER NOT NULL DEFAULT 0;\n\nUPDATE bookings\nSET convenience_fee_cents = <fee>\nWHERE id = '<named_booking>';\n```\n",
-    "idLabel": "14",
+    "overview": "Flag scheduled shows under 20% confirmed occupancy.",
+    "brief": "Scheduled shows with confirmed occupancy under 20%.",
+    "solution": "# Solution — Flag Shows That Are Mostly Empty\n\n```sql\nSELECT\n  sh.id AS show_id,\n  m.title AS movie_title,\n  sh.starts_at,\n  COUNT(DISTINCT bs.seat_id) AS seats_sold,\n  COUNT(DISTINCT seats.id) AS seat_capacity,\n  COUNT(DISTINCT bs.seat_id)::numeric / COUNT(DISTINCT seats.id) AS occupancy\nFROM shows sh\nJOIN movies m ON m.id = sh.movie_id\nJOIN seats ON seats.venue_id = sh.venue_id\nLEFT JOIN bookings b ON b.show_id = sh.id AND b.status = 'confirmed'\nLEFT JOIN booking_seats bs ON bs.booking_id = b.id\nWHERE sh.status = 'scheduled'\nGROUP BY sh.id, m.title, sh.starts_at\nHAVING COUNT(DISTINCT bs.seat_id)::numeric / COUNT(DISTINCT seats.id) < 0.20\nORDER BY occupancy, sh.id;\n```\n",
+    "idLabel": "06",
     "theory": "",
     "schema": {
-      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
       "tables": [
         {
           "name": "venues",
@@ -64,7 +65,7 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "row_label",
@@ -110,12 +111,12 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "movie_id",
               "type": "TEXT",
-              "notes": "FK \u2192 movies"
+              "notes": "FK → movies"
             },
             {
               "name": "starts_at",
@@ -165,12 +166,12 @@
             {
               "name": "show_id",
               "type": "TEXT",
-              "notes": "FK \u2192 shows"
+              "notes": "FK → shows"
             },
             {
               "name": "customer_id",
               "type": "TEXT",
-              "notes": "FK \u2192 customers"
+              "notes": "FK → customers"
             },
             {
               "name": "status",
@@ -193,12 +194,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "seat_id",
               "type": "TEXT",
-              "notes": "FK \u2192 seats"
+              "notes": "FK → seats"
             }
           ]
         },
@@ -213,7 +214,7 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "Nullable \u2014 orphans exist"
+              "notes": "Nullable — orphans exist"
             },
             {
               "name": "amount_cents",
@@ -241,12 +242,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "payment_id",
               "type": "TEXT",
-              "notes": "FK \u2192 payments"
+              "notes": "FK → payments"
             },
             {
               "name": "amount_cents",

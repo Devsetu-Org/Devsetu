@@ -3,7 +3,7 @@
   "number": 623,
   "finalized": true,
   "title": "Report Daily Revenue per Venue",
-  "description": "**SITUATION:**\n\nFinance wants a morning snapshot: how much **confirmed** booking revenue landed at each venue on each calendar day. Ops uses the same rollup to spot quiet houses before they spend more on ads. Cancelled and refunded bookings are noise here \u2014 only **confirmed** `total_cents` counts as revenue.\n\nYou will join bookings through shows to `venues`, then **aggregate**: `GROUP BY` venue and the date of `created_at`, `SUM` the cents, `COUNT` the bookings. One row per venue per day is enough for the spreadsheet they paste into Slack.\n\nRead-only. Write `~/answers/query.sql`.\n\n**YOUR TASK:**\n\n1. For each venue and calendar day, report confirmed revenue cents and booking count.\n2. Columns: `venue_name`, `day`, `revenue_cents`, `bookings` \u2014 ordered by day, then venue name.\n3. Leave the database unchanged.\n",
+  "description": "> [!NOTE] Training database\n> This is **not** ShowSpot’s live production database. It is the same **training database** for new joinees you opened in the previous lab — practise here, not on production.\n\n**SITUATION:**\n\nFinance wants a simple daily snapshot for the founders’ Monday review: for each venue and calendar day last week, how many **confirmed** bookings came in and how much revenue they added.\n\nUse the **ER Diagram** to see how a booking connects to its venue. Write a read-only query in the **SQL** tab.\n\n**YOUR TASK:**\n\n1. Only **confirmed** bookings (skip cancelled and refunded).\n2. Only `created_at` from `2026-11-24 00:00:00` up to (not including) `2026-12-01 00:00:00`.\n3. One row per venue and calendar day.\n4. Columns: `venue_name`, `day`, `booking_count`, `revenue_cents`.\n5. Order by `day`, then `venue_name`.\n",
   "difficulty": "L1",
   "tags": [
     "l1",
@@ -23,17 +23,18 @@
   },
   "problemStatement": {
     "hints": [
-      "Join bookings \u2192 shows \u2192 venues; filter `status = 'confirmed'`.",
-      "Group by venue name and `date(created_at)`.",
-      "Save to `~/answers/query.sql`. Submit runs it on the seeded ShowSpot database."
+      "ER Diagram: bookings → shows → venues.",
+      "GROUP BY venue name and calendar day. COUNT(*) and SUM(total_cents).",
+      "Order by day, then venue_name.",
+      "Write your query in the SQL tab, then Submit."
     ],
-    "overview": "Daily confirmed revenue and booking counts per venue.",
-    "brief": "GROUP BY venue + day for confirmed booking revenue.",
-    "solution": "# Solution \u2014 Report Daily Revenue per Venue\n\n```sql\nSELECT\n  v.name AS venue_name,\n  b.created_at::date AS day,\n  COUNT(*) AS booking_count,\n  SUM(b.total_cents) AS revenue_cents\nFROM bookings b\nJOIN shows s ON s.id = b.show_id\nJOIN venues v ON v.id = s.venue_id\nWHERE b.status = 'confirmed'\n  AND b.created_at >= '2026-11-24 00:00:00'\n  AND b.created_at <  '2026-12-01 00:00:00'\nGROUP BY v.name, b.created_at::date\nORDER BY day, venue_name;\n```\n",
+    "overview": "Five-point task: confirmed bookings rolled up by venue and day.",
+    "brief": "Daily confirmed revenue and booking counts per venue (24–30 Nov 2026).",
+    "solution": "# Solution — Report Daily Revenue per Venue\n\n```sql\nSELECT\n  v.name AS venue_name,\n  b.created_at::date AS day,\n  COUNT(*) AS booking_count,\n  SUM(b.total_cents) AS revenue_cents\nFROM bookings b\nJOIN shows s ON s.id = b.show_id\nJOIN venues v ON v.id = s.venue_id\nWHERE b.status = 'confirmed'\n  AND b.created_at >= '2026-11-24 00:00:00'\n  AND b.created_at <  '2026-12-01 00:00:00'\nGROUP BY v.name, b.created_at::date\nORDER BY day, venue_name;\n```\n",
     "idLabel": "04",
     "theory": "",
     "schema": {
-      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
       "tables": [
         {
           "name": "venues",
@@ -65,7 +66,7 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "row_label",
@@ -111,12 +112,12 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "movie_id",
               "type": "TEXT",
-              "notes": "FK \u2192 movies"
+              "notes": "FK → movies"
             },
             {
               "name": "starts_at",
@@ -166,12 +167,12 @@
             {
               "name": "show_id",
               "type": "TEXT",
-              "notes": "FK \u2192 shows"
+              "notes": "FK → shows"
             },
             {
               "name": "customer_id",
               "type": "TEXT",
-              "notes": "FK \u2192 customers"
+              "notes": "FK → customers"
             },
             {
               "name": "status",
@@ -194,12 +195,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "seat_id",
               "type": "TEXT",
-              "notes": "FK \u2192 seats"
+              "notes": "FK → seats"
             }
           ]
         },
@@ -214,7 +215,7 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "Nullable \u2014 orphans exist"
+              "notes": "Nullable — orphans exist"
             },
             {
               "name": "amount_cents",
@@ -242,12 +243,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "payment_id",
               "type": "TEXT",
-              "notes": "FK \u2192 payments"
+              "notes": "FK → payments"
             },
             {
               "name": "amount_cents",

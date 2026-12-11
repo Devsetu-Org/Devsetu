@@ -7,7 +7,7 @@ FROM payments p
 LEFT JOIN bookings b ON b.id = p.booking_id
 WHERE p.status = 'captured'
   AND b.id IS NULL
-ORDER BY p.created_at, p.id;
+ORDER BY p.id;
 
 -- Never-sold seats at Galaxy Mall
 SELECT s.id AS seat_id, v.name AS venue_name, s.row_label, s.seat_number

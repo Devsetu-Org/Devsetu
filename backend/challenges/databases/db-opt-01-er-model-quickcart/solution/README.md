@@ -1,24 +1,20 @@
-# Solution — Optional: ER-model QuickCart
+# Solution — Optional: ER-model Maple Library
 
 ## Investigation
 
-**Entities (example list):**  
-`customers`, `addresses`, `categories`, `products`, `product_prices`, `carts`, `cart_items`, `orders`, `order_items`, `payments`, `refunds`, `warehouses`, `inventory`
+**Entities:** `members`, `authors`, `books`, `loans`.
 
-**Addresses:** separate `addresses` table with `customer_id` FK (1:N).
+**Author:** separate `authors` table. `books.author_id` → `authors.id` (1:N).
 
-**Historical price:** `order_items.unit_price_cents` stores the price charged; keep a `product_prices` history table for catalog changes.
+**Loan:** separate `loans` table with `member_id`, `book_id`, and `due_on`.
 
-**Cart ↔ products:** `cart_items` junction (`cart_id`, `product_id`, quantity…).
+**Email:** column on `members`. Not its own entity.
 
 ## Relationship notes (example)
 
-- customers 1—N addresses  
-- categories 1—N products  
-- products 1—N product_prices (effective_from / effective_to)  
-- customers 1—N carts; carts N—M products via cart_items  
-- customers 1—N orders; orders N—M products via order_items (with unit_price_cents)  
-- orders 1—N payments; payments 1—N refunds (partial OK)  
-- warehouses 1—N inventory rows; inventory N—1 products  
+- Primary keys: `members.id`, `authors.id`, `books.id`, `loans.id`
+- authors 1—N books (`books.author_id`)
+- members 1—N loans (`loans.member_id`)
+- books 1—N loans (`loans.book_id`)
 
 Next optional lab: turn this into `CREATE TABLE` DDL.

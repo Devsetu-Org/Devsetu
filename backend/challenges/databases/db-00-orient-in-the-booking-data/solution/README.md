@@ -62,16 +62,4 @@ SELECT runtime_min FROM movies WHERE title = 'Neon Express';
 -- 128
 ```
 
-Fill every **Investigation** field.
-
-## SQL tab — `query.sql`
-
-In the **SQL** tab (autosaves to `~/answers/query.sql`), list every movie:
-
-```sql
-SELECT id, title, runtime_min
-FROM movies
-ORDER BY title;
-```
-
-Submit checks Investigation against the seeded database and runs `query.sql`.
+Fill every **Investigation** field. Submit checks Investigation against the seeded database.

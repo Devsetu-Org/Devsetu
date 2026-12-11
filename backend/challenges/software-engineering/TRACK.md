@@ -118,7 +118,7 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 
 ## Shelf — SQL (archived draft)
 
-**Superseded.** Part A SQL fluency now lives on the **Databases** shelf as ShowSpot (`db-01`…`db-14`, `~/showspot.db`). Do not implement a separate `sql` panel from this section.
+**Superseded.** Part A SQL fluency now lives on the **Databases** shelf as ShowSpot (`db-01`…`db-15`, `~/showspot.db`). Do not implement a separate `sql` panel from this section.
 
 **Historical note.** Lab numbers 620–637; helpers in `backend/challenges/databases/_lib/lab.sh`.
 
@@ -226,7 +226,7 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 
 **Job.** Speak SQL fluently, then put Postgres inside the booking service — migrations, constraints, access patterns, concurrency.
 
-**Shape.** Six chapters on one shelf panel **`databases`**. **Postgres only** (no SQLite). Part A (`db-01`…`db-14`): SQL client / Schema tab against ShowSpot seed. Part B (`data-*` + planned packs): `code-lab` + Postgres on `projects-lab:v0.2+` · `booking-service`. Helpers: `backend/challenges/databases/_lib/`, `backend/challenges/data-stores/_lib/`.
+**Shape.** Six chapters on one shelf panel **`databases`**. **Postgres only** (no SQLite). Part A (`db-01`…`db-15`): SQL client / Schema tab against ShowSpot seed. Part B (`data-*` + planned packs): `code-lab` + Postgres on `projects-lab:v0.2+` · `booking-service`. Helpers: `backend/challenges/databases/_lib/`, `backend/challenges/data-stores/_lib/`.
 
 **Docs.** [`SWE_DATABASES_LAB_GUIDE.md`](../../../SWE_DATABASES_LAB_GUIDE.md) · [`SWE_DATABASES_CURRICULUM.md`](../../../SWE_DATABASES_CURRICULUM.md).
 
@@ -237,29 +237,30 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
 | db-01 | Find a Customer's Cancelled Bookings at Galaxy Mall | L0 | SELECT + joins for one support ticket. |
-| db-02 | Build the Door List for a Show | L0 | INNER JOIN bookings → customers → seats. |
+| db-02 | Print the Guest List for a Private Screening | L0 | INNER JOIN bookings → customers → seats. |
 | db-03 | Find Payments With No Booking | L1 | LEFT JOIN orphans (payments + never-sold seats). |
 | db-04 | Report Daily Revenue per Venue | L1 | COUNT / SUM / GROUP BY day + venue. |
 
-### Chapter 2: Reports the Team Runs On (5)
+### Chapter 2: Reports the Team Runs On (6)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| db-05 | Flag Shows That Are Mostly Empty | L1 | GROUP BY + HAVING occupancy. |
-| db-06 | Find Customers Who Spend Above Average | L1 | Subquery vs lifetime average. |
-| db-07 | Track Opening-Night Sales Hour by Hour | L2 | Window: running sales + top movie per city. |
-| db-08 | Build the Weekly Founders Report | L2 | CTEs for occupancy / revenue / refund rate. |
-| db-09 | Fix a Wrong Price and Cancel a Show Safely | L1 | Precise UPDATE / cancel. |
+| db-05 | Count Confirmed Bookings Per Show | L1 | GROUP BY + COUNT per scheduled show. |
+| db-06 | Flag Shows That Are Mostly Empty | L1 | GROUP BY + HAVING occupancy. |
+| db-07 | Find Customers Who Spend Above Average | L1 | Subquery vs lifetime average. |
+| db-08 | Track Opening-Night Sales Hour by Hour | L2 | Window: running sales + top movie per city. |
+| db-09 | Build the Weekly Founders Report | L2 | CTEs for occupancy / revenue / refund rate. |
+| db-10 | Fix a Wrong Price and Cancel a Show Safely | L1 | Precise UPDATE / cancel. |
 
 ### Chapter 3: Your First Writes (5)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| db-10 | Refund a Booking All or Nothing | L2 | Transaction across refund / payment / booking / seats. |
-| db-11 | Speed Up Booking Search by Phone | L1 | Index on `customers.phone`. |
-| db-12 | Find Why the Seat Map Is Slow | L2 | EXPLAIN + fix access path. |
-| db-13 | Load My Bookings in One Query | L2 | Kill N+1. |
-| db-14 | Add a Convenience Fee to Bookings | L1 | Add column with default. |
+| db-11 | Refund a Booking All or Nothing | L2 | Transaction across refund / payment / booking / seats. |
+| db-12 | Speed Up Booking Search by Phone | L1 | Index on `customers.phone`. |
+| db-13 | Find Why the Seat Map Is Slow | L2 | EXPLAIN + fix access path. |
+| db-14 | Load My Bookings in One Query | L2 | Kill N+1. |
+| db-15 | Add a Convenience Fee to Bookings | L1 | Add column with default. |
 
 ### Chapter 4: The Booking Service Is Yours (3–4 interim)
 

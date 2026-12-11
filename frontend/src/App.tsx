@@ -977,7 +977,10 @@ export default function App(): React.JSX.Element | null {
     // Wait for the first catalog fetch; then stop retrying if the lab is gone.
     if (challenges.length === 0 && !challengesError) return;
     const challenge = challenges.find((c) => c.id === labId);
-    if (!challenge || !(challenge as ChallengePublic).finalized) {
+    // Shelf labs open their brief before they are finalized (HTTP & APIs, and
+    // the same ?lab= link for a not-yet-started workspace). A missing id is
+    // abandoned so the shelf does not spin on "Reopening lab".
+    if (!challenge) {
       labRestoreKeyRef.current = labId;
       return;
     }

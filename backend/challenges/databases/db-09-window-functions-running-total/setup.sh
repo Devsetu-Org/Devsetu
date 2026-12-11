@@ -2,7 +2,7 @@
 # ShowSpot: weekly founders report per venue (24–30 Nov 2026).
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-ensure_sqlite
+ensure_postgres
 use_showspot_db
 fresh_db_lab
 seed_showspot

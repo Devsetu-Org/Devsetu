@@ -37,13 +37,13 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 | # | Slug | One job | Labs it covers |
 | --- | --- | --- | --- |
-| **B0** | `what-is-a-database` | Database vs DBMS; **psql client → Postgres server** for Part A labs; SQL; relational table / row / column | db-00 · optional QuickCart ER+DDL (`db-opt-01` / `db-opt-02`) · *(setup for Ch1)* |
+| **B0** | `what-is-a-database` | Database vs DBMS; **psql client → Postgres server** for Part A labs; SQL; relational table / row / column | db-00 · optional Maple Library ER+DDL (`db-opt-01` / `db-opt-02`, ≤5 entities) · *(setup for Ch1)* |
 | **B0b** | `sql-and-psql-basics` | Cheat sheet: SQL keywords before JOIN; psql meta-commands; lab shell basics | db-00 · *(reference for Ch1)* |
 | **B1** | `related-tables-and-joins` | Foreign keys; INNER vs LEFT JOIN; orphans; reading across tables | db-01 · db-02 · db-03 · db-04 |
-| **B2** | `groups-aggregates-and-having` | GROUP BY, aggregates, HAVING vs WHERE; occupancy / rollup thinking | db-05 · db-06 |
-| **B3** | `windows-and-readable-sql` | Window functions vs GROUP BY; CTEs for multi-step reports | db-07 · db-08 |
-| **B4** | `careful-writes-and-transactions` | Targeted DML; BEGIN/COMMIT/ROLLBACK; all-or-nothing multi-table changes | db-09 · db-10 |
-| **B5** | `indexes-plans-and-one-query` | Indexes; EXPLAIN; N+1 → one JOIN; small schema change with defaults | db-11 · db-12 · db-13 · db-14 |
+| **B2** | `groups-aggregates-and-having` | GROUP BY, aggregates, HAVING vs WHERE; occupancy / rollup thinking | db-05 · db-06 · db-07 |
+| **B3** | `windows-and-readable-sql` | Window functions vs GROUP BY; CTEs for multi-step reports | db-08 · db-09 |
+| **B4** | `careful-writes-and-transactions` | Targeted DML; BEGIN/COMMIT/ROLLBACK; all-or-nothing multi-table changes | db-10 · db-11 |
+| **B5** | `indexes-plans-and-one-query` | Indexes; EXPLAIN; N+1 → one JOIN; small schema change with defaults | db-12 · db-13 · db-14 · db-15 |
 | **B6** | `from-api-to-database` | Request → repository → SQL; connect, migrate, persist; app_meta / ping | data-01 · data-02 |
 | **B7** | `constraints-and-consistent-counters` | DB rejects bad writes; map to 409; one transaction for seats + counter | data-03 · data-04 |
 | **B8** | `evolve-without-stopping-writes` | Expand/migrate/contract; batched backfill; CONCURRENTLY; pool / fail-fast | data-05 · data-06 · data-07 · data-08 |
@@ -51,7 +51,7 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 **No Capstone blog.** Opening-day practice stays in Chapter 6 labs.
 
-**Optional QuickCart modelling** is a Play shelf chapter (**Optional · Design a Data Model**) with two labs (`db-opt-01` ER Investigation, `db-opt-02` DDL) — not a separate blog. B0’s last section points at it.
+**Optional Maple Library modelling** is a Play shelf chapter (**Optional · Design a Data Model**) with two labs (`db-opt-01` ER Investigation, `db-opt-02` DDL). Four entities, three one-to-many links, five-entity ceiling. Not a separate blog. B0’s last section points at it.
 
 ---
 
@@ -59,12 +59,12 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 ```text
 [B0] → [B0b cheat sheet] → db-00 · db-01 · db-02 · db-03 · db-04
-         ↳ optional (anytime): db-opt-01 ER-model QuickCart → db-opt-02 DDL QuickCart
+         ↳ optional (anytime): db-opt-01 ER-model Maple Library → db-opt-02 DDL Maple Library
 [B1] → (after db-00) before join practice — relatedLabs db-01…04
-[B2] → db-05 · db-06
-[B3] → db-07 · db-08
-[B4] → db-09 · db-10
-[B5] → db-11 · db-12 · db-13 · db-14
+[B2] → db-05 · db-06 · db-07
+[B3] → db-08 · db-09
+[B4] → db-10 · db-11
+[B5] → db-12 · db-13 · db-14 · db-15
 [B6] → data-01 · data-02
 [B7] → data-03 · data-04
 [B8] → data-05 · data-06 · data-07 · data-08
@@ -78,10 +78,10 @@ Recommended `DATABASES_READINGS_BEFORE_LABS = [B0, B0b]`.
 | --- | --- |
 | `db-00-orient-in-the-booking-data` | B1 |
 | `db-04-left-join-find-orphan-records` | B2 |
-| `db-06-group-by-and-having` | B3 |
-| `db-08-window-functions-running-total` | B4 |
-| `db-10-insert-update-delete-safely` | B5 |
-| `db-14-n-plus-one-one-query-instead-of-fifty` | B6 |
+| `db-07-group-by-and-having` | B3 |
+| `db-09-window-functions-running-total` | B4 |
+| `db-11-insert-update-delete-safely` | B5 |
+| `db-15-n-plus-one-one-query-instead-of-fifty` | B6 |
 | `data-02-model-22-yards` | B7 |
 | `data-04-the-score-that-drifted` | B8 |
 | `data-08-stop-requests-hanging` | B9 |

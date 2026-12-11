@@ -3,7 +3,7 @@
   "number": 622,
   "finalized": true,
   "title": "Find Payments With No Booking",
-  "description": "**SITUATION:**\n\nFinance is closing the books for the weekend and reconciling card captures against ShowSpot bookings. Most payments point at a real `booking_id`. A few do not: the `booking_id` is NULL, or it names a booking that was never written. Those are **orphan payments** \u2014 money moved at the gateway, but ShowSpot has nothing to attach it to. Settlement reports blow up until they are found.\n\nA **LEFT JOIN** keeps every row from the left table even when the right side has no match. Start from `payments`, join to `bookings`, and keep the rows where the booking side comes back **NULL**. That is the orphan list.\n\nYou are still read-only. Schema tab shows `payments` and `bookings`. Save SQL under `~/answers/query.sql`.\n\n**YOUR TASK:**\n\n1. Find every payment with no matching row in `bookings` (NULL `booking_id` or a dangling id).\n2. Return `payment_id`, `amount_cents`, `status`, and `booking_id`, ordered by `payment_id`.\n3. Leave the database unchanged.\n",
+  "description": "> [!NOTE] Training database\n> This is **not** ShowSpot’s live production database. It is the same **training database** for new joinees you opened in the previous lab — practise here, not on production.\n\n**SITUATION:**\n\nShowSpot’s finance team is checking card payments. Most **captured** payments are tied to a real successful booking. A few are not — for example the customer’s card was charged, but the booking write failed or timed out afterward, so the money landed with nothing to attach it to. Those rows need a follow-up list.\n\nOps has a second ask: at **Galaxy Mall Cinema**, which seats were **never booked by anyone**?\n\nUse the **ER Diagram** to see how payments link to bookings, and how seats link to venues. You will need a **LEFT JOIN** so rows with no match still show up (check for `NULL`). Write two read-only queries in the **SQL** tab.\n\n**YOUR TASK:**\n\n`query.sql` — list captured payments that have no matching booking.\n\nColumns: `payment_id`, `amount_cents`, `created_at`  \nOrder by: `payment_id`\n\n`query_b.sql` — list seats at Galaxy Mall Cinema that never appear on any booking.\n\nColumns: `seat_id`, `venue_name`, `row_label`, `seat_number`  \nOrder by: `seat_id`\n",
   "difficulty": "L1",
   "tags": [
     "l1",
@@ -23,17 +23,18 @@
   },
   "problemStatement": {
     "hints": [
-      "LEFT JOIN `payments` to `bookings` on `payments.booking_id = bookings.id`.",
-      "Keep rows where the booking side is NULL.",
-      "Save to `~/answers/query.sql`. Submit runs it on the seeded ShowSpot database."
+      "ER Diagram: payments → bookings, and seats → venues / booking_seats.",
+      "LEFT JOIN so rows with no match stay; filter where the booking (or booking_seats) side is NULL.",
+      "Payments: status must be captured. Seats: venue must be Galaxy Mall Cinema.",
+      "SQL tab has query.sql and query_b.sql. Submit runs both."
     ],
-    "overview": "List orphan payments \u2014 captures with no matching booking row.",
-    "brief": "Payments with NULL or dangling booking_id via LEFT JOIN.",
-    "solution": "# Solution \u2014 Find Payments With No Booking\n\n```sql\n-- Orphan payments\nSELECT p.id AS payment_id, p.amount_cents, p.created_at\nFROM payments p\nLEFT JOIN bookings b ON b.id = p.booking_id\nWHERE p.status = 'captured'\n  AND b.id IS NULL\nORDER BY p.created_at, p.id;\n\n-- Never-sold seats at Galaxy Mall\nSELECT s.id AS seat_id, v.name AS venue_name, s.row_label, s.seat_number\nFROM seats s\nJOIN venues v ON v.id = s.venue_id\nLEFT JOIN booking_seats bs ON bs.seat_id = s.id\nWHERE v.name = 'Galaxy Mall Cinema'\n  AND bs.seat_id IS NULL\nORDER BY s.id;\n```\n",
+    "overview": "Two lists: captured payments with no booking, and never-booked seats at Galaxy Mall.",
+    "brief": "Payments with no booking (query.sql) and never-booked Galaxy Mall seats (query_b.sql).",
+    "solution": "# Solution — Find Payments With No Booking\n\n```sql\n-- Orphan payments\nSELECT p.id AS payment_id, p.amount_cents, p.created_at\nFROM payments p\nLEFT JOIN bookings b ON b.id = p.booking_id\nWHERE p.status = 'captured'\n  AND b.id IS NULL\nORDER BY p.created_at, p.id;\n\n-- Never-sold seats at Galaxy Mall\nSELECT s.id AS seat_id, v.name AS venue_name, s.row_label, s.seat_number\nFROM seats s\nJOIN venues v ON v.id = s.venue_id\nLEFT JOIN booking_seats bs ON bs.seat_id = s.id\nWHERE v.name = 'Galaxy Mall Cinema'\n  AND bs.seat_id IS NULL\nORDER BY s.id;\n```\n",
     "idLabel": "03",
     "theory": "",
     "schema": {
-      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
       "tables": [
         {
           "name": "venues",
@@ -65,7 +66,7 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "row_label",
@@ -111,12 +112,12 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "movie_id",
               "type": "TEXT",
-              "notes": "FK \u2192 movies"
+              "notes": "FK → movies"
             },
             {
               "name": "starts_at",
@@ -166,12 +167,12 @@
             {
               "name": "show_id",
               "type": "TEXT",
-              "notes": "FK \u2192 shows"
+              "notes": "FK → shows"
             },
             {
               "name": "customer_id",
               "type": "TEXT",
-              "notes": "FK \u2192 customers"
+              "notes": "FK → customers"
             },
             {
               "name": "status",
@@ -194,12 +195,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "seat_id",
               "type": "TEXT",
-              "notes": "FK \u2192 seats"
+              "notes": "FK → seats"
             }
           ]
         },
@@ -214,7 +215,7 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "Nullable \u2014 orphans exist"
+              "notes": "Nullable — orphans exist"
             },
             {
               "name": "amount_cents",
@@ -242,12 +243,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "payment_id",
               "type": "TEXT",
-              "notes": "FK \u2192 payments"
+              "notes": "FK → payments"
             },
             {
               "name": "amount_cents",

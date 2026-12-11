@@ -154,9 +154,7 @@ The TravelBuddy server is up and `GET /health` works. Now the frontend needs som
 
 TravelBuddy's backend is a **REST API**. The frontend talks to it with a few HTTP methods — `GET`, `POST`, `PATCH`, and `DELETE` — each doing a different kind of operation.
 
-Those methods matter because of the **status code** you return with each response. The frontend reads that number and decides what to show: a **201** and it paints **Saved**, a **404** and it shows **Not found**, a **422** and it highlights the field to fix. Backend and frontend are one flow — the status you pick in the API is the signal the UI reacts to.
-
-Use `travelbuddy/openapi.yaml` from the previous lab as the implementation agreement. The project is small on purpose: `main.py` starts the app, `db.py` holds the in-memory trips, and `trips.py` is where you wire the routes. Two trips are planted: `trip_goa` and `trip_himalaya`. Stops and profile are already described in the contract, but they will be implemented in the next lab.
+Use `travelbuddy/openapi.yaml` from the previous lab as the implementation agreement. `main.py` starts the app, `db.py` holds the in-memory trips, and `trips.py` is where you wire the routes. `openapi.yaml` is the contract for those routes: each path, the HTTP method, the JSON in the request and response, and the status codes and headers.
 
 When you test, walk through every trip operation in the contract.
 
@@ -168,10 +166,7 @@ When you test, walk through every trip operation in the contract.
    - `GET /trips/{trip_id}` — retrieve one trip.
    - `PATCH /trips/{trip_id}` — rename a trip.
    - `DELETE /trips/{trip_id}` — delete a trip.
-2. Match the contract's request and response schemas, status codes, and headers. Return the documented **400**, **404**, **405**, **409**, and **422** responses for the corresponding failure cases.
-3. Return the `Location` header on trip creation, pointing to the created trip resource.
-4. Persist every change: a created or renamed trip must read back with its new state, and a deleted trip must no longer be retrievable.
-5. Do not change the contract to fit your implementation. If you find an ambiguity, resolve it in the contract first, then implement the updated agreement.
+2. Do not change the contract to fit your implementation. If you find an ambiguity, resolve it in the contract first, then implement the updated agreement.
 
 #### Learning intention
 

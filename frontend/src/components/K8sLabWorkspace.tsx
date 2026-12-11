@@ -47,6 +47,7 @@ import {
   fetchK8sSubmissions,
   fetchLabBootPhase,
   fetchLabProgress,
+  gradeInvestigationForm,
   gradeK8sSession,
   resetK8sSession,
   saveLabProgress,
@@ -62,7 +63,11 @@ import ProblemStatement, {
   challengeHasErmTab,
   type ProblemStatementTab,
 } from './ProblemStatement';
-import SqlAnswerEditor, { isSqlFluencyLab, sqlAnswerPrimaryPath } from './SqlAnswerEditor';
+import SqlAnswerEditor, {
+  isSqlFluencyLab,
+  sqlAnswerPrimaryPath,
+  type SqlAnswerEditorHandle,
+} from './SqlAnswerEditor';
 import { useAppState } from '../context/AppStateContext';
 
 interface K8sLabWorkspaceProps {
@@ -1001,16 +1006,26 @@ export default function K8sLabWorkspace({
   const [sparkUiAsk, setSparkUiAsk] = useState(false);
   const [termEpoch, setTermEpoch] = useState(0);
   // Editor first for kubectl labs; Linux/Git boxes are terminal-only.
-  const [mainTab, setMainTab] = useState<MainTab>(box ? 'terminal' : 'editor');
   const investigationSpec = sparkInvestigation(challengeId);
   const investigationLab = investigationSpec != null;
+  /** The whole lab is the Investigation form. No terminal, no Start machine. */
+  const formOnly = Boolean(investigationSpec?.formOnly);
+  const [mainTab, setMainTab] = useState<MainTab>(
+    formOnly ? 'investigation' : sqlLab ? 'editor' : box ? 'terminal' : 'editor',
+  );
   const [investigation, setInvestigation] = useState<Record<string, string>>(() => loadInvestigation(challengeId));
   const investigationLoaded = useRef('');
+  // Databases SQL subtrack: keep the SQL tab as the default workspace surface.
+  useEffect(() => {
+    if (!challengeId || formOnly) return;
+    if (sqlLab) setMainTab('editor');
+  }, [challengeId, sqlLab, formOnly, notStarted]);
   useEffect(() => {
     if (!investigationLab || !challengeId) return;
     if (investigationLoaded.current !== challengeId) {
       investigationLoaded.current = challengeId;
       setInvestigation(loadInvestigation(challengeId));
+      if (sparkInvestigation(challengeId)?.formOnly) setMainTab('investigation');
       return;
     }
     saveInvestigation(challengeId, investigation);
@@ -1018,7 +1033,7 @@ export default function K8sLabWorkspace({
   const showBrief = isNarrow ? mobilePane === 'brief' : !briefCollapsed;
   const showWorkspace = isNarrow ? mobilePane === 'workspace' : true;
   /* Machines / clusters need a keyboard and a wide screen — never start on mobile. */
-  const desktopOnly = isNarrow;
+  const desktopOnly = isNarrow && !formOnly;
   const showResize = !isNarrow && !briefCollapsed;
   const [briefTab, setBriefTab] = useState<ProblemStatementTab>('description');
   const [briefChallenge, setBriefChallenge] = useState<ChallengePublic | ChallengeFull | null>(challenge);
@@ -1062,6 +1077,9 @@ export default function K8sLabWorkspace({
   /** True until this submit has a stored result. Closing the card before then leaves an in-progress row. */
   const gradePending = useRef(false);
   const gradeStartedAt = useRef<number | null>(null);
+  const sqlEditorRef = useRef<SqlAnswerEditorHandle | null>(null);
+  /** SQL Submit while the box is down — start machine, then grade when ready. */
+  const pendingSqlGradeRef = useRef(false);
   const capacity = useCapacity(!box && !terminalLocked);
   const capacityWaits = capacity.waiting;
   const capacityWaitedSeconds = Math.max(
@@ -1199,8 +1217,8 @@ export default function K8sLabWorkspace({
   };
 
   useEffect(() => {
-    if (terminalLocked) setMainTab('terminal');
-  }, [terminalLocked]);
+    if (terminalLocked && !sqlLab) setMainTab('terminal');
+  }, [terminalLocked, sqlLab]);
 
   const prevLabReady = useRef(labReady);
   useEffect(() => {
@@ -1359,34 +1377,22 @@ export default function K8sLabWorkspace({
     if (open) setResultsOpen(true);
   };
 
-  const onGrade = async () => {
-    const investigationPayload = investigationLab
-      ? pruneInvestigation(investigation, investigationSpec)
-      : undefined;
-    if (investigationLab && !investigationComplete(investigation, investigationSpec)) {
-      setMainTab('investigation');
-      setEvalResult({
-        passed: false,
-        message: 'Fill every field in the Investigation tab, then Submit.',
-        stdout: '',
-        stderr: '',
-        at: Date.now(),
-      });
-      setResultsOpen(true);
-      return;
-    }
-    setBusy(true);
-    gradeModalOpen.current = true;
-    gradePending.current = true;
-    gradeStartedAt.current = Date.now();
-    setGradeModal('grading');
+  const finishGradeAttempt = async (
+    run: () => Promise<{
+      passed: boolean;
+      message: string;
+      stdout?: string;
+      stderr?: string;
+      submission?: LabSubmission;
+    }>,
+  ) => {
     const started = Date.now();
     const holdGrading = async () => {
       const wait = 900 - (Date.now() - started);
       if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait));
     };
     try {
-      const res = await gradeK8sSession(session.id, investigationPayload);
+      const res = await run();
       const at = Date.now();
       const result: EvalResult = {
         passed: res.passed,
@@ -1412,15 +1418,17 @@ export default function K8sLabWorkspace({
     } catch (e) {
       gradePending.current = false;
       setSubmissions((prev) => prev.filter((row) => !row.pending));
-      const err = e as { response?: { data?: { error?: string; message?: string; stdout?: string; stderr?: string } }; message?: string };
+      const err = e as {
+        response?: { data?: { error?: string; message?: string; stdout?: string; stderr?: string } };
+        message?: string;
+      };
       const data = err?.response?.data;
-      const at = Date.now();
       showEvalResult({
         passed: false,
         message: data?.error || data?.message || err.message || 'submit failed',
         stdout: data?.stdout || '',
         stderr: data?.stderr || '',
-        at,
+        at: Date.now(),
       }, null, false);
       await holdGrading();
       if (gradeModalOpen.current) setGradeModal('fail');
@@ -1428,6 +1436,87 @@ export default function K8sLabWorkspace({
       setBusy(false);
     }
   };
+
+  const onGrade = async () => {
+    const investigationPayload = investigationLab
+      ? pruneInvestigation(investigation, investigationSpec)
+      : undefined;
+    if (investigationLab && !investigationComplete(investigation, investigationSpec)) {
+      setMainTab('investigation');
+      setEvalResult({
+        passed: false,
+        message: 'Fill every field in the Investigation tab, then Submit.',
+        stdout: '',
+        stderr: '',
+        at: Date.now(),
+      });
+      setResultsOpen(true);
+      return;
+    }
+
+    const needsMachine =
+      sqlLab
+      && !formOnly
+      && (notStarted || !labReady || session.id.startsWith('pending-k8s-'));
+
+    setBusy(true);
+    gradeModalOpen.current = true;
+    gradePending.current = true;
+    gradeStartedAt.current = Date.now();
+    setGradeModal('grading');
+
+    if (needsMachine) {
+      if (!challenge) {
+        gradePending.current = false;
+        setBusy(false);
+        setGradeModal('fail');
+        return;
+      }
+      pendingSqlGradeRef.current = true;
+      try {
+        await onSelectChallenge(challenge, { start: true });
+      } catch (e) {
+        pendingSqlGradeRef.current = false;
+        const err = e as { message?: string };
+        showEvalResult({
+          passed: false,
+          message: err.message || 'Could not start the machine for Submit',
+          stdout: '',
+          stderr: '',
+          at: Date.now(),
+        }, null, false);
+        gradePending.current = false;
+        setBusy(false);
+        if (gradeModalOpen.current) setGradeModal('fail');
+      }
+      // Grade continues in the effect once labReady flips true.
+      return;
+    }
+
+    await finishGradeAttempt(async () => {
+      if (sqlLab && !formOnly) {
+        await sqlEditorRef.current?.flushToMachine();
+      }
+      if (formOnly) {
+        return gradeInvestigationForm(challengeId, investigationPayload || {});
+      }
+      return gradeK8sSession(session.id, investigationPayload);
+    });
+  };
+
+  // SQL Submit without Start: finish grading after the box is up.
+  useEffect(() => {
+    if (!pendingSqlGradeRef.current) return;
+    if (!sqlLab || formOnly) return;
+    if (notStarted || !labReady || session.id.startsWith('pending-k8s-')) return;
+    pendingSqlGradeRef.current = false;
+    void finishGradeAttempt(async () => {
+      await sqlEditorRef.current?.flushToMachine();
+      return gradeK8sSession(session.id);
+    });
+    // finishGradeAttempt closes over latest session/handlers; only re-run on ready transition.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labReady, notStarted, session.id, sqlLab, formOnly]);
 
   const onReset = async () => {
     setResetConfirmOpen(false);
@@ -1484,10 +1573,11 @@ export default function K8sLabWorkspace({
       else if (stepId === 'guide') setBriefTab('guide');
       else setBriefTab('submissions');
     }
-    if (stepId === 'terminal' || stepId === 'workspace') setMainTab('terminal');
-    else if (stepId === 'investigation') setMainTab('investigation');
+    if (stepId === 'terminal' || stepId === 'workspace') {
+      setMainTab(sqlLab ? 'editor' : 'terminal');
+    } else if (stepId === 'investigation') setMainTab('investigation');
     else if (stepId === 'editor') setMainTab('editor');
-  }, []);
+  }, [sqlLab]);
 
   return (
     <div
@@ -1766,6 +1856,7 @@ export default function K8sLabWorkspace({
                   Editor
                 </button>
                 )}
+                {!formOnly && (
                 <button
                   type="button"
                   role="tab"
@@ -1793,7 +1884,8 @@ export default function K8sLabWorkspace({
                     aria-label={labComingSoon ? 'coming soon' : showNotStarted ? 'not started' : terminalLocked ? 'unavailable' : labReady ? 'ready' : 'connecting'}
                   />
                 </button>
-                {sqlLab && !terminalLocked && !showNotStarted && (
+                )}
+                {sqlLab && !terminalLocked && (
                 <button
                   type="button"
                   role="tab"
@@ -1802,11 +1894,10 @@ export default function K8sLabWorkspace({
                   data-lab-tour="editor"
                   onClick={() => setMainTab('editor')}
                   title={
-                    !labReady
-                      ? 'SQL opens when the machine is ready'
-                      : `SQL (${toggleHint} to toggle)`
+                    labReady
+                      ? `SQL (${toggleHint} to toggle)`
+                      : 'SQL scratch pad — edit anytime, even before Start machine'
                   }
-                  disabled={!labReady}
                 >
                   SQL
                 </button>
@@ -1829,7 +1920,7 @@ export default function K8sLabWorkspace({
               </div>
             </div>
             <div className="spark-ide-actionbar-right">
-              {timeLeftMs != null && (
+              {!formOnly && timeLeftMs != null && (
                 <span
                   className={`k8s-lab-timer${timeLeftMs <= LAB_TIMER_LOW_MS ? ' is-low' : ''}`}
                   data-lab-tour="timer"
@@ -1842,6 +1933,7 @@ export default function K8sLabWorkspace({
                 </span>
               )}
               {/* Save progress hidden for now on Linux/box labs; restore later. */}
+              {!formOnly && (
               <button
                 type="button"
                 className="spark-ide-btn spark-ide-btn--run spark-ide-btn--icon"
@@ -1857,6 +1949,7 @@ export default function K8sLabWorkspace({
               >
                 <IconReset />
               </button>
+              )}
               {isPractice ? (
                 <span
                   className="k8s-lab-practice-chip"
@@ -1869,10 +1962,20 @@ export default function K8sLabWorkspace({
                   type="button"
                   className="spark-ide-btn spark-ide-btn--submit"
                   data-lab-tour="submit"
-                  disabled={busy || !labReady}
+                  disabled={busy || (!formOnly && !sqlLab && !labReady)}
                   aria-label={busy ? 'Submitting' : 'Submit'}
                   onClick={() => void onGrade()}
-                  title={!labReady ? notReadyTitle : busy ? 'Submitting…' : 'Submit for grading'}
+                  title={
+                    formOnly
+                      ? (busy ? 'Submitting…' : 'Submit for grading')
+                      : sqlLab && !labReady
+                        ? (busy ? 'Starting machine & submitting…' : 'Submit — starts the machine if needed, then grades')
+                        : !labReady
+                          ? notReadyTitle
+                          : busy
+                            ? 'Submitting…'
+                            : 'Submit for grading'
+                  }
                 >
                   <IconSubmit color="#04120c" />
                   <span>{busy ? 'Submitting…' : 'Submit'}</span>
@@ -1894,6 +1997,7 @@ export default function K8sLabWorkspace({
                 : undefined
             }
           >
+            {!formOnly && (
             <div
               className={`k8s-lab-term-pane-layer${mainTab === 'terminal' ? ' is-active' : ''}`}
               aria-hidden={mainTab !== 'terminal'}
@@ -1906,11 +2010,13 @@ export default function K8sLabWorkspace({
                   </svg>
                   <strong>{sparkLab ? 'Your cluster is not started' : box ? 'Your machine is not started' : 'This lab is not started'}</strong>
                   <p>
-                    {sparkLab
-                      ? 'The description is on the left. Start the cluster when you want the terminal.'
-                      : box
-                        ? 'The description is on the left. Start the machine when you want the terminal.'
-                        : 'The description is on the left. Start the lab when you want the terminal.'}
+                    {sqlLab
+                      ? 'This terminal is for trying SQL on the seeded training database. Write your answer in the SQL tab anytime — it is a local scratch pad, not a file on the machine. Start the machine when you want to run queries in psql.'
+                      : sparkLab
+                        ? 'The description is on the left. Start the cluster when you want the terminal.'
+                        : box
+                          ? 'The description is on the left. Start the machine when you want the terminal.'
+                          : 'The description is on the left. Start the lab when you want the terminal.'}
                   </p>
                   {challenge && !isNarrow && (
                     <button
@@ -2086,10 +2192,11 @@ export default function K8sLabWorkspace({
                 </>
               )}
             </div>
+            )}
             {investigationLab && (
             <div
-              className={`k8s-lab-investigation${mainTab === 'investigation' ? ' is-active' : ''}`}
-              aria-hidden={mainTab !== 'investigation'}
+              className={`k8s-lab-investigation${mainTab === 'investigation' || formOnly ? ' is-active' : ''}`}
+              aria-hidden={mainTab !== 'investigation' && !formOnly}
             >
               {investigationSpec && (
               <SparkInvestigationForm
@@ -2107,6 +2214,8 @@ export default function K8sLabWorkspace({
             >
               {sqlLab ? (
                 <SqlAnswerEditor
+                  ref={sqlEditorRef}
+                  challengeId={challengeId}
                   sessionId={session.id}
                   labReady={labReady}
                   primaryPath={sqlPrimaryPath}

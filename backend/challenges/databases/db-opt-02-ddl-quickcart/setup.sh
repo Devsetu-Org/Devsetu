@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional: CREATE TABLE DDL for QuickCart on an empty Postgres database.
+# Optional: CREATE TABLE DDL for Maple Library on an empty Postgres database.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
 ensure_sqlite
@@ -18,23 +18,20 @@ install -o learner -g learner -m 664 /dev/null $ANSWERS/schema.sql
 EOF
 
 write_ticket <<'TICKET'
-# Optional — CREATE TABLE for QuickCart
+# Optional — CREATE TABLE for Maple Library
 
-Turn your QuickCart ER model into Postgres DDL.
+Turn the Maple Library notebook into Postgres DDL. Four tables. Three one-to-many links.
 
 ## Save to `~/answers/schema.sql`
 
-Create tables (names can vary slightly, but graders look for these ideas):
+- `members` — `id` primary key, `name`, `email`
+- `authors` — `id` primary key, `name`
+- `books` — `id` primary key, `title`, `author_id` references `authors`
+- `loans` — `id` primary key, `member_id` references `members`, `book_id` references `books`, and a due date (`due_on`)
 
-- customers, addresses (FK → customers)
-- categories, products (FK → categories)
-- product_prices (FK → products; support changing prices over time)
-- carts, cart_items (cart ↔ products)
-- orders, order_items (store **unit_price_cents** on the line)
-- payments (FK → orders), refunds (FK → payments)
-- warehouses, inventory (product + warehouse, quantity)
+At most 5 tables. Email stays a column on `members`.
 
-Use `TEXT` / `INTEGER` primary keys, `REFERENCES` for FKs, and amounts in **integer cents**.
+Use `TEXT` primary keys and `REFERENCES` for foreign keys.
 
 Apply with:
 
@@ -42,7 +39,7 @@ Apply with:
 psql -f ~/answers/schema.sql
 ```
 
-Submit re-runs your script on a clean schema and checks the catalog.
+Submit runs your script again on a clean schema and checks the catalog.
 TICKET
 
-ok "QuickCart DDL lab ready (db-opt-02)"
+ok "Maple Library DDL lab ready (db-opt-02)"
