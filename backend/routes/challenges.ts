@@ -553,6 +553,43 @@ router.get(
   },
 );
 
+// POST /api/challenges/:id/grade-investigation — form-only labs, no machine
+router.post('/:id/grade-investigation', requireInterviewer, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+  try {
+    const c = loader.getChallenge(req.params.id);
+    if (!c || !canViewChallenge(req.user, (c as { visibleTo?: string }).visibleTo)) {
+      return res.status(404).json({ error: 'challenge not found' });
+    }
+    await assertLabUnlocked(req.user, c as { id: string; category?: string | null });
+    const userId = requestUserId(req);
+    if (!userId) return res.status(401).json({ error: 'unauthenticated' });
+    const raw = (req.body as { investigation?: unknown } | undefined)?.investigation;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return res.status(400).json({ error: 'investigation answers required' });
+    }
+    const result = await k8sGrade.gradeFormInvestigation(
+      String(req.params.id),
+      userId,
+      raw as Record<string, unknown>,
+    );
+    res.json({
+      challengeId: req.params.id,
+      submissionId: result.submission.id,
+      submission: result.submission,
+      passed: result.passed,
+      message: result.message,
+      stdout: result.stdout,
+      stderr: result.stderr,
+    });
+  } catch (e) {
+    const err = e as Error & { status?: number };
+    if (err.status && err.status >= 400 && err.status < 500) {
+      return res.status(err.status).json({ error: err.message });
+    }
+    next(e);
+  }
+});
+
 // GET /api/challenges/:id/submissions — this user's kubernetes/Spark-box submits for the lab
 router.get('/:id/submissions', requireInterviewer, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
   try {

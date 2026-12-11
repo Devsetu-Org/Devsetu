@@ -29,8 +29,8 @@ Auth out of scope. Planted identity stubs. AuthN/AuthZ is Subtrack 4.
 
 | Ch | Theme | Labs |
 | --- | --- | --- |
-| 1 | Your First Week With the Data | Get Oriented in the Booking Database · Find a Customer's Cancelled Bookings at Galaxy Mall · Build the Door List for a Show · Find Payments With No Booking · Report Daily Revenue per Venue |
-| 2 | Reports the Team Runs On | Flag Shows That Are Mostly Empty · Find Customers Who Spend Above Average · Track Opening-Night Sales Hour by Hour · Build the Weekly Founders Report · Fix a Wrong Price and Cancel a Show Safely |
+| 1 | Your First Week With the Data | Get Oriented in the Booking Database · Find a Customer's Cancelled Bookings at Galaxy Mall · Print the Guest List for a Private Screening · Find Payments With No Booking · Report Daily Revenue per Venue |
+| 2 | Reports the Team Runs On | Count Confirmed Bookings Per Show · Flag Shows That Are Mostly Empty · Find Customers Who Spend Above Average · Track Opening-Night Sales Hour by Hour · Build the Weekly Founders Report · Fix a Wrong Price and Cancel a Show Safely |
 | 3 | Your First Writes | Refund a Booking All or Nothing · Speed Up Booking Search by Phone · Find Why the Seat Map Is Slow · Load My Bookings in One Query · Add a Convenience Fee to Bookings |
 | 4 | The Booking Service Is Yours | Trace a Booking From API to Database · Let the Database Reject Bad Bookings · Keep Seats Sold in Step With Bookings |
 | 5 | Getting Ready for the Big Release | Move Seat Categories Without Downtime · Backfill Booking Codes Without Blocking Sales · Index the Queries Opening Day Will Hit · Stop Requests Hanging When Bookings Open |
@@ -139,25 +139,23 @@ The transition is deliberate: learners first understand the data, then understan
 **Difficulty:** L0  
 **Title:** Get Oriented in the Booking Database  
 **Pack id:** `db-00-orient-in-the-booking-data`  
-**Focus:** Investigative orientation — tables, basic SELECT / WHERE, primary vs foreign keys, Investigation form. No joins.
+**Focus:** Investigative orientation — tables, basic SELECT / WHERE, primary vs foreign keys, Investigation form. No joins. No SQL answer file.
 
 #### SITUATION
-Day one at ShowSpot. Before anyone asks for a multi-table support answer, open the booking database, see what tables exist, notice how ids link tables (PK / FK), and practice reading rows one table at a time.
+Day one at ShowSpot. You are in a **training** Postgres database for new joinees (not live production), backfilled with booking history. Open it, see what tables exist, notice how ids link tables (PK / FK), and practice reading rows one table at a time.
 
 #### PLANTED SETUP
 - Full ShowSpot schema (same seed as later Chapter 1 labs).
-- Fixed counts and names for Investigation: 3 venues, Forum Screens in Hyderabad, Ria Mehta on `9876543210`, 3 cancelled bookings, Neon Express runtime 128.
+- Fixed Investigation anchors: 3 venues, Forum Screens in Hyderabad, Ria Mehta on `9876543210`, 3 cancelled bookings, Neon Express runtime 128. Extra training volume (movies, seats, customers, shows, confirmed bookings) is seeded on top.
 - Keys checklist: `bookings` PK = `id`; `bookings.show_id` → `shows`; `seats.venue_id` → `venues`.
 
 #### TASKS
 1. Explore with `\dt` / `\d` and simple `SELECT` / `COUNT` / `WHERE`.
 2. Fill Investigation: venue count, Hyderabad venue, customer for phone `9876543210`, cancelled count, **Keys** (bookings PK, `show_id` target, `venue_id` target), Neon Express `runtime_min`.
-3. SQL tab `query.sql` — every movie's `id`, `title`, `runtime_min` ordered by title.
-4. Read-only. Graders reject `JOIN` in `query.sql`.
+3. Read-only. No SQL tab / `query.sql` for this lab.
 
 #### GRADING
 - Investigation fields match seeded scalars plus the three key answers.
-- `query.sql` matches the movies row set; no JOIN.
 
 ---
 
@@ -165,17 +163,15 @@ Day one at ShowSpot. Before anyone asks for a multi-table support answer, open t
 **Difficulty:** L0  
 **Title:** Find a Customer's Cancelled Bookings at Galaxy Mall  
 **Pack id:** `db-01-your-first-select` (repurpose)  
-**Focus:** SELECT + WHERE, joining to the tables that hold the details
+**Focus:** JOIN + WHERE — pull details from related tables
 
 #### SITUATION
-You just joined **ShowSpot** as a backend intern. The booking database holds about the last year of booking history. When customers book tickets, `booking-service` writes booking, seat and payment records to Postgres. You are not building that service yet; your first responsibility is to understand the data it has already produced.
+Training database (not production). Support needs every **cancelled** booking for phone `9876543210` at **Galaxy Mall Cinema** over last weekend (**28–29 Nov 2026**): booking id, movie title, show start, created_at.
 
-First week is read-only: support pings you; you answer from the live booking database. A customer called about cancelled bookings. Support needs every **cancelled** booking for that phone at **Galaxy Mall Cinema** over last weekend — booking id, movie title, show start time, and when the booking was created.
-
-A booking row stores ids, not those details. Phone is on `customers`, the show start on `shows`, the movie title on `movies`, and the venue name on `venues` (via `shows.venue_id`). Join those tables. Columns are on the **Schema** tab.
+Point to the **ER Diagram** for tables and columns — introduce **JOIN**. Read-only; SQL tab.
 
 #### PLANTED SETUP
-- Full ShowSpot schema. Fixed filters planted to match the task values below.
+- Full ShowSpot schema. Fixed filters match the task values below.
 - Tables: `customers`, `bookings`, `shows`, `movies`, `venues`.
 
 #### TASKS
@@ -188,35 +184,31 @@ A booking row stores ids, not those details. Phone is on `customers`, the show s
 | Booking status | `cancelled` |
 | `created_at` | `>= 2026-11-28 00:00:00` and `< 2026-11-30 00:00:00` |
 
-2. Join `bookings` to `customers`, `shows`, `movies`, and `venues` so phone, movie title, show start, and venue name come from those tables.
+2. Join related tables (ER Diagram) so those details appear.
 3. Columns: `booking_id`, `movie_title`, `starts_at`, `created_at` — order by `created_at`, then `booking_id`.
-4. Read-only.
 
 #### GRADING
-- Exact columns and row set for the combined filters; no writes.
-- Query must join. A read of `bookings` alone cannot see phone, movie title, or venue.
+- Exact columns and row set; no writes.
+- Query must join.
 
 ---
 
 ### Lab db-02
 **Difficulty:** L0  
-**Title:** Build the Door List for a Show  
+**Title:** Print the Guest List for a Private Screening  
 **Pack id:** `db-02-where-with-multiple-conditions` (repurpose)  
-**Focus:** INNER JOIN — bookings → customers → seats
+**Focus:** INNER JOIN — bookings → customers → booking_seats → seats
 
 #### SITUATION
-Ops runs the door at ShowSpot venues. Before a screening they need a **door list**: everyone who should get in for one show, with the seat they bought.
-
-List every **confirmed** booking seat for show `show_galaxy_fri_1930` with customer name and seat label (`row_label`, `seat_number`). Cancelled bookings stay off the list. One booking can hold several seats — one door-list row per seat. Names and seats come from `customers` / `seats` via `bookings` and `booking_seats`. Columns on the **Schema** tab.
+Training database. Private premium screening (not public). Security needs a guest checklist for `show_galaxy_fri_1930`: confirmed seats with customer name. One booking can hold several seats via `booking_seats`. Read-only; SQL tab.
 
 #### PLANTED SETUP
-- Confirmed and cancelled bookings for `show_galaxy_fri_1930`; only confirmed on the list.
+- Confirmed and cancelled bookings for that show; only confirmed on the list.
 - Multi-seat bookings → one row per seat.
 
 #### TASKS
 1. Door list for `show_galaxy_fri_1930`: `customer_name`, `row_label`, `seat_number`, `booking_id`.
 2. Confirmed only. Order by row, seat number, booking id.
-3. Read-only.
 
 #### GRADING
 - Exact confirmed seat set and sort order.
@@ -227,22 +219,17 @@ List every **confirmed** booking seat for show `show_galaxy_fri_1930` with custo
 **Difficulty:** L1  
 **Title:** Find Payments With No Booking  
 **Pack id:** `db-03-join-orders-to-customers` (repurpose)  
-**Focus:** LEFT JOIN; orphan rows
+**Focus:** LEFT JOIN; orphan rows; NULL
 
 #### SITUATION
-Finance: some **captured** payments never lined up with a booking (`booking_id` NULL or pointing at a missing booking). They need payment id, amount cents, and `created_at` for follow-up.
-
-Some payment rows have `booking_id = NULL`. In SQL, `NULL` means the value is unknown or absent; it is not equal to zero or to another `NULL`. Use `IS NULL` / `IS NOT NULL` when checking for it. A `LEFT JOIN` can also reveal rows with no matching booking.
-
-Ops, same thread: which seats at **Galaxy Mall Cinema** were **never** sold (no `booking_seats` row)? Seat id, screen name, row, number. Tables on the **Schema** tab.
+Training database. Finance needs captured payments with no booking; ops needs Galaxy Mall seats never booked. Introduce **NULL** / `IS NULL` and **LEFT JOIN**. Two SQL files.
 
 #### PLANTED SETUP
 - Orphan payments; never-sold seats at Galaxy Mall Cinema.
 
 #### TASKS
-1. Captured payments with no booking: `payment_id`, `amount_cents`, `created_at`.
-2. Never-sold seats at Galaxy Mall Cinema: `seat_id`, `screen_name`, `row_label`, `seat_number`.
-3. Read-only.
+1. `query.sql` — captured payments with no booking: `payment_id`, `amount_cents`, `created_at`.
+2. `query_b.sql` — never-sold seats at Galaxy Mall: `seat_id`, `venue_name`, `row_label`, `seat_number`.
 
 #### GRADING
 - Both orphan sets exact. INNER JOIN solutions fail.
@@ -256,16 +243,15 @@ Ops, same thread: which seats at **Galaxy Mall Cinema** were **never** sold (no 
 **Focus:** Aggregations — COUNT, SUM, GROUP BY day + venue
 
 #### SITUATION
-Finance wants **daily revenue per venue** for the founders' Monday review: for each venue and calendar day in **2026-11-24** through **2026-11-30**, how many **confirmed** bookings were created that day and the sum of `total_cents`. Attribute venue through show → screen → venue. Cancelled and refunded stay out. Amounts stay in cents. Path on the **Schema** tab.
+Training database. Finance wants **daily revenue per venue** for **24–30 Nov 2026**: confirmed booking count and sum of `total_cents`. Venue via bookings → shows → venues. Introduce **GROUP BY**, **COUNT**, **SUM**. Read-only; SQL tab.
 
 #### PLANTED SETUP
 - Mix of confirmed / cancelled / refunded; only confirmed count.
-- Week window fixed to 24–30 Nov 2026.
+- Window: `[2026-11-24, 2026-12-01)`.
 
 #### TASKS
-1. Per venue and day in that window: `venue_name`, `day`, `booking_count`, `revenue_cents`.
-2. Order by date, then venue name.
-3. Read-only.
+1. Per venue and day: `venue_name`, `day`, `booking_count`, `revenue_cents`.
+2. Order by day, then venue name.
 
 #### GRADING
 - Totals match confirmed bookings only; fixed columns and sort.
@@ -274,26 +260,45 @@ Finance wants **daily revenue per venue** for the founders' Monday review: for e
 
 ## Chapter 2 — Reports the Team Runs On
 
-**Shelf blurb.** The same database; harder questions. Group and filter groups, nest queries, window over time, write a readable multi-step report, and make careful writes.
+**Shelf blurb.** The same database; harder questions. Count per group, filter groups with HAVING, nest queries, window over time, write a readable multi-step report, and make careful writes.
 
 ### Lab db-05
 **Difficulty:** L1  
+**Title:** Count Confirmed Bookings Per Show  
+**Pack id:** `db-05-count-bookings-per-show`  
+**Focus:** GROUP BY + COUNT
+
+#### SITUATION
+Training database (same as Ch1). Ops wants a simple tally: confirmed bookings per scheduled show, including zeros. Story + concrete task; no glossary dump in the brief.
+
+#### PLANTED SETUP
+- Mix of scheduled shows with different confirmed booking counts; cancelled/refunded bookings exist and must not count.
+
+#### TASKS
+1. List scheduled shows: `show_id`, `movie_title`, `starts_at`, `booking_count`.
+2. Order by booking_count ascending, then show id.
+
+#### GRADING
+- Confirmed bookings only; scheduled shows only; zeros included via outer join (or equivalent).
+
+---
+
+### Lab db-06
+**Difficulty:** L1  
 **Title:** Flag Shows That Are Mostly Empty  
-**Pack id:** `db-05-aggregations-daily-revenue` (repurpose)  
+**Pack id:** `db-06-aggregations-daily-revenue` (repurpose)  
 **Focus:** GROUP BY + HAVING
 
 #### SITUATION
-Ops wants to cancel underperforming shows. Flag every **scheduled** show whose confirmed bookings fill **under 20%** of that venue's seats.
-
-**GROUP BY** builds one row per show. **HAVING** filters those groups — like WHERE, but after the grouping.
+Training database (same as Ch1). Ops wants scheduled shows that are mostly empty — confirmed occupancy under 20%. Story + concrete task; no glossary dump in the brief.
 
 #### PLANTED SETUP
 - Screen seat counts vary. Some shows are full; some are nearly empty.
-- Ticket names the occupancy threshold (default 0.20) and optionally a date window.
+- Occupancy threshold fixed at 0.20.
 
 #### TASKS
-1. List shows under the occupancy threshold: show id, movie title, starts_at, seats sold, seat capacity, occupancy ratio.
-2. Only `status = scheduled`. Order by occupancy ascending, then show id.
+1. List scheduled shows under 20% occupancy: `show_id`, `movie_title`, `starts_at`, `seats_sold`, `seat_capacity`, `occupancy`.
+2. Order by occupancy ascending, then show id.
 
 #### GRADING
 - Occupancy = confirmed distinct seats / screen seat count.
@@ -301,23 +306,20 @@ Ops wants to cancel underperforming shows. Flag every **scheduled** show whose c
 
 ---
 
-### Lab db-06
+### Lab db-07
 **Difficulty:** L1  
 **Title:** Find Customers Who Spend Above Average  
-**Pack id:** `db-06-group-by-and-having` (repurpose)  
+**Pack id:** `db-07-group-by-and-having` (repurpose)  
 **Focus:** Subquery
 
 #### SITUATION
-Growth wants a short list: customers whose **lifetime spend** (sum of confirmed booking `total_cents`) is **above the average** lifetime spend across customers who have at least one confirmed booking.
-
-A **subquery** is a query used inside another — here, to compute that average once and compare against it.
+Training database. Growth wants a VIP list: confirmed lifetime spend above the average among customers who booked. Story + concrete task.
 
 #### PLANTED SETUP
 - Customers with zero confirmed bookings are out of the average and out of the result.
-- Ticket may name a city filter.
 
 #### TASKS
-1. List those customers: customer id, name, lifetime spend cents.
+1. List those customers: `customer_id`, `name`, `lifetime_cents`.
 2. Order by lifetime spend descending, then customer id.
 
 #### GRADING
@@ -326,78 +328,65 @@ A **subquery** is a query used inside another — here, to compute that average 
 
 ---
 
-### Lab db-07
+### Lab db-08
 **Difficulty:** L2  
 **Title:** Track Opening-Night Sales Hour by Hour  
-**Pack id:** `db-07-subquery-orders-above-average` (repurpose)  
-**Focus:** Window functions — running total + rank per city
+**Pack id:** `db-08-subquery-orders-above-average` (repurpose)  
+**Focus:** Window function — running total
 
 #### SITUATION
-Opening night of a big film. Founders want two views from the same bookings:
-
-1. **Running ticket sales** through the night for that movie — cumulative confirmed booking count as time moves.
-2. **Top movie per city** that night by confirmed revenue.
-
-A **window function** computes across related rows without collapsing them the way GROUP BY does — running totals and ranks stay on each row.
+Training database. Neon Express opening night **2026-11-28** — running confirmed sales through the evening. Story + concrete task (matches grader; no second city-rank ask).
 
 #### PLANTED SETUP
-- Ticket names the movie id (or title) and the calendar night.
-- Several cities; several movies showing that night.
+- Movie `movie_neon`; calendar night 2026-11-28.
 
 #### TASKS
-1. Running sales for the opening movie: each confirmed booking's `created_at`, booking id, and cumulative count so far (ordered by time, then booking id).
-2. Top movie per city that night: city name, movie title, revenue cents. One row per city (ties broken by movie id).
+1. Running sales: `created_at`, `booking_id`, `running_count` for confirmed Neon Express bookings that night.
+2. Order by `created_at`, then `booking_id`.
 
 #### GRADING
 - Running count never decreases; order stable.
-- Rank / partition by city correct; one row per city.
-
----
-
-### Lab db-08
-**Difficulty:** L2  
-**Title:** Build the Weekly Founders Report  
-**Pack id:** `db-08-window-functions-running-total` (repurpose)  
-**Focus:** CTE — readable multi-step SQL
-
-#### SITUATION
-Every Monday the founders want one report: per venue for last week — occupancy, revenue, and refund rate. The query is multi-step. Build it with **CTEs** (named subqueries with `WITH`) so each step stays readable: booked seats, capacity, refunds, then the final select.
-
-#### PLANTED SETUP
-- Ticket names the week window.
-- Refunds link to bookings; refund rate = refunded booking count / confirmed-or-refunded booking count (define clearly in ticket).
-
-#### TASKS
-1. Produce one row per venue: venue name, occupancy, revenue cents, refund rate.
-2. Use at least one CTE. Order by revenue descending.
-
-#### GRADING
-- Numbers match the planted week.
-- Monolithic nested mess may pass numbers but solution and hints teach CTE shape.
 
 ---
 
 ### Lab db-09
+**Difficulty:** L2  
+**Title:** Build the Weekly Founders Report  
+**Pack id:** `db-09-window-functions-running-total` (repurpose)  
+**Focus:** CTE — readable multi-step SQL
+
+#### SITUATION
+Training database. Same week as Ch1 daily revenue (**24–30 Nov 2026**): founders want per-venue confirmed revenue and refund rate. Prefer `WITH` for readable steps.
+
+#### PLANTED SETUP
+- Week window fixed to 24–30 Nov 2026.
+- Refund rate = refunded / (confirmed + refunded) in that window.
+
+#### TASKS
+1. One row per venue: `venue_name`, `revenue_cents`, `refund_rate`.
+2. Prefer at least one CTE. Order by revenue descending, then venue name.
+
+#### GRADING
+- Numbers match the planted week; CTE mention soft-checked.
+
+---
+
+### Lab db-10
 **Difficulty:** L1  
 **Title:** Fix a Wrong Price and Cancel a Show Safely  
-**Pack id:** `db-09-cte-readable-complex-query` (repurpose)  
+**Pack id:** `db-10-cte-readable-complex-query` (repurpose)  
 **Focus:** INSERT / UPDATE / DELETE with precise WHERE
 
 #### SITUATION
-Two write tickets land.
-
-1. One show has the wrong `base_price_cents`. Fix **only** that show — leave every other show's price alone.
-2. Ops cancels a half-empty show. Set that show to `cancelled`, and set its **confirmed** bookings to `cancelled` so the door list and revenue reports stay honest. Do not touch other shows' bookings.
-
-**UPDATE** / **DELETE** (and INSERT when needed) change data. The WHERE clause is the safety rail.
+Training database. Fix private-screening show `show_galaxy_fri_1930` price to `52000`; cancel quiet show `show_galaxy_wed_1100` and its confirmed bookings so guest lists / revenue stay honest. Tight WHERE only.
 
 #### PLANTED SETUP
-- Ticket names `show_id` for the price fix and a second `show_id` to cancel.
-- Wrong `base_price_cents` planted on one show; other shows are correct.
+- Wrong `base_price_cents` planted on `show_galaxy_fri_1930`; other shows correct.
+- Cancel target: `show_galaxy_wed_1100`.
 
 #### TASKS
-1. Correct `base_price_cents` for the named show only.
-2. Cancel the named show and its confirmed bookings.
+1. Correct `base_price_cents` for that show only (`writes.sql`).
+2. Cancel that midweek show and its confirmed bookings.
 3. Leave all other rows unchanged.
 
 #### GRADING
@@ -410,10 +399,10 @@ Two write tickets land.
 
 **Shelf blurb.** Transactions that must finish together, indexes when search crawls, reading a query plan, killing N+1, and a small schema change.
 
-### Lab db-10
+### Lab db-11
 **Difficulty:** L2  
 **Title:** Refund a Booking All or Nothing  
-**Pack id:** `db-10-insert-update-delete-safely` (repurpose)  
+**Pack id:** `db-11-insert-update-delete-safely` (repurpose)  
 **Focus:** Transactions — BEGIN / COMMIT / ROLLBACK
 
 #### SITUATION
@@ -436,10 +425,10 @@ A **transaction** groups several writes so they commit together or roll back tog
 
 ---
 
-### Lab db-11
+### Lab db-12
 **Difficulty:** L1  
 **Title:** Speed Up Booking Search by Phone  
-**Pack id:** `db-11-transactions-transfer-money` (repurpose)  
+**Pack id:** `db-12-transactions-transfer-money` (repurpose)  
 **Focus:** Add an index
 
 #### SITUATION
@@ -459,10 +448,10 @@ Support's "find bookings by phone" search crawls — `customers.phone` is filter
 
 ---
 
-### Lab db-12
+### Lab db-13
 **Difficulty:** L2  
 **Title:** Find Why the Seat Map Is Slow  
-**Pack id:** `db-12-add-an-index-speed-up-search` (repurpose)  
+**Pack id:** `db-13-add-an-index-speed-up-search` (repurpose)  
 **Focus:** EXPLAIN / query plan
 
 #### SITUATION
@@ -483,10 +472,10 @@ The seat-map query for a show — which seats are taken — is slow on busy scre
 
 ---
 
-### Lab db-13
+### Lab db-14
 **Difficulty:** L2  
 **Title:** Load My Bookings in One Query  
-**Pack id:** `db-13-explain-read-the-query-plan` (repurpose)  
+**Pack id:** `db-14-explain-read-the-query-plan` (repurpose)  
 **Focus:** N+1 → one query (JOIN or IN)
 
 #### SITUATION
@@ -507,10 +496,10 @@ The "My bookings" screen loads a customer's bookings, then runs **one query per 
 
 ---
 
-### Lab db-14
+### Lab db-15
 **Difficulty:** L1  
 **Title:** Add a Convenience Fee to Bookings  
-**Pack id:** `db-14-n-plus-one-one-query-instead-of-fifty` (repurpose)  
+**Pack id:** `db-15-n-plus-one-one-query-instead-of-fifty` (repurpose)  
 **Focus:** Schema change — add a column with a default
 
 #### SITUATION
@@ -530,17 +519,7 @@ Product adds a **convenience fee** on every booking. Add `convenience_fee_cents`
 
 ---
 
-## Part B — Database in the app (Chapters 4–6)
-
-**Runtime.** `code-lab` · ephemeral Postgres · `booking-service` migrations + repository layer · Submit probes HTTP + catalog/state.
-
-**Stack.** Python / Go starters, raw SQL in the repository layer, numbered `*.up.sql` / `*.down.sql` migrations.
-
-**Story transition.** Chapters 1–3 gave learners a stable view of the ShowSpot data model and experience working directly with its records. Chapter 4 does not ask them to redesign that model. Instead, the team is building the next version of `booking-service`, and the learner is now responsible for implementing the application path that writes to the familiar tables. This is the point where they connect the SQL they already know to API handlers, application logic, repository code and database transactions.
-
-Full problem statements: [`SWE_DATABASES_LAB_GUIDE.md`](./SWE_DATABASES_LAB_GUIDE.md) Chapters 4–6.
-
-### Chapter 4 — The Booking Service Is Yours
+## Chapter 4 — The Booking Service Is Yours
 
 **Shelf blurb.** You have spent your first weeks understanding ShowSpot's data and helping teams investigate it. Now the engineering team is rebuilding part of `booking-service`. Follow a customer request from the API into the database, implement the persistence path and make the database protect the application from invalid or inconsistent writes. The existing ShowSpot schema is the starting point; this is not a second data-modelling exercise.
 
@@ -826,23 +805,23 @@ Ops cancels a booking during a sales spike. Seats must free for resale, refunds 
 
 ---
 
-## Optional chapter — Design a Data Model (QuickCart)
+## Optional chapter — Design a Data Model (Maple Library)
 
-**Placement.** Play shelf chapter **Optional · Design a Data Model (QuickCart)** (two labs max). Linked from B0’s last section. Not a prerequisite for Chapter 1 Lab 1 or Chapter 4; does not alter the ShowSpot sequence.
+**Placement.** Play shelf chapter **Optional · Design a Data Model (Maple Library)** (two labs max). Linked from B0’s last section. Not a prerequisite for Chapter 1 Lab 1 or Chapter 4; does not alter the ShowSpot sequence.
 
-**Why it exists.** Part A hands every ShowSpot lab a pre-agreed schema so learners practise **reading** and querying a live model. This optional chapter teaches **designing** from requirements (ER) and shipping DDL — without resetting ShowSpot.
+**Why it exists.** Part A hands every ShowSpot lab a pre-agreed schema so learners practise **reading** and querying a live model. This optional chapter is the first time they **design** a model, so the story stays small: a one-room library, not a commerce catalog. Pack file ids stay `db-opt-*-quickcart`.
 
-**Requirements.** Customers with multiple addresses; products in categories; prices that change while past orders keep the charged price; carts and orders with multiple items; payments and partial refunds; inventory per warehouse.
+**Requirements.** At most **5 entities**, and only **one-to-many** links. Maple Library needs four: `members` (name, email), `authors`, `books` (`author_id`), `loans` (`member_id`, `book_id`, due date). Email is a column, not a table.
 
-### `db-opt-01-er-model-quickcart` — ER-model QuickCart
+### `db-opt-01-er-model-quickcart` — ER-model Maple Library
 
-**Tasks.** Investigation (entities + modelling choices + relationship notes). No `CREATE TABLE` yet.
+**Tasks.** Investigation (entity list of at most 5, modelling choices, relationship notes). No `CREATE TABLE` yet.
 
-### `db-opt-02-ddl-quickcart` — CREATE TABLE for QuickCart
+### `db-opt-02-ddl-quickcart` — CREATE TABLE for Maple Library
 
-**Tasks.** Executable Postgres DDL in `~/answers/schema.sql` (PKs, FKs, line-item charged price, inventory per warehouse). Graded on a clean empty schema.
+**Tasks.** Executable Postgres DDL in `~/answers/schema.sql`: four tables, three foreign keys, at most five tables. Graded on a clean empty schema.
 
-**Learning outcome.** Design from requirements, then create the data model — separate from ShowSpot so the main story never asks learners to redesign tables they already use.
+**Learning outcome.** Design a first model from a short list of requirements, then create it — separate from ShowSpot so the main story never asks learners to redesign tables they already use.
 
 ---
 
@@ -865,7 +844,7 @@ Ops cancels a booking during a sales spike. Seats must free for resale, refunds 
 | --- | --- |
 | Panel id | `databases` only (no `sql` hub card) |
 | Product | **ShowSpot** (ticketing); learner = backend intern |
-| Part A packs | `db-01`…`db-14` · ShowSpot schema · Postgres · `play.panelId: databases` |
+| Part A packs | `db-01`…`db-15` · ShowSpot schema · Postgres · `play.panelId: databases` |
 | Part A target engine | Postgres lab database + SQL client |
 | Part B | `booking-service` · Postgres on `projects-lab` |
 | Money | Integer cents |
@@ -878,9 +857,9 @@ Ops cancels a booking during a sales spike. Seats must free for resale, refunds 
 - [x] ShowSpot story + Chapter 1–3 lab titles, situations, schema, tasks  
 - [x] Explain the data lifecycle and connect the Chapter 1–3 → Chapter 4 story transition  
 - [x] Define Chapter 4 API-to-database implementation lab  
-- [x] Add optional QuickCart data-modelling exercise  
+- [x] Add optional Maple Library data-modelling exercise (≤5 entities)  
 - [x] Update `SWE_DATABASES_LAB_GUIDE.md` to match the revised story and Chapter 4 lab  
-- [x] Re-skin pack **copy** for `db-01`…`db-14` to ShowSpot on Postgres (runtime still linux/`psql` until code-lab SQL client ships)  
+- [x] Re-skin pack **copy** for `db-01`…`db-15` to ShowSpot on Postgres (runtime still linux/`psql` until code-lab SQL client ships)  
 - [x] Re-skin `data-01`…`data-04` titles/copy to booking-service (drop 22 Yards wording)  
 - [x] Write full Chapter 5–6 lab specs (Situation / Tasks / Grading / objectives)  
 - [x] Mirror Chapter 5–6 into `SWE_DATABASES_LAB_GUIDE.md`  

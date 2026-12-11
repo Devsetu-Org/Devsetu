@@ -4626,11 +4626,12 @@ a.project-stage-open:hover {
   flex-wrap: nowrap;
   gap: 8px;
   margin: 0;
-  padding: 10px var(--app-page-gutter);
+  padding: 7px var(--app-page-gutter);
   font-size: 12px;
   flex-shrink: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   min-width: 0;
+  background: #000000;
 }
 
 .project-module-crumb-path {
@@ -4870,6 +4871,7 @@ a.project-stage-open:hover {
   align-items: center;
   justify-content: center;
   padding: 32px;
+  overflow: auto;
 }
 
 .project-carry-gate-card {
@@ -4909,6 +4911,8 @@ a.project-stage-open:hover {
   margin: 0 0 18px;
   padding: 0;
   list-style: none;
+  max-height: min(240px, 40vh);
+  overflow: auto;
 }
 
 .project-carry-gate-list li {
@@ -7833,13 +7837,29 @@ button.play-primer-link {
 
 .play-chapter-lab-meta {
   grid-column: 3;
-  display: grid;
-  grid-template-columns: auto;
-  justify-content: end;
+  display: flex;
+  justify-content: flex-end;
   align-items: center;
-  column-gap: 8px;
+  gap: 8px;
   min-width: 0;
   justify-self: end;
+}
+
+.play-chapter-seq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.play-chapter-seq.is-pending {
+  color: #fbbf24;
+}
+
+.play-chapter-seq.is-clear {
+  color: rgba(148, 163, 184, 0.85);
 }
 
 .play-chapter-lab-meta--free {
@@ -20352,7 +20372,14 @@ button.author-draft-card-cta--danger:hover {
   margin-bottom: 0;
 }
 
-/* Indented / fenced example under a numbered step (keeps 1…n in one list). */
+.markdown-prose .markdown-list li > .markdown-list--nested {
+  margin: 8px 0 2px;
+  padding-left: 18px;
+}
+
+.markdown-prose .markdown-list li > .markdown-list--nested li {
+  margin-bottom: 4px;
+}
 .markdown-prose .markdown-list li > .markdown-list-pre {
   margin: 8px 0 4px;
   padding: 8px 10px;

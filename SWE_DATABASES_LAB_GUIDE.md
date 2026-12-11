@@ -20,7 +20,7 @@ Product story, problem statements, and learning intentions for Software Engineer
 | Ch | Theme | What it is |
 | --- | --- | --- |
 | 1 | Your First Week With the Data | Orient; read; filter; join; orphans; revenue |
-| 2 | Reports the Team Runs On | HAVING, subqueries, windows, CTEs, careful DML |
+| 2 | Reports the Team Runs On | GROUP BY warm-up, HAVING, subqueries, windows, CTEs, careful DML |
 | 3 | Your First Writes | Transactions, indexes, EXPLAIN, N+1, add a column |
 | 4 | The Booking Service Is Yours | Trace API → SQL; constraints; keep seats honest |
 | 5 | Getting Ready for the Big Release | Safe migrations, backfills, indexes, pools |
@@ -61,20 +61,20 @@ Chapter 4 returns to this flow and asks you to implement it. Document / KV / sea
 
 - **Pack id:** `db-00-orient-in-the-booking-data`
 - **Difficulty:** L0
-- **Brief:** Investigative first day — tables, basic `SELECT` / `WHERE`, primary vs foreign keys, Investigation checklist. No joins yet.
+- **Brief:** Investigative first day — tables, basic `SELECT` / `WHERE`, primary vs foreign keys, Investigation checklist. No joins yet. No SQL answer file.
 
 #### Problem statement
 
 **SITUATION:**
 
-You just joined **ShowSpot**. Before support asks for multi-table answers, open the booking database in `psql`, see which tables exist, notice PK / FK links, and practice reading rows one table at a time.
+Note box: this is **not** live production — a training database for new joinees, backfilled with booking history.
+
+You just joined **ShowSpot** as a backend intern. You are in that training Postgres copy (same shape as production, not the real one). Day one is about looking, not changing. The brief defines table / row / column, primary key, foreign key, and `SELECT` / `WHERE` / `COUNT(*)`, then points at `\dt`, `\d`, and the Schema / ER Diagram tabs. One table at a time, read-only.
 
 **YOUR TASK:**
 
-1. Explore with `\dt` / `\d` and simple `SELECT` / `WHERE` / `COUNT`.
-2. Fill **Investigation**: venue count, Hyderabad venue name, customer for phone `9876543210`, cancelled booking count, Keys (`bookings` PK, `show_id` → ?, `venue_id` → ?), Neon Express runtime.
-3. In the **SQL** tab, write `query.sql`: all movies by title (`id`, `title`, `runtime_min`).
-4. Read-only. No `JOIN`.
+1. List the tables and look at rows from `venues`, `movies`, `customers`, `bookings`.
+2. Fill **Investigation**: venue count, Hyderabad venue, customer for phone `9876543210`, cancelled booking count, `bookings` PK, `show_id` → ?, `venue_id` → ?, Neon Express `runtime_min`.
 
 #### Learning intention
 
@@ -86,22 +86,15 @@ Orient before joining: tables as grids, SELECT / WHERE, and that foreign keys ar
 
 - **Pack id:** `db-01-your-first-select`
 - **Difficulty:** L0
-- **Brief:** SELECT + WHERE with joins — cancelled bookings for one phone at one venue over a weekend.
+- **Brief:** JOIN + WHERE — cancelled bookings for one phone at one venue over a weekend.
 
 #### Problem statement
 
 **SITUATION:**
 
-You just joined **ShowSpot** as a backend intern. The booking database holds about the last year of booking history. When customers book tickets, `booking-service` writes booking, seat and payment records to **Postgres**. You are not building that service yet; your first responsibility is to understand the data it has already produced.
+Note box: training database (same as orientation), not live production.
 
-First week is read-only: support needs every **cancelled** booking for phone `9876543210` at **Galaxy Mall Cinema** over last weekend — booking id, movie title, show start, created_at.
-
-**YOUR TASK:**
-
-1. Match phone, venue, status `cancelled`, and `created_at` in `[2026-11-28, 2026-11-30)`.
-2. Join `bookings` to `customers`, `shows`, `movies`, `venues`.
-3. Columns: `booking_id`, `movie_title`, `starts_at`, `created_at` — ordered.
-4. Read-only.
+Story: support ticket about cancelled Galaxy Mall bookings last weekend. Task: concrete filters (phone, venue, cancelled, date window) and result columns `booking_id`, `movie_title`, `starts_at`, `created_at`.
 
 #### Learning intention
 
@@ -109,23 +102,19 @@ Bookings hold foreign keys; details live on related tables. Filters + joins answ
 
 ---
 
-### Build the Door List for a Show
+### Print the Guest List for a Private Screening
 
 - **Pack id:** `db-02-where-with-multiple-conditions`
 - **Difficulty:** L0
-- **Brief:** INNER JOIN bookings → customers → seats for one show's door list.
+- **Brief:** INNER JOIN through `booking_seats` — guest checklist for a private premium show.
 
 #### Problem statement
 
 **SITUATION:**
 
-Ops needs a **door list** for `show_galaxy_fri_1930`: confirmed booking seats with customer name and seat label. One row per seat.
+Note box: training database.
 
-**YOUR TASK:**
-
-1. `customer_name`, `row_label`, `seat_number`, `booking_id`.
-2. Confirmed only. Order by row, seat, booking id.
-3. Read-only.
+Story: private premium screening (not public sale). Security at that screen needs a guest checklist — name + seat, seat order. Task: confirmed seats for `show_galaxy_fri_1930` as `customer_name`, `row_label`, `seat_number`, `booking_id`.
 
 #### Learning intention
 
@@ -137,19 +126,15 @@ INNER JOIN walks booking → seat → customer. Multi-seat bookings become one r
 
 - **Pack id:** `db-03-join-orders-to-customers`
 - **Difficulty:** L1
-- **Brief:** LEFT JOIN — orphan payments and never-sold seats. `NULL` / `IS NULL`.
+- **Brief:** LEFT JOIN — orphan payments (`query.sql`) and never-sold seats (`query_b.sql`).
 
 #### Problem statement
 
 **SITUATION:**
 
-Finance needs **captured** payments with no booking. Ops needs seats at Galaxy Mall that were never sold. `NULL` is absence — use `IS NULL`. LEFT JOIN finds non-matches.
+Note box: training database.
 
-**YOUR TASK:**
-
-1. Orphan payments: `payment_id`, `amount_cents`, `created_at`.
-2. Never-sold seats: `seat_id`, `screen_name`, `row_label`, `seat_number`.
-3. Read-only.
+Story: finance needs captured payments with no booking; ops needs Galaxy Mall seats never booked. Task: `query.sql` → `payment_id`, `amount_cents`, `created_at`; `query_b.sql` → `seat_id`, `venue_name`, `row_label`, `seat_number`.
 
 #### Learning intention
 
@@ -167,13 +152,9 @@ LEFT JOIN finds orphans. INNER JOIN alone cannot.
 
 **SITUATION:**
 
-Daily confirmed revenue per venue for **2026-11-24** through **2026-11-30**. Amounts in cents.
+Note box: training database.
 
-**YOUR TASK:**
-
-1. `venue_name`, `day`, `booking_count`, `revenue_cents`.
-2. Order by date, then venue.
-3. Read-only.
+Story: finance daily revenue snapshot for late November. Task (5 points): confirmed only; date window; one row per venue+day; columns `venue_name`, `day`, `booking_count`, `revenue_cents`; order by day, venue.
 
 #### Learning intention
 
@@ -183,18 +164,31 @@ Aggregations roll many rows into one answer per group. Status filters decide wha
 
 ## Chapter 2 — Reports the Team Runs On
 
-**Chapter intention.** Harder questions on the same Postgres database: HAVING, subqueries, windows, CTEs, careful writes.
+**Chapter intention.** Harder questions on the same Postgres database: GROUP BY warm-up, HAVING, subqueries, windows, CTEs, careful writes.
+
+### Count Confirmed Bookings Per Show
+
+- **Pack id:** `db-05-count-bookings-per-show` · **L1**
+- **Focus:** GROUP BY + COUNT — confirmed bookings per scheduled show.
+
+#### Problem statement
+
+Note + story: ops wants a simple per-show booking tally before occupancy work. Task: `show_id`, `movie_title`, `starts_at`, `booking_count` (zeros included).
+
+#### Learning intention
+
+GROUP BY rolls bookings into one count per show; LEFT JOIN keeps empty shows.
+
+---
 
 ### Flag Shows That Are Mostly Empty
 
-- **Pack id:** `db-05-aggregations-daily-revenue` · **L1**
+- **Pack id:** `db-06-aggregations-daily-revenue` · **L1**
 - **Focus:** GROUP BY + HAVING — scheduled shows under 20% occupancy.
 
 #### Problem statement
 
-**SITUATION:** Ops wants underperforming **scheduled** shows (confirmed occupancy **&lt; 20%**). HAVING filters groups after aggregation.
-
-**YOUR TASK:** List show id, movie title, starts_at, seats sold, capacity, occupancy — ordered by occupancy.
+Note + story: ops cancels underfilled screenings before more ad/staffing spend — scheduled shows under 20% confirmed occupancy. Task: `show_id`, `movie_title`, `starts_at`, `seats_sold`, `seat_capacity`, `occupancy`.
 
 #### Learning intention
 
@@ -204,14 +198,12 @@ Occupancy is an aggregate. HAVING filters groups; filtering before aggregate fai
 
 ### Find Customers Who Spend Above Average
 
-- **Pack id:** `db-06-group-by-and-having` · **L1**
+- **Pack id:** `db-07-group-by-and-having` · **L1**
 - **Focus:** Subquery — lifetime spend above average among bookers.
 
 #### Problem statement
 
-**SITUATION:** Customers whose confirmed lifetime spend is above the average among customers with at least one confirmed booking.
-
-**YOUR TASK:** `customer_id`, `name`, lifetime cents — order by spend desc.
+Note + story: growth VIP list from confirmed lifetime spend. Task: `customer_id`, `name`, `lifetime_cents` above the derived average.
 
 #### Learning intention
 
@@ -221,31 +213,27 @@ Never-booked customers stay out of the average and the result.
 
 ### Track Opening-Night Sales Hour by Hour
 
-- **Pack id:** `db-07-subquery-orders-above-average` · **L2**
-- **Focus:** Window functions — running total + top movie per city.
+- **Pack id:** `db-08-subquery-orders-above-average` · **L2**
+- **Focus:** Window function — running confirmed sales for Neon Express opening night.
 
 #### Problem statement
 
-**SITUATION:** Running confirmed sales for the opening movie; top movie per city that night by revenue.
-
-**YOUR TASK:** Running count series + one top movie row per city.
+Note + story: Neon Express opening night **2026-11-28**. Task: `created_at`, `booking_id`, `running_count` ordered by time.
 
 #### Learning intention
 
-Windows keep row-level detail while adding running totals and ranks.
+Windows keep row-level detail while adding running totals.
 
 ---
 
 ### Build the Weekly Founders Report
 
-- **Pack id:** `db-08-window-functions-running-total` · **L2**
-- **Focus:** CTEs — occupancy, revenue, refund rate per venue.
+- **Pack id:** `db-09-window-functions-running-total` · **L2**
+- **Focus:** CTEs — weekly venue revenue and refund rate (same week as Ch1 daily revenue).
 
 #### Problem statement
 
-**SITUATION:** Monday founders report: per venue for last week — occupancy, revenue, refund rate. Use **WITH**.
-
-**YOUR TASK:** One row per venue; at least one CTE; order by revenue desc.
+Note + story: founders page for **24–30 Nov 2026**. Task: `venue_name`, `revenue_cents`, `refund_rate` (prefer `WITH`).
 
 #### Learning intention
 
@@ -255,14 +243,12 @@ CTEs name each step so multi-metric reports stay readable.
 
 ### Fix a Wrong Price and Cancel a Show Safely
 
-- **Pack id:** `db-09-cte-readable-complex-query` · **L1**
+- **Pack id:** `db-10-cte-readable-complex-query` · **L1**
 - **Focus:** Precise UPDATE — one price row; cancel one show + its confirmed bookings.
 
 #### Problem statement
 
-**SITUATION:** Fix one show's `base_price_cents` only; cancel one show and its confirmed bookings. WHERE is the safety rail.
-
-**YOUR TASK:** Only the intended rows change.
+Note + story: fix `show_galaxy_fri_1930` price to `52000`; cancel `show_galaxy_wed_1100` and its confirmed bookings. Task in `writes.sql` — tight WHERE only.
 
 #### Learning intention
 
@@ -276,27 +262,27 @@ Writes without a tight WHERE are data incidents.
 
 ### Refund a Booking All or Nothing
 
-- **Pack id:** `db-10-insert-update-delete-safely` · **L2**
+- **Pack id:** `db-11-insert-update-delete-safely` · **L2**
 - **Focus:** BEGIN / COMMIT / ROLLBACK across refunds, payments, bookings, seats.
 
 ### Speed Up Booking Search by Phone
 
-- **Pack id:** `db-11-transactions-transfer-money` · **L1**
+- **Pack id:** `db-12-transactions-transfer-money` · **L1**
 - **Focus:** `CREATE INDEX` on `customers.phone`; prove with EXPLAIN.
 
 ### Find Why the Seat Map Is Slow
 
-- **Pack id:** `db-12-add-an-index-speed-up-search` · **L2**
+- **Pack id:** `db-13-add-an-index-speed-up-search` · **L2**
 - **Focus:** `EXPLAIN` / `EXPLAIN ANALYZE`; fix the access path.
 
 ### Load My Bookings in One Query
 
-- **Pack id:** `db-13-explain-read-the-query-plan` · **L2**
+- **Pack id:** `db-14-explain-read-the-query-plan` · **L2**
 - **Focus:** Kill N+1 — bookings + seats in one round trip.
 
 ### Add a Convenience Fee to Bookings
 
-- **Pack id:** `db-14-n-plus-one-one-query-instead-of-fifty` · **L1**
+- **Pack id:** `db-15-n-plus-one-one-query-instead-of-fifty` · **L1**
 - **Focus:** `ALTER TABLE … ADD COLUMN … DEFAULT` on Postgres.
 
 ---
@@ -589,18 +575,25 @@ Cancel is a transactional write under concurrency. Scope locks to the rows you n
 
 ---
 
-## Optional — Design a Data Model (QuickCart)
+## Optional — Design a Data Model (Maple Library)
 
-**Shelf.** Chapter kicker **Optional** · title **Design a Data Model (QuickCart)** · packs `db-opt-01-er-model-quickcart`, `db-opt-02-ddl-quickcart`. Pointed from B0; **not** on the main ShowSpot path and **not** a Chapter 4 prerequisite.
+**Shelf.** Chapter kicker **Optional** · title **Design a Data Model (Maple Library)** · packs `db-opt-01-er-model-quickcart`, `db-opt-02-ddl-quickcart`. Pointed from B0; **not** on the main ShowSpot path and **not** a Chapter 4 prerequisite.
 
-**Story.** QuickCart (grocery delivery) has no schema yet.
+**Story.** Maple Library is a one-room lending library with no schema yet. Cap is **5 entities**. The notebook needs four, and every link is one-to-many:
+
+| Entity | Role |
+| --- | --- |
+| `members` | name, email (email is a column) |
+| `authors` | one author, many books |
+| `books` | title, `author_id` |
+| `loans` | `member_id`, `book_id`, due date |
 
 | Lab | Deliverable |
 | --- | --- |
-| `db-opt-01` | Investigation (entities, modelling choices, relationship notes) |
-| `db-opt-02` | `~/answers/schema.sql` (`CREATE TABLE` + FKs; charged price on order lines; inventory per warehouse) |
+| `db-opt-01` | Investigation (≤5 entities, modelling choices, 1:N notes) |
+| `db-opt-02` | `~/answers/schema.sql` (those four tables, three foreign keys, ≤5 tables) |
 
-**Why separate.** Part A hands you an agreed ShowSpot model on purpose. These two labs teach modelling from requirements without resetting ShowSpot.
+**Why separate.** Part A hands you an agreed ShowSpot model on purpose. These two labs are the first design practice, so the story stays smaller than ShowSpot.
 
 ---
 

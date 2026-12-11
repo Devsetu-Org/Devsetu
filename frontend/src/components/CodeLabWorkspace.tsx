@@ -31,6 +31,7 @@ import {
 import { readSavedFiles, workspaceFilesKeys } from '../utils/workspaceFiles';
 import {
   codeLabCarryNote,
+  mergeCarriedFiles,
   planCodeLabCarry,
   resolveEarlierCodeLabSteps,
   type CodeLabCarryPlan,
@@ -60,7 +61,7 @@ import { IconInvestigation, IconPen } from './ChromeIcons';
 import type { LabTourStepId } from '../constants/labTour';
 import type { SparkProjectFiles } from '../fixtures/dailyProductSalesL1';
 
-const BRIEF_RATIO = 0.4;
+const BRIEF_RATIO = 0.5;
 const BRIEF_MIN = 280;
 const BRIEF_MAX_RATIO = 0.65;
 
@@ -273,7 +274,7 @@ export default function CodeLabWorkspace({
   const [briefWidth, setBriefWidth] = useState(() =>
     typeof window !== 'undefined'
       ? clampBriefWidth(window.innerWidth * BRIEF_RATIO, window.innerWidth)
-      : 420,
+      : 560,
   );
   const isNarrow = useIsNarrowUi();
   const [mobilePane, setMobilePane] = useState<WorkspaceMobilePane>('brief');
@@ -281,6 +282,11 @@ export default function CodeLabWorkspace({
   const [files, setFiles] = useState<SparkProjectFiles>({});
   const [entryFile, setEntryFile] = useState('streakbuddy/main.py');
   const [language, setLanguage] = useState(() => readSavedLanguage(challengeId) || 'python');
+  const blockedEarlier = useMemo(() => {
+    if (!challengeId || challenges.length === 0) return [];
+    return resolveEarlierCodeLabSteps(challengeId, language || 'python')
+      .filter((step) => !solvedIds.has(step.challengeId));
+  }, [challengeId, challenges.length, language, solvedIds]);
   const [carryGate, setCarryGate] = useState<CodeLabCarryPlan | null>(null);
   const [carryNote, setCarryNote] = useState<string | null>(null);
   const [starterError, setStarterError] = useState<string | null>(null);
@@ -348,12 +354,12 @@ export default function CodeLabWorkspace({
 
   const loadStarter = useCallback(async (opts?: {
     reset?: boolean;
-    /** Soft-gate bypass: open this lab on the planted reference for unfinished earlier labs. */
-    acceptReference?: boolean;
   }): Promise<{
     lspAvailable: boolean;
     language: string;
     files: Record<string, string>;
+    /** Earlier lab is not accepted yet, so the editor stays behind the gate. */
+    gated: boolean;
   } | null> => {
     if (!challengeId) return null;
     setLoadingStarter(true);
@@ -381,30 +387,21 @@ export default function CodeLabWorkspace({
       }
 
       const earlier = resolveEarlierCodeLabSteps(challengeId, lang);
-      const returning = !opts?.reset && Boolean(readSavedFiles(scopedPersist));
+      // A previous visit's saved files must not skip the gate. Only an
+      // accepted earlier lab opens the editor.
       let nextFiles = planted;
       let gate: CodeLabCarryPlan | null = null;
       let note: string | null = null;
 
-      if (returning) {
-        nextFiles = loadSaved(scopedPersist, starter.files);
-      } else if (earlier.length > 0) {
-        const plan = planCodeLabCarry(planted, earlier, solvedIds);
-        if (plan.unfinished.length > 0 && !opts?.acceptReference) {
+      if (earlier.length > 0) {
+        const plan = planCodeLabCarry(planted, earlier, solvedIds, challengeId);
+        if (plan.unfinished.length > 0) {
           gate = plan;
-          nextFiles = planted;
+          nextFiles = opts?.reset ? planted : loadSaved(scopedPersist, starter.files);
         } else {
-          // plan.files already keeps the planted reference for unfinished steps.
-          nextFiles = plan.files;
-          note = codeLabCarryNote(
-            opts?.acceptReference && plan.unfinished.length > 0
-              ? {
-                  ...plan,
-                  fromReference: [...plan.fromReference, ...plan.unfinished],
-                  unfinished: [],
-                }
-              : plan,
-          );
+          const base = opts?.reset ? planted : loadSaved(scopedPersist, starter.files);
+          nextFiles = mergeCarriedFiles(base, plan);
+          note = codeLabCarryNote(plan);
         }
       } else if (!opts?.reset) {
         nextFiles = loadSaved(scopedPersist, starter.files);
@@ -415,9 +412,9 @@ export default function CodeLabWorkspace({
       setFiles(nextFiles);
       setEntryFile(starter.entryFile);
       setActiveEditorPath(starter.entryFile);
-      // Do not persist while gated — accepting reference or carrying should be intentional.
+      // Do not persist while gated — carrying accepted work should be intentional.
       if (!gate) persistFiles(scopedPersist, nextFiles);
-      return { lspAvailable: available, language: lang, files: nextFiles };
+      return { lspAvailable: available, language: lang, files: nextFiles, gated: Boolean(gate) };
     } catch (err) {
       setStarterError(err instanceof Error ? err.message : 'Failed to load starter');
       return null;
@@ -438,18 +435,26 @@ export default function CodeLabWorkspace({
     void loadStarter({ reset: true });
   }, [loadStarter]);
 
-  const handleAcceptCarryReference = useCallback((): void => {
-    if (busy || loadingStarter) return;
-    void loadStarter({ reset: true, acceptReference: true });
-  }, [busy, loadingStarter, loadStarter]);
-
   const handleGoToEarlierLab = useCallback((): void => {
-    const earlierId = carryGate?.unfinished[0]?.challengeId;
+    const earlierId = blockedEarlier[0]?.challengeId || carryGate?.unfinished[0]?.challengeId;
     if (!earlierId) return;
     const earlierChallenge = challenges.find((entry) => entry.id === earlierId);
     if (!earlierChallenge) return;
-    void onSelectChallenge(earlierChallenge, { start: true });
-  }, [carryGate, challenges, onSelectChallenge]);
+    void onSelectChallenge(earlierChallenge);
+  }, [blockedEarlier, carryGate, challenges, onSelectChallenge]);
+
+  // Challenge list can arrive after the first boot check. Once every earlier
+  // lab is accepted, drop the gate and carry those files in.
+  const liftedGateKey = useRef('');
+  useEffect(() => {
+    if (!carryGate || !workspaceReady) return;
+    const stillBlocked = carryGate.unfinished.some((step) => !solvedIds.has(step.challengeId));
+    if (stillBlocked) return;
+    const key = carryGate.unfinished.map((step) => step.challengeId).join(',');
+    if (liftedGateKey.current === key) return;
+    liftedGateKey.current = key;
+    void loadStarter();
+  }, [carryGate, loadStarter, solvedIds, workspaceReady]);
 
   const startLspForFiles = useCallback(async (projectFiles: Record<string, string>): Promise<boolean> => {
     if (!challengeId) return false;
@@ -492,7 +497,7 @@ export default function CodeLabWorkspace({
 
   // Pace workspace boot: project → language server (default on) → editor.
   useEffect(() => {
-    if (notStarted || workspaceReady || bootFailedIndex != null) return undefined;
+    if (notStarted || blockedEarlier.length > 0 || workspaceReady || bootFailedIndex != null) return undefined;
     if (bootIndex < 0) return undefined;
     let cancelled = false;
 
@@ -510,6 +515,12 @@ export default function CodeLabWorkspace({
           return;
         }
         bootFilesRef.current = loaded.files;
+        if (loaded.gated) {
+          if (cancelled) return;
+          setBootIndex(3);
+          setWorkspaceReady(true);
+          return;
+        }
         const skipLsp = !loaded.lspAvailable;
         setBootSkipLsp(skipLsp);
         await dwell(350);
@@ -548,6 +559,7 @@ export default function CodeLabWorkspace({
     bootIndex,
     loadStarter,
     startLspForFiles,
+    blockedEarlier.length,
   ]);
 
   useEffect(() => {
@@ -786,6 +798,7 @@ export default function CodeLabWorkspace({
   const showBrief = isNarrow ? mobilePane === 'brief' : !briefCollapsed;
   const showWorkspace = isNarrow ? mobilePane === 'workspace' : true;
   const showResize = !isNarrow && !briefCollapsed;
+  const gateSteps = blockedEarlier.length > 0 ? blockedEarlier : (carryGate?.unfinished ?? []);
 
   const onLabTourStep = useCallback((stepId: LabTourStepId) => {
     setBriefCollapsed(false);
@@ -1078,6 +1091,7 @@ export default function CodeLabWorkspace({
                   !workspaceReady ||
                   loadingStarter ||
                   Boolean(carryGate) ||
+                  gateSteps.length > 0 ||
                   (mainTab === 'editor' && Object.keys(files).length === 0)
                 }
                 onClick={() => void submitJob()}
@@ -1095,7 +1109,42 @@ export default function CodeLabWorkspace({
               .join(' ')}
             data-lab-tour="workspace"
           >
-            {notStarted ? (
+            {gateSteps.length > 0 ? (
+              <div className="panel spark-ide-panel project-carry-gate" style={{ flex: 1, height: '100%' }}>
+                <div className="project-carry-gate-card">
+                  <p className="project-carry-gate-eyebrow">Earlier lab first</p>
+                  <p className="project-carry-gate-body">
+                    This lab continues the TravelBuddy project. The editor opens after every
+                    earlier lab in the project has an accepted submit.
+                  </p>
+                  <ul className="project-carry-gate-list">
+                    {gateSteps.map((step) => {
+                      const saved = readSavedFiles(step.persistId);
+                      const status = solvedIds.has(step.challengeId)
+                        ? 'solved'
+                        : saved
+                          ? 'in progress'
+                          : 'not started';
+                      return (
+                        <li key={step.challengeId}>
+                          <span>{step.label}</span>
+                          <span>{status}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="project-carry-gate-actions">
+                    <button
+                      type="button"
+                      className="spark-ide-btn spark-ide-btn--run"
+                      onClick={handleGoToEarlierLab}
+                    >
+                      Go to previous labs
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : notStarted ? (
               <div className="k8s-lab-locked k8s-lab-standby" role="status">
                 <svg className="k8s-lab-locked-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -1141,57 +1190,6 @@ export default function CodeLabWorkspace({
                       Try again
                     </button>
                   ) : null}
-                </div>
-              </div>
-            ) : carryGate ? (
-              <div className="panel spark-ide-panel project-carry-gate" style={{ flex: 1, height: '100%' }}>
-                <div className="project-carry-gate-card">
-                  <p className="project-carry-gate-eyebrow">Earlier lab first</p>
-                  <h2 className="project-carry-gate-title">
-                    Finish {carryGate.unfinished[0].label} first
-                  </h2>
-                  <p className="project-carry-gate-body">
-                    This lab builds on TravelBuddy from the previous step. Finish it so your trips
-                    code carries forward — or start from the reference baseline if you want to skip
-                    ahead.
-                  </p>
-                  <ul className="project-carry-gate-list">
-                    {carryGate.unfinished.map((step) => {
-                      const saved = readSavedFiles(step.persistId);
-                      const status = solvedIds.has(step.challengeId)
-                        ? 'solved'
-                        : saved
-                          ? 'in progress'
-                          : 'not started';
-                      return (
-                        <li key={step.challengeId}>
-                          <span>{step.label}</span>
-                          <span>{status}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <div className="project-carry-gate-actions">
-                    <button
-                      type="button"
-                      className="spark-ide-btn spark-ide-btn--run"
-                      onClick={handleGoToEarlierLab}
-                    >
-                      Go to {carryGate.unfinished[0].label}
-                    </button>
-                    <button
-                      type="button"
-                      className="spark-ide-btn"
-                      onClick={handleAcceptCarryReference}
-                      disabled={loadingStarter}
-                    >
-                      Use reference baseline
-                    </button>
-                  </div>
-                  <p className="project-carry-gate-hint">
-                    Using the reference opens this lab with the planted trips API already working.
-                    Your own trips code is used instead once that earlier lab is finished here.
-                  </p>
                 </div>
               </div>
             ) : (mainTab === 'investigation' || investigationPrimary) && investigationLab && investigationSpec ? (

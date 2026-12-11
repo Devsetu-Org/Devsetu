@@ -226,8 +226,8 @@ Explore gRPC/GraphQL (`api-10`…`api-12`) stays off the shelf.
 | Ch | Theme | Labs |
 | --- | --- | --- |
 | 1 | Your First Week With the Data | `db-01`…`db-04` — read, join, orphans, daily revenue |
-| 2 | Reports the Team Runs On | `db-05`…`db-09` — HAVING, subquery, windows, CTE, careful DML |
-| 3 | Your First Writes | `db-10`…`db-14` — transactions, indexes, EXPLAIN, N+1, add a column |
+| 2 | Reports the Team Runs On | `db-05`…`db-10` — GROUP BY, HAVING, subquery, windows, CTE, careful DML |
+| 3 | Your First Writes | `db-11`…`db-15` — transactions, indexes, EXPLAIN, N+1, add a column |
 
 ### Part B — Database in the app (Postgres / `booking-service`)
 
@@ -403,6 +403,6 @@ Explore gRPC/GraphQL (`api-10`…`api-12`) stays off the shelf.
 
 1. **Pub/Sub broker.** NATS JetStream vs Redis Streams.
 2. **Observability.** Short chapter before capstones, or fold into Caching?
-3. **Existing `db-*` labs.** `db-01`…`db-14` live under **Databases** Chapters 1–3 on ShowSpot seed (`~/showspot.db`). `db-15`…`db-18` off shelf. Optional later: move Part A Submit fully onto Postgres code-lab; merge `data-01`+`data-02`.
+3. **Existing `db-*` labs.** `db-01`…`db-15` live under **Databases** Chapters 1–3 on ShowSpot seed (`~/showspot.db`). `db-16`…`db-19` off shelf. Optional later: move Part A Submit fully onto Postgres code-lab; merge `data-01`+`data-02`.
 4. **Name.** Trademark / domain / handle check on "22 Yards".
 5. **Git re-skin.** Still Forgeboard; re-skin to 22 Yards later.

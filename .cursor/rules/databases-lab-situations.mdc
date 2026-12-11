@@ -11,13 +11,15 @@ Same voice and shape as HTTP labs (`.cursor/rules/http-lab-situations.mdc`). Aud
 ## Chapter arc
 
 1. **Your First Week With the Data** — schema, SELECT, joins, orphans, revenue
-2. **Reports the Team Runs On** — HAVING, subquery, windows, CTEs, careful DML
+2. **Reports the Team Runs On** — GROUP BY warm-up, HAVING, subquery, windows, CTEs, careful DML
 3. **Your First Writes** — transactions, indexes, EXPLAIN, N+1, add a column
 4. **The Booking Service Is Yours** — API → SQL, constraints, seats in step
 5. **Getting Ready for the Big Release** — safe migrations, backfills, indexes, pools
 6. **Opening Day** — concurrency, idempotent charge, holds, cancel under load
 
 **Engine.** ShowSpot only on this shelf (Part A lab DB + Part B `booking-service`). No second product story / orders-schema seed in Situation copy.
+
+**Optional chapter.** The two `db-opt-*` labs are the exception, and they stay a first lesson: **Maple Library**, at most **5 entities**, **one-to-many** links only (`members`, `authors`, `books`, `loans`). Do not grow it into a commerce catalog. Pack file ids stay `db-opt-01-er-model-quickcart` and `db-opt-02-ddl-quickcart`.
 
 ## World
 

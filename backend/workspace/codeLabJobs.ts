@@ -169,6 +169,12 @@ function pickEntryFile(challengeId: string, lang: string, files: Record<string, 
   return keys[0] || 'README.md';
 }
 
+/** Default code-lab Makefile when the pack's file is missing from the image. */
+const CODE_LAB_MAKEFILE =
+  '.PHONY: test\n'
+  + 'test:\n'
+  + '\tbash ./verify.sh\n';
+
 /** Merge learner workspace with runner Makefile/verify.sh from the lab pack. */
 function withRunnerFiles(
   challengeId: string,
@@ -179,6 +185,19 @@ function withRunnerFiles(
   const runnerDir = path.join(labDir, 'runner');
   const files = { ...learnerFiles };
   walkFiles(runnerDir, '', files);
+  // Older backend images dropped Makefiles (no extension) from dist/. Inject
+  // the standard code-lab target so `make test` still reaches verify.sh.
+  if (!files.Makefile && !files.makefile && !files.GNUmakefile) {
+    if (files['verify.sh']) {
+      files.Makefile = CODE_LAB_MAKEFILE;
+    } else {
+      throw runError(
+        500,
+        'NO_RUNNER',
+        `Code-lab runner is incomplete for ${challengeId} (missing Makefile/verify.sh).`,
+      );
+    }
+  }
   // LANGUAGE is runner-only (not shown in the editor tree).
   const lang = resolveLanguage(challengeId, language || null);
   files.LANGUAGE = `${lang}\n`;

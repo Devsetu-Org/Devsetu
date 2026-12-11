@@ -112,7 +112,7 @@ Read-only. Write `~/answers/query.sql`.
     ],
 )
 
-COPY["db-05-aggregations-daily-revenue"] = (
+COPY["db-06-aggregations-daily-revenue"] = (
     """**SITUATION:**
 
 Ops wants to cancel underperforming shows before more marketing spend hits them. Flag every **scheduled** show whose confirmed bookings fill **under 20%** of that screen's seats.
@@ -139,7 +139,7 @@ Schema tab shows `shows`, `seats`, `bookings`, `booking_seats`, `movies`. Read-o
     ],
 )
 
-COPY["db-06-group-by-and-having"] = (
+COPY["db-07-group-by-and-having"] = (
     """**SITUATION:**
 
 Growth wants a short VIP list: customers whose **lifetime spend** is above average. Lifetime spend means the sum of `total_cents` on their **confirmed** bookings. Customers who never confirmed a booking are out of both the average and the result.
@@ -163,7 +163,7 @@ Read-only. Schema: `customers`, `bookings`.
     ],
 )
 
-COPY["db-07-subquery-orders-above-average"] = (
+COPY["db-08-subquery-orders-above-average"] = (
     """**SITUATION:**
 
 Opening night for **Neon Express** (`movie_neon`) on **2026-11-28**. Founders want to watch confirmed sales accumulate through the evening — not a single total, but a **running count** as each booking lands.
@@ -187,7 +187,7 @@ Ticket night is the calendar day of `created_at`. Only **confirmed** bookings fo
     ],
 )
 
-COPY["db-08-window-functions-running-total"] = (
+COPY["db-09-window-functions-running-total"] = (
     """**SITUATION:**
 
 Every Monday the founders want one page: per venue for last week — how much confirmed revenue came in, and how often bookings ended **refunded**. The week window is **2026-11-24** through **2026-11-30** (inclusive) by booking `created_at`.
@@ -211,7 +211,7 @@ The query is multi-step: scope the week's bookings, attach venues, aggregate rev
     ],
 )
 
-COPY["db-09-cte-readable-complex-query"] = (
+COPY["db-10-cte-readable-complex-query"] = (
     """**SITUATION:**
 
 Two write tickets landed on your desk the same morning.
@@ -237,7 +237,7 @@ Second: ops is pulling the quiet midweek show `show_galaxy_wed_1100`. Set that s
     ],
 )
 
-COPY["db-10-insert-update-delete-safely"] = (
+COPY["db-11-insert-update-delete-safely"] = (
     """**SITUATION:**
 
 A customer was charged for booking `book_refund_me`, then ops cancelled them at the door. Finance needs a clean **refund**: insert a `refunds` row, mark payment `pay_refund_target` as **refunded**, mark the booking **refunded**, and delete its `booking_seats` so those seats can sell again.
@@ -260,7 +260,7 @@ Save the script under `~/answers/refund.sql` and apply it. Use `BEGIN` … `COMM
     ],
 )
 
-COPY["db-11-transactions-transfer-money"] = (
+COPY["db-12-transactions-transfer-money"] = (
     """**SITUATION:**
 
 Support's "find customer by phone" search crawls on a large `customers` table. They filter on `phone` with no index, so the database walks far more rows than it needs.
@@ -283,7 +283,7 @@ Save the DDL under `~/answers/index.sql` and apply it. The lab database already 
     ],
 )
 
-COPY["db-12-add-an-index-speed-up-search"] = (
+COPY["db-13-add-an-index-speed-up-search"] = (
     """**SITUATION:**
 
 The seat-map query for a busy show — which seats are already taken — feels slow. Before you guess, ask the database what it is doing.
@@ -307,7 +307,7 @@ Write what you saw in `~/answers/plan.txt`, put the DDL in `~/answers/index.sql`
     ],
 )
 
-COPY["db-13-explain-read-the-query-plan"] = (
+COPY["db-14-explain-read-the-query-plan"] = (
     """**SITUATION:**
 
 The "My bookings" screen for customer `cust_ria` used to load their bookings, then run **one query per booking** to fetch seats. With twenty bookings that is twenty-one round trips — the classic **N+1** problem.
@@ -331,7 +331,7 @@ Read-only. Save under `~/answers/query.sql`.
     ],
 )
 
-COPY["db-14-n-plus-one-one-query-instead-of-fifty"] = (
+COPY["db-15-n-plus-one-one-query-instead-of-fifty"] = (
     """**SITUATION:**
 
 Product adds a **convenience fee** on every booking. Existing rows must keep working: add `convenience_fee_cents` to `bookings` as NOT NULL with default `0` so old reads do not break. Then set fee `1500` on booking `book_ria_ok` only — leave every other booking at the default.

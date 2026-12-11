@@ -1,4 +1,4 @@
-# Solution — Build the Door List for a Show
+# Solution — Print the Guest List for a Private Screening
 
 ```sql
 SELECT

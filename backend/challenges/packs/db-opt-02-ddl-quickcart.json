@@ -2,8 +2,8 @@
   "id": "db-opt-02-ddl-quickcart",
   "number": 676,
   "finalized": true,
-  "title": "Optional: CREATE TABLE for QuickCart",
-  "description": "**SITUATION:**\n\nYou sketched QuickCart’s relational model (or you are ready to invent a clean one). Turn it into **executable Postgres DDL** on an empty database. This lab is **optional** and separate from ShowSpot — you are not altering the booking schema.\n\n**YOUR TASK:**\n\n1. Write `CREATE TABLE` statements in `~/answers/schema.sql` (SQL tab).\n2. Cover: customers + addresses; categories + products; product_prices (history); carts + cart_items; orders + order_items with a **charged price** column (e.g. `unit_price_cents`); payments + refunds; warehouses + inventory.\n3. Use `TEXT` / `INTEGER` keys, `REFERENCES` for foreign keys, amounts in **integer cents**.\n4. Apply with `psql -f ~/answers/schema.sql`, then Submit (grader re-applies on a clean schema).\n",
+  "title": "Optional: CREATE TABLE for Maple Library",
+  "description": "**SITUATION:**\n\nYou sketched Maple Library’s model (or you are ready to write that small one). Turn the four entities into **Postgres tables** on an empty database. This lab is **optional** and separate from ShowSpot — you are not altering the booking schema.\n\n**YOUR TASK:**\n\n1. Write `CREATE TABLE` statements in `~/answers/schema.sql` (SQL tab).\n2. Create `members`, `authors`, `books`, and `loans`. At most **5** tables.\n3. `books.author_id` references `authors`. `loans.member_id` references `members`. `loans.book_id` references `books`. Put `email` on `members` and a due date on `loans` (for example `due_on`).\n4. Use `TEXT` primary keys and `REFERENCES` for foreign keys. Apply with `psql -f ~/answers/schema.sql`.\n",
   "difficulty": "L1",
   "tags": [
     "l1",
@@ -11,7 +11,7 @@
     "create-table",
     "data-model",
     "optional",
-    "quickcart",
+    "maple-library",
     "databases",
     "postgres",
     "chapter-design-a-data-model"
@@ -24,14 +24,14 @@
   },
   "problemStatement": {
     "hints": [
-      "Start from entities you named in the ER lab; names can vary slightly (cart_items vs shopping_cart_items).",
-      "order_items must store the price charged (unit_price_cents) — not only today’s product price.",
-      "inventory is typically (warehouse_id, product_id, quantity).",
-      "Save to ~/answers/schema.sql; Submit drops public and re-runs your script."
+      "Four tables are the whole model: members, authors, books, loans. A fifth table is the ceiling — email does not need one.",
+      "books.author_id REFERENCES authors(id). loans.member_id REFERENCES members(id). loans.book_id REFERENCES books(id).",
+      "Give each table a TEXT primary key. Put email on members and due_on (or due_date) on loans.",
+      "Save to ~/answers/schema.sql. Submit drops public and runs your script again on a clean schema."
     ],
-    "overview": "Optional: ship Postgres CREATE TABLE DDL for QuickCart on an empty schema.",
-    "brief": "Optional DDL — ~/answers/schema.sql for QuickCart.",
-    "solution": "# Solution — Optional: CREATE TABLE for QuickCart\n\nExample shape (aliases OK if FKs and line price exist):\n\n```sql\nCREATE TABLE customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL);\nCREATE TABLE addresses (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), line1 TEXT NOT NULL, city TEXT NOT NULL);\nCREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE products (id TEXT PRIMARY KEY, category_id TEXT NOT NULL REFERENCES categories(id), name TEXT NOT NULL);\nCREATE TABLE product_prices (id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), price_cents INTEGER NOT NULL, effective_from TEXT NOT NULL, effective_to TEXT);\nCREATE TABLE carts (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id));\nCREATE TABLE cart_items (cart_id TEXT NOT NULL REFERENCES carts(id), product_id TEXT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, PRIMARY KEY (cart_id, product_id));\nCREATE TABLE orders (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), created_at TEXT NOT NULL);\nCREATE TABLE order_items (order_id TEXT NOT NULL REFERENCES orders(id), product_id TEXT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, unit_price_cents INTEGER NOT NULL, PRIMARY KEY (order_id, product_id));\nCREATE TABLE payments (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), amount_cents INTEGER NOT NULL, status TEXT NOT NULL);\nCREATE TABLE refunds (id TEXT PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES payments(id), amount_cents INTEGER NOT NULL);\nCREATE TABLE warehouses (id TEXT PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE inventory (warehouse_id TEXT NOT NULL REFERENCES warehouses(id), product_id TEXT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, PRIMARY KEY (warehouse_id, product_id));\n```\n",
+    "overview": "Optional: CREATE TABLE for the four-entity Maple Library model.",
+    "brief": "Optional DDL — ~/answers/schema.sql for Maple Library.",
+    "solution": "# Solution — Optional: CREATE TABLE for Maple Library\n\nFour tables. Three foreign keys. Names can vary slightly (`patrons`, `checkouts`) if the same links exist.\n\n```sql\nCREATE TABLE members (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  email TEXT NOT NULL\n);\n\nCREATE TABLE authors (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL\n);\n\nCREATE TABLE books (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  author_id TEXT NOT NULL REFERENCES authors(id)\n);\n\nCREATE TABLE loans (\n  id TEXT PRIMARY KEY,\n  member_id TEXT NOT NULL REFERENCES members(id),\n  book_id TEXT NOT NULL REFERENCES books(id),\n  due_on TEXT NOT NULL\n);\n```\n",
     "idLabel": "opt-02",
     "theory": ""
   },

@@ -1,18 +1,18 @@
 {
-  "id": "db-10-insert-update-delete-safely",
-  "number": 629,
+  "id": "db-08-subquery-orders-above-average",
+  "number": 627,
   "finalized": true,
-  "title": "Refund a Booking All or Nothing",
-  "description": "**SITUATION:**\n\nA customer was charged for booking `book_refund_me`, then ops cancelled them at the door. Finance needs a clean **refund**: insert a `refunds` row, mark payment `pay_refund_target` as **refunded**, mark the booking **refunded**, and delete its `booking_seats` so those seats can sell again.\n\nIf you insert the refund and then fail before freeing seats, money and inventory disagree. A **transaction** groups several writes so they **commit** together or **roll back** together \u2014 all or nothing.\n\nSave the script under `~/answers/refund.sql` and apply it. Use `BEGIN` \u2026 `COMMIT` (and `ROLLBACK` if you are practising a failure path).\n\n**YOUR TASK:**\n\n1. In one transaction for `book_refund_me`: insert a refund, set the payment and booking to `refunded`, and delete `booking_seats` for that booking.\n2. Leave other bookings and payments untouched.\n",
+  "title": "Track Opening-Night Sales Hour by Hour",
+  "description": "> [!NOTE] Training database\n> This is **not** ShowSpot’s live production database. It is the same **training database** for new joinees you opened in the previous lab — practise here, not on production.\n\n**SITUATION:**\n\nOpening night for **Neon Express** (`movie_neon`) on **2026-11-28** — the same title you saw in orientation. Founders want to watch confirmed sales accumulate through the evening: not one final total, but a **running count** as each booking lands.\n\nUse the **ER Diagram** for bookings ↔ shows ↔ movies. Write a read-only query in the **SQL** tab.\n\n**YOUR TASK:**\n\nFor confirmed Neon Express bookings on `2026-11-28`, return each booking with a running count that never decreases.\n\nColumns: `created_at`, `booking_id`, `running_count`  \nOrder by: `created_at`, then `booking_id`\n",
   "difficulty": "L2",
   "tags": [
     "l2",
     "sql",
-    "transaction",
+    "window",
     "showspot",
     "databases",
     "postgres",
-    "chapter-your-first-writes"
+    "chapter-reports-the-team-runs-on"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -22,17 +22,18 @@
   },
   "problemStatement": {
     "hints": [
-      "BEGIN; INSERT refunds; UPDATE payments; UPDATE bookings; DELETE booking_seats; COMMIT;",
-      "Payment id is `pay_refund_target`; amount 35000 cents.",
-      "Save to `~/answers/refund.sql` and apply it against the ShowSpot Postgres database."
+      "Filter confirmed bookings for movie_neon on calendar day 2026-11-28.",
+      "Use a window (OVER … ORDER BY created_at, booking id) for the running count.",
+      "Order the final result by created_at, then booking_id.",
+      "Write your query in the SQL tab, then Submit."
     ],
-    "overview": "Refund a booking all or nothing in one transaction.",
-    "brief": "BEGIN\u2026COMMIT across refunds, payments, bookings, booking_seats.",
-    "solution": "# Solution \u2014 Refund a Booking All or Nothing\n\n```sql\nBEGIN;\nINSERT INTO refunds (id, booking_id, payment_id, amount_cents, created_at) VALUES (...);\nUPDATE payments SET status = 'refunded' WHERE booking_id = :id;\nUPDATE bookings SET status = 'refunded' WHERE id = :id;\nDELETE FROM booking_seats WHERE booking_id = :id;\nCOMMIT;\n```\n",
-    "idLabel": "10",
+    "overview": "Running confirmed sales for Neon Express on opening night.",
+    "brief": "Running count of confirmed Neon Express bookings on 2026-11-28.",
+    "solution": "# Solution — Track Opening-Night Sales Hour by Hour\n\nUse `COUNT(*) OVER (...)` for the running sales series and `RANK() OVER (PARTITION BY city ...)` for the top movie per city. Filter to the ticket's movie and night. Prefer one row per city (rank = 1).\n",
+    "idLabel": "08",
     "theory": "",
     "schema": {
-      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
       "tables": [
         {
           "name": "venues",
@@ -64,7 +65,7 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "row_label",
@@ -110,12 +111,12 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "movie_id",
               "type": "TEXT",
-              "notes": "FK \u2192 movies"
+              "notes": "FK → movies"
             },
             {
               "name": "starts_at",
@@ -165,12 +166,12 @@
             {
               "name": "show_id",
               "type": "TEXT",
-              "notes": "FK \u2192 shows"
+              "notes": "FK → shows"
             },
             {
               "name": "customer_id",
               "type": "TEXT",
-              "notes": "FK \u2192 customers"
+              "notes": "FK → customers"
             },
             {
               "name": "status",
@@ -193,12 +194,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "seat_id",
               "type": "TEXT",
-              "notes": "FK \u2192 seats"
+              "notes": "FK → seats"
             }
           ]
         },
@@ -213,7 +214,7 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "Nullable \u2014 orphans exist"
+              "notes": "Nullable — orphans exist"
             },
             {
               "name": "amount_cents",
@@ -241,12 +242,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "payment_id",
               "type": "TEXT",
-              "notes": "FK \u2192 payments"
+              "notes": "FK → payments"
             },
             {
               "name": "amount_cents",

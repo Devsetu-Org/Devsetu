@@ -6,6 +6,7 @@ import { MINORS_PATH } from '../constants/minors';
 import { useAppState } from '../context/AppStateContext';
 import { getCurrentUser, isAdminUser } from '../services/authApi';
 import type { ChallengePublic } from '../types/domain';
+import { earlierCodeLabSteps, unfinishedCodeLabSteps } from '../constants/codeLabCarryChains';
 import { displayChallengeTitle } from '../utils/challengeTitle';
 import { IconCoins, IconLock } from './ChromeIcons';
 import LabLockButton from './LabLockButton';
@@ -66,6 +67,13 @@ export default function PlayChapterShelf({
   const { currentUser } = useAppState();
   const labsAdminLocked = LABS_ADMIN_ONLY && !isAdminUser(currentUser) && !isAdminUser(getCurrentUser());
   const q = search.trim().toLowerCase();
+  const solvedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const entry of byId.values()) {
+      if (entry.solved) ids.add(entry.id);
+    }
+    return ids;
+  }, [byId]);
 
   const chapterViews = useMemo(() => {
     let index = 1;
@@ -77,7 +85,6 @@ export default function PlayChapterShelf({
             key: `${lab.minorId}/${lab.chapterId}/${lab.taskId || lab.title}`,
             index,
             title: lab.title,
-            free: Boolean(lab.free),
             challenge: null as ChallengePublic | null,
             placeholder: false,
             minorHref: minorHref(lab),
@@ -90,7 +97,6 @@ export default function PlayChapterShelf({
               key: `${chapter.id}:${lab.title}`,
               index,
               title: lab.title,
-              free: false,
               challenge: null as ChallengePublic | null,
               placeholder: true,
               minorHref: null as string | null,
@@ -99,7 +105,6 @@ export default function PlayChapterShelf({
               key: lab.challengeId,
               index,
               title: labTitle(lab, byId.get(lab.challengeId) || null),
-              free: Boolean(lab.free),
               challenge: byId.get(lab.challengeId) || null,
               placeholder: false,
               minorHref: null as string | null,
@@ -170,8 +175,9 @@ export default function PlayChapterShelf({
                   isMinor || (Boolean(challenge) && !challenge?.locked && !lab.placeholder)
                 );
                 const solved = Boolean(challenge?.solved);
-                const showFree = lab.free && !billingLocked;
                 const tokens = labTokens(challenge);
+                const earlier = challenge ? earlierCodeLabSteps(challenge.id) : [];
+                const pending = challenge ? unfinishedCodeLabSteps(challenge.id, solvedIds) : [];
 
                 return (
                   <li key={lab.key}>
@@ -186,7 +192,7 @@ export default function PlayChapterShelf({
                           ? 'Open in coding workspace'
                           : lab.placeholder || !challenge
                             ? 'Lab description coming soon'
-                            : challenge.locked
+                              : challenge.locked
                               ? 'Subscribe to unlock this lab'
                               : !challenge.finalized
                                 ? 'Open the brief — live cluster start comes later'
@@ -215,18 +221,28 @@ export default function PlayChapterShelf({
                             </span>
                           ) : null}
                         </span>,
-                        <span
-                          key="meta"
-                          className={`play-chapter-lab-meta${showFree && !solved ? ' play-chapter-lab-meta--free' : ''}`}
-                        >
+                        <span key="meta" className="play-chapter-lab-meta">
+                          {earlier.length > 0 ? (
+                            <span
+                              className={`play-chapter-seq${pending.length > 0 ? ' is-pending' : ' is-clear'}`}
+                              title="Sequential"
+                              aria-label="Sequential"
+                            >
+                              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                                <path
+                                  d="M8 1.25v13.5"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.4"
+                                  strokeLinecap="round"
+                                />
+                                <circle cx="8" cy="8" r="2.15" fill="currentColor" />
+                              </svg>
+                            </span>
+                          ) : null}
                           {labsAdminLocked ? (
                             <LabLockButton />
-                          ) : (
-                          <>
-                          {showFree && !solved ? (
-                            <span className="play-chapter-lab-free">Free</span>
-                          ) : null}
-                          {challenge ? (
+                          ) : challenge ? (
                             <span className="play-problem-tokens" title={`${tokens} tokens`}>
                               <span className="play-problem-tokens-coin">
                                 <IconCoins size={14} />
@@ -237,8 +253,6 @@ export default function PlayChapterShelf({
                             <span className="play-problem-tokens play-problem-tokens--empty" aria-hidden>
                               —
                             </span>
-                          )}
-                          </>
                           )}
                         </span>,
                       ]}

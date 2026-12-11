@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ModuleWorkspace } from './ProjectModulePage';
 import { ReadingSection, RichText } from './K8sReadingPage';
@@ -11,7 +11,6 @@ import {
   getMinorChapterContent,
   getMinorContent,
   getMinorReading,
-  hasMinorChapterContent,
   hasMinorContent,
   type ChapterReading,
 } from '../fixtures/projectModules';
@@ -54,6 +53,17 @@ function useMinorLanguage(minor: MinorEntry | null): [LanguageId, (lang: Languag
     (value): value is LanguageId => isLanguageId(value) && languages.includes(value),
   );
   const language = pick || languages[0];
+  const offeredKey = languages.join(',');
+
+  useEffect(() => {
+    if (!minor) return;
+    const offered = offeredKey.split(',').filter(isLanguageId);
+    const fromUrlNow = params.get('lang');
+    if (!fromUrlNow || (isLanguageId(fromUrlNow) && offered.includes(fromUrlNow))) return;
+    const next = new URLSearchParams(params);
+    next.set('lang', language);
+    setParams(next, { replace: true });
+  }, [minor, params, offeredKey, language, setParams]);
 
   const setLanguage = (lang: LanguageId): void => {
     if (!minor) return;
@@ -127,33 +137,18 @@ function hasAuthoredContent(minor: MinorEntry): boolean {
   return hasMinorContent(minor.id);
 }
 
-function LanguageSelect({
-  languages,
-  language,
-  onChange,
-}: {
-  languages: LanguageId[];
-  language: LanguageId;
-  onChange: (lang: LanguageId) => void;
-}): JSX.Element | null {
-  if (languages.length < 2) return null;
-  return (
-    <label className="minor-language-select">
-      <select
-        value={language}
-        aria-label="Language"
-        onChange={(event) => {
-          if (isLanguageId(event.target.value)) onChange(event.target.value);
-        }}
-      >
-        {languages.map((lang) => (
-          <option key={lang} value={lang}>
-            {LANGUAGE_LABELS[lang]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+function unlockNote(minor: MinorEntry): string {
+  if (minor.sequentialUnlock === false) {
+    return 'Chapters are open for reading and Tasks. Runners unlock graded submission as each lab harness lands.';
+  }
+  const labels = minorLanguages(minor).map((id) => LANGUAGE_LABELS[id]);
+  const langPhrase =
+    labels.length <= 1
+      ? labels[0] || 'your language'
+      : labels.length === 2
+        ? `${labels[0]} or ${labels[1]}`
+        : `${labels.slice(0, -1).join(', ')}, or ${labels[labels.length - 1]}`;
+  return `Each lab unlocks after you pass the one before it — a successful Run in ${langPhrase} is enough.`;
 }
 
 /** A minor opens only when it is marked ready and has authored chapter content. */
@@ -230,11 +225,7 @@ function MinorDetail({
         ))}
       </div>
 
-      <p className="project-chapter-lock-note">
-        {minor.sequentialUnlock === false
-          ? 'Chapters are open for reading and Tasks. Runners unlock graded submission as each lab harness lands.'
-          : 'Each lab unlocks after you pass the one before it — a successful Run in Go or Python is enough.'}
-      </p>
+      <p className="project-chapter-lock-note">{unlockNote(minor)}</p>
 
       <ChapterList
         chapters={minor.chapters || []}
@@ -356,7 +347,7 @@ export default function MinorsPage(): JSX.Element {
   const { minorId, chapterId } = useParams<{ minorId?: string; chapterId?: string }>();
   const [params] = useSearchParams();
   const minor = getMinor(minorId);
-  const [language, setLanguage] = useMinorLanguage(minor);
+  const [language] = useMinorLanguage(minor);
 
   if (!minorId) return <Navigate to={PROJECTS_PATH} replace />;
   if (!minor || !canOpen(minor)) return <Navigate to={PROJECTS_PATH} replace />;
@@ -393,15 +384,7 @@ export default function MinorsPage(): JSX.Element {
           { to: `${minorPath}?lang=${language}`, label: minor.name },
         ]}
         title={chapter.label}
-        crumbAction={
-          <LanguageSelect
-            languages={minorLanguages(minor).filter((lang) =>
-              hasMinorChapterContent(minor.id, chapter.id, lang),
-            )}
-            language={language}
-            onChange={setLanguage}
-          />
-        }
+        languageServer={minor.id === 'lsm-tree' && language === 'python'}
       />
     );
   }

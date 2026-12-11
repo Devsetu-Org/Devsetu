@@ -3,7 +3,7 @@
   "number": 605,
   "finalized": true,
   "title": "Get Oriented in the Booking Database",
-  "description": "**SITUATION:**\n\nYou just joined **ShowSpot** as a backend intern. ShowSpot sells cinema and event tickets; customers book in the app, and `booking-service` writes bookings, seats, and payments into the booking database. That database holds about the last year of booking history. Before support asks you for multi-table answers, your first job is simpler: **open the database, see what is there, and practice reading rows**.\n\nOpen the **Schema** tab for column layouts, or the **ER Diagram** tab for how ShowSpot tables connect. You will still query **one table at a time** in this lab \u2014 the map is so you know what the ids point at.\n\nYou land in `psql`. Meta-commands like `\\dt` and `\\d tablename` show structure (including primary and foreign keys). `SELECT` asks for columns; `WHERE` keeps only matching rows. Do **not** join tables yet \u2014 one table at a time.\n\nSupport left a short orientation checklist. Explore in the shell, fill the **Investigation** form with what you find (including what a primary key and a foreign key point at), and write your final movie list in the **SQL** tab (`query.sql` \u2014 already open; it autosaves). Read-only \u2014 do not change any rows.\n\n**YOUR TASK:**\n\n1. List the tables and peek at a few (`\\dt`, `SELECT \u2026 LIMIT \u2026`) so you know venues, movies, customers, and bookings exist.\n2. Record in **Investigation**: how many venues there are; the venue name in Hyderabad; the customer name for phone `9876543210`; how many bookings have status `cancelled`; the **primary key** on `bookings`; which table `bookings.show_id` references; which table `seats.venue_id` references; the runtime (minutes) of movie `Neon Express`.\n3. In the **SQL** tab, write a query that returns every movie's `id`, `title`, and `runtime_min`, ordered by `title` (saved as `query.sql`).\n4. Leave the database unchanged.\n",
+  "description": "> [!NOTE] Training database\n> This is **not** ShowSpot’s live production database. It is the same **training database** for new joinees you opened in the previous lab — practise here, not on production.\n\n**SITUATION:**\n\nYou just joined **ShowSpot** as a backend intern. ShowSpot sells cinema and event tickets. You are working in that **training** Postgres database — same shape as production, separate from the real one. Your first day is about **looking** at the data, not changing it.\n\nThe words you need today:\n\n- A **table** holds one kind of thing: `venues`, `movies`, `customers`, `bookings`. Each **row** is one of those things. Each **column** is one fact about it.\n- A **primary key** is the column that names each row, usually `id`.\n- A **foreign key** is a column that holds another table’s primary key. That is how a booking points at its show, and a seat at its venue.\n- `SELECT` picks the columns you want. `WHERE` keeps only the rows that match. `COUNT(*)` counts rows.\n\nYou land in `psql`, connected to the training database. `\\dt` lists the tables. `\\d tablename` shows one table’s columns and keys. The **Schema** and **ER Diagram** tabs show the same map. Read **one table at a time** (no joins yet), and do not change any rows.\n\n**YOUR TASK:**\n\nSupport left an orientation checklist. Explore in `psql`, then answer in the **Investigation** form.\n\n1. List the tables, and look at a few rows from `venues`, `movies`, `customers`, and `bookings`.\n2. In **Investigation**, record: how many venues there are; the venue in Hyderabad; the customer with phone `9876543210`; how many bookings have status `cancelled`; the primary key of `bookings`; the table `bookings.show_id` points at; the table `seats.venue_id` points at; and the `runtime_min` of `Neon Express`.\n",
   "difficulty": "L0",
   "tags": [
     "l0",
@@ -24,18 +24,18 @@
   },
   "problemStatement": {
     "hints": [
-      "Schema tab lists every table. Use the ER Diagram tab (or Open ER diagram) for the full entity\u2013relationship map \u2014 click a table to see PK / FK notes.",
+      "Schema tab lists every table. Use the ER Diagram tab (or Open ER diagram) for the full entity–relationship map — click a table to see PK / FK notes.",
       "You land in psql on database showspot. Try \\dt and \\d venues (or customers, movies, bookings, seats).",
-      "Investigation: COUNT venues; venue WHERE city = 'Hyderabad'; customer WHERE phone; COUNT cancelled bookings; Keys step (bookings PK, show_id \u2192 ?, venue_id \u2192 ?); runtime for Neon Express. One table at a time.",
-      "SQL tab \u2192 query.sql: SELECT id, title, runtime_min FROM movies ORDER BY title; \u2014 no JOIN. Incomplete Investigation fails on Submit."
+      "Investigation: COUNT venues; venue WHERE city = 'Hyderabad'; customer WHERE phone; COUNT cancelled bookings; Keys step (bookings PK, show_id → ?, venue_id → ?); runtime for Neon Express. One table at a time.",
+      "Fill every Investigation field, then Submit."
     ],
-    "overview": "Orient in ShowSpot: explore tables, fill Investigation, write a basic SELECT in the SQL tab (query.sql).",
-    "brief": "First look at the booking database \u2014 Investigation plus query.sql in the SQL tab.",
-    "solution": "# Solution \u2014 Get Oriented in the Booking Database\n\nYou are in **`psql`** on the ShowSpot Postgres database (`showspot`). This shift is about **seeing** the data, not joining it.\n\nUseful meta-commands (psql):\n\n| Command | What it does |\n| --- | --- |\n| `\\dt` | Lists tables |\n| `\\d tablename` | Describes one table (columns, types, PK / FK) |\n| `\\x` | Toggles expanded display |\n\n## Explore (Investigation)\n\n```sql\n\\dt\n\\d venues\n\\d customers\n\\d movies\n\\d bookings\n\\d seats\n\nSELECT COUNT(*) FROM venues;\n-- 3\n\nSELECT id, name, city FROM venues;\nSELECT name FROM venues WHERE city = 'Hyderabad';\n-- Forum Screens\n\nSELECT name FROM customers WHERE phone = '9876543210';\n-- Ria Mehta\n\nSELECT COUNT(*) FROM bookings WHERE status = 'cancelled';\n-- 3\n```\n\n### Keys (primary & foreign)\n\nA **primary key** uniquely identifies a row. A **foreign key** is a column that stores another table\u2019s primary key so rows can link later (you still do not JOIN in this lab).\n\n```text\n\\d bookings\n-- Primary key: id\n-- Foreign keys include show_id \u2192 shows(id), customer_id \u2192 customers(id)\n\n\\d seats\n-- Foreign key: venue_id \u2192 venues(id)\n```\n\nOr open the **Schema** / **ER Diagram** tabs: PK is marked on `id`; FK notes say `FK \u2192 shows` / `FK \u2192 venues`.\n\nInvestigation answers for Keys:\n\n| Field | Answer |\n| --- | --- |\n| Primary key on `bookings` | `id` |\n| `bookings.show_id` points at | `shows` |\n| `seats.venue_id` points at | `venues` |\n\n```sql\nSELECT runtime_min FROM movies WHERE title = 'Neon Express';\n-- 128\n```\n\nFill every **Investigation** field.\n\n## SQL tab \u2014 `query.sql`\n\nIn the **SQL** tab (autosaves to `~/answers/query.sql`), list every movie:\n\n```sql\nSELECT id, title, runtime_min\nFROM movies\nORDER BY title;\n```\n\nSubmit checks Investigation against the seeded database and runs `query.sql`.\n",
+    "overview": "Orient in ShowSpot: explore tables in psql and fill the Investigation form.",
+    "brief": "First look at the booking database — Investigation only.",
+    "solution": "# Solution — Get Oriented in the Booking Database\n\nYou are in **`psql`** on the ShowSpot Postgres database (`showspot`). This shift is about **seeing** the data, not joining it.\n\nUseful meta-commands (psql):\n\n| Command | What it does |\n| --- | --- |\n| `\\dt` | Lists tables |\n| `\\d tablename` | Describes one table (columns, types, PK / FK) |\n| `\\x` | Toggles expanded display |\n\n## Explore (Investigation)\n\n```sql\n\\dt\n\\d venues\n\\d customers\n\\d movies\n\\d bookings\n\\d seats\n\nSELECT COUNT(*) FROM venues;\n-- 3\n\nSELECT id, name, city FROM venues;\nSELECT name FROM venues WHERE city = 'Hyderabad';\n-- Forum Screens\n\nSELECT name FROM customers WHERE phone = '9876543210';\n-- Ria Mehta\n\nSELECT COUNT(*) FROM bookings WHERE status = 'cancelled';\n-- 3\n```\n\n### Keys (primary & foreign)\n\nA **primary key** uniquely identifies a row. A **foreign key** is a column that stores another table’s primary key so rows can link later (you still do not JOIN in this lab).\n\n```text\n\\d bookings\n-- Primary key: id\n-- Foreign keys include show_id → shows(id), customer_id → customers(id)\n\n\\d seats\n-- Foreign key: venue_id → venues(id)\n```\n\nOr open the **Schema** / **ER Diagram** tabs: PK is marked on `id`; FK notes say `FK → shows` / `FK → venues`.\n\nInvestigation answers for Keys:\n\n| Field | Answer |\n| --- | --- |\n| Primary key on `bookings` | `id` |\n| `bookings.show_id` points at | `shows` |\n| `seats.venue_id` points at | `venues` |\n\n```sql\nSELECT runtime_min FROM movies WHERE title = 'Neon Express';\n-- 128\n```\n\nFill every **Investigation** field.\n\nSubmit checks Investigation against the seeded database.\n",
     "idLabel": "00",
     "theory": "",
     "schema": {
-      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
       "tables": [
         {
           "name": "venues",
@@ -67,7 +67,7 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "row_label",
@@ -113,12 +113,12 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "movie_id",
               "type": "TEXT",
-              "notes": "FK \u2192 movies"
+              "notes": "FK → movies"
             },
             {
               "name": "starts_at",
@@ -168,12 +168,12 @@
             {
               "name": "show_id",
               "type": "TEXT",
-              "notes": "FK \u2192 shows"
+              "notes": "FK → shows"
             },
             {
               "name": "customer_id",
               "type": "TEXT",
-              "notes": "FK \u2192 customers"
+              "notes": "FK → customers"
             },
             {
               "name": "status",
@@ -196,12 +196,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "seat_id",
               "type": "TEXT",
-              "notes": "FK \u2192 seats"
+              "notes": "FK → seats"
             }
           ]
         },
@@ -216,7 +216,7 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "Nullable \u2014 orphans exist"
+              "notes": "Nullable — orphans exist"
             },
             {
               "name": "amount_cents",
@@ -244,12 +244,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "payment_id",
               "type": "TEXT",
-              "notes": "FK \u2192 payments"
+              "notes": "FK → payments"
             },
             {
               "name": "amount_cents",

@@ -17,6 +17,16 @@ export const PILOT_LAB_IDS = [
   'git-01-first-commit-on-sprint-service',
   'api-00-say-it-in-http',
   'db-00-orient-in-the-booking-data',
+  'db-01-your-first-select',
+  'db-02-where-with-multiple-conditions',
+  'db-03-join-orders-to-customers',
+  'db-04-left-join-find-orphan-records',
+  'db-05-count-bookings-per-show',
+  'db-06-aggregations-daily-revenue',
+  'db-07-group-by-and-having',
+  'db-08-subquery-orders-above-average',
+  'db-09-window-functions-running-total',
+  'db-10-cte-readable-complex-query',
   'linux-00-first-shift-on-the-order-box',
   'docker-00-first-container-on-the-order-box',
   'docker-01-run-order-processor-in-a-container',
@@ -37,6 +47,46 @@ const PILOT_LAB_SET = new Set<string>(PILOT_LAB_IDS);
  * (e.g. Docker lab 01 needs B0 + B1; B0 only leads into lab 00).
  */
 const LAB_BLOG_PREREQS: Record<string, string[]> = {
+  'db-01-your-first-select': [
+    'related-tables-and-joins',
+    'sql-and-psql-basics',
+  ],
+  'db-02-where-with-multiple-conditions': [
+    'related-tables-and-joins',
+    'sql-and-psql-basics',
+  ],
+  'db-03-join-orders-to-customers': [
+    'related-tables-and-joins',
+    'sql-and-psql-basics',
+  ],
+  'db-04-left-join-find-orphan-records': [
+    'related-tables-and-joins',
+    'groups-aggregates-and-having',
+  ],
+  'db-05-count-bookings-per-show': [
+    'groups-aggregates-and-having',
+    'related-tables-and-joins',
+  ],
+  'db-06-aggregations-daily-revenue': [
+    'groups-aggregates-and-having',
+    'related-tables-and-joins',
+  ],
+  'db-07-group-by-and-having': [
+    'groups-aggregates-and-having',
+    'related-tables-and-joins',
+  ],
+  'db-08-subquery-orders-above-average': [
+    'windows-and-readable-sql',
+    'groups-aggregates-and-having',
+  ],
+  'db-09-window-functions-running-total': [
+    'windows-and-readable-sql',
+    'groups-aggregates-and-having',
+  ],
+  'db-10-cte-readable-complex-query': [
+    'careful-writes-and-transactions',
+    'windows-and-readable-sql',
+  ],
   'docker-00-first-container-on-the-order-box': [
     'what-a-container-really-is',
     'run-inspect-and-manage-containers',

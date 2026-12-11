@@ -130,6 +130,15 @@ async function seedManualCatalog(): Promise<void> {
     }
   }
 
+  // Clear numbers on kept rows before upsert so a pack renumber (id A→B with
+  // number N→N+1) cannot trip idx_challenges_number mid-loop when another
+  // kept row still holds the target number.
+  if (keepIds.size > 0) {
+    await pool.query(`UPDATE challenges SET number = NULL WHERE id = ANY($1::text[])`, [
+      [...keepIds],
+    ]);
+  }
+
   for (const row of byId.values()) {
     await upsertChallenge(row);
   }

@@ -913,14 +913,18 @@ function sanitizeLoginCommand(raw: string | null | undefined): string | null {
   return cmd;
 }
 
-function shellSingleQuote(s: string): string {
-  return `'${String(s).replace(/'/g, `'\\''`)}'`;
-}
-
 /**
  * Interactive login as learner. Optional loginCommand replaces the bare shell
  * (Databases labs drop into `psql` / sqlite so the right panel is the DB REPL).
  * Exit still respawns the same entrypoint.
+ *
+ * Ctrl+C notes:
+ * - Bare login shell: `set -m` so SIGINT hits the foreground job (e.g. sleep),
+ *   not this relaunch wrapper.
+ * - REPL loginCommand (psql): do NOT use `runuser -l … -c` — that login bash
+ *   swallows Ctrl+C and kills the whole kubectl exec ("Session terminated…
+ *   exit code 130"). Instead ignore INT in this wrapper, enable monitor mode
+ *   so the child gets a default SIGINT handler, and exec psql via `runuser -u`.
  */
 function shellExecArgs(
   ns: string,
@@ -929,13 +933,19 @@ function shellExecArgs(
 ): string[] {
   const notice = String(exitNotice || EXIT_NOTICE).replace(/'/g, '');
   const login = sanitizeLoginCommand(loginCommand);
-  const inner = login
-    ? `runuser -l ${LEARNER_USER} -c ${shellSingleQuote(login)}`
-    : `runuser -l ${LEARNER_USER}`;
-  const relaunch =
-    `while :; do if ${inner}; then `
-    + `printf '\\033[A\\033[2K\\r\\033[38;5;179m${notice}\\033[0m\\n'; `
-    + `else sleep 1; fi; done`;
+  const printNotice =
+    `printf '\\033[A\\033[2K\\r\\033[38;5;179m${notice}\\033[0m\\n'`;
+  let relaunch: string;
+  if (login) {
+    relaunch =
+      `trap '' INT TSTP; set -m; while :; do `
+      + `runuser -u ${LEARNER_USER} -- env TERM="$TERM" ${login}; `
+      + `${printNotice}; sleep 0.2; done`;
+  } else {
+    relaunch =
+      `set -m; while :; do if runuser -l ${LEARNER_USER}; then `
+      + `${printNotice}; else sleep 1; fi; done`;
+  }
   return ['exec', '-it', '-n', ns, BOX_POD, '-c', BOX_CONTAINER, '--', 'bash', '-c', relaunch];
 }
 

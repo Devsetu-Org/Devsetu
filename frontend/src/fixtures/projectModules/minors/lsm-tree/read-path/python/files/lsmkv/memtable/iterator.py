@@ -22,15 +22,25 @@ class Iterator:
         """Whether the iterator is positioned on an entry."""
         return self._node is not None
 
+    def _positioned(self) -> Node:
+        """Current node. Only call when valid() is true."""
+        node = self._node
+        if node is None:
+            raise RuntimeError("iterator is not positioned")
+        return node
+
     def key(self) -> bytes:
-        return self._node.key
+        return self._positioned().key
 
     def value(self) -> Optional[bytes]:
         """None for tombstones."""
-        return self._node.value
+        return self._positioned().value
 
     def kind(self) -> Kind:
-        return self._node.kind
+        kind = self._positioned().kind
+        if kind is None:
+            raise RuntimeError("iterator is not positioned")
+        return kind
 
     def seek_to_first(self) -> None:
         """Position on the smallest key."""
@@ -42,4 +52,4 @@ class Iterator:
 
     def next(self) -> None:
         """Move to the following key. Only call when valid()."""
-        self._node = self._node.next[0]
+        self._node = self._positioned().next[0]

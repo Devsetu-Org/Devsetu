@@ -41,6 +41,29 @@ const openTerminals = new Map<string, Set<OpenTerminal>>();
 
 const MOVED_NOTICE = 'This lab was opened in another tab, so this terminal was disconnected.';
 
+/**
+ * Spawn kubectl on a PTY so Ctrl+C is forwarded as bytes to the remote TTY.
+ * With ISIG left on, the local PTY turns Ctrl+C into SIGINT and kills kubectl
+ * ("Session terminated, killing shell… exit code 130") instead of cancelling
+ * the remote command (e.g. an unfinished psql line).
+ */
+function spawnKubectlPty(
+  cmd: { args: string[]; env: NodeJS.ProcessEnv },
+  size: { cols: number; rows: number },
+): IPty {
+  return pty.spawn('/bin/bash', [
+    '-c',
+    'stty -isig 2>/dev/null || true; exec "$0" "$@"',
+    'kubectl',
+    ...cmd.args,
+  ], {
+    name: 'xterm-256color',
+    cols: size.cols,
+    rows: size.rows,
+    env: { ...cmd.env, TERM: 'xterm-256color' },
+  });
+}
+
 // A finished lab is parked and its namespace handed to the next lab, so a shell
 // left open must not keep writing into it.
 terminalEventBus.on('session_end', ({ sessionId }: { sessionId?: string }) => {
@@ -406,12 +429,7 @@ async function startKafkaShell(
   const { pod } = kafkaBox.resolveShellPod(node);
   try {
     const cmd = await k8sCluster.controllerKubectlCommand(kafkaBox.shellExecArgs(ns, node));
-    child = pty.spawn('kubectl', cmd.args, {
-      name: 'xterm-256color',
-      cols,
-      rows,
-      env: { ...cmd.env, TERM: 'xterm-256color' },
-    });
+    child = spawnKubectlPty(cmd, { cols, rows });
   } catch (err: unknown) {
     return spawnFailed(ws, sessionId, err);
   }
@@ -432,12 +450,7 @@ async function startSparkShell(
   const { pod } = sparkBox.resolveShellPod(node);
   try {
     const cmd = await k8sCluster.controllerKubectlCommand(sparkBox.shellExecArgs(ns, node));
-    child = pty.spawn('kubectl', cmd.args, {
-      name: 'xterm-256color',
-      cols,
-      rows,
-      env: { ...cmd.env, TERM: 'xterm-256color' },
-    });
+    child = spawnKubectlPty(cmd, { cols, rows });
   } catch (err: unknown) {
     return spawnFailed(ws, sessionId, err);
   }
@@ -478,12 +491,7 @@ async function startBoxShell(
     const cmd = await k8sCluster.controllerKubectlCommand(
       linuxBox.shellExecArgs(ns, dbExit, loginCommand),
     );
-    child = pty.spawn('kubectl', cmd.args, {
-      name: 'xterm-256color',
-      cols,
-      rows,
-      env: { ...cmd.env, TERM: 'xterm-256color' },
-    });
+    child = spawnKubectlPty(cmd, { cols, rows });
   } catch (err: unknown) {
     return spawnFailed(ws, sessionId, err);
   }

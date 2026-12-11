@@ -10,6 +10,7 @@ export interface CodeLabEarlierStep {
   label: string;
   persistId: string;
   ownedFiles: string[];
+  carryInto: string[];
   stubMarkers: string[];
 }
 
@@ -25,17 +26,6 @@ function looksLikeStub(source: string, stubMarkers: string[]): boolean {
   return stubMarkers.some((marker) => source.includes(marker));
 }
 
-function ownedReady(
-  saved: Record<string, string> | null,
-  step: Pick<CodeLabEarlierStep, 'ownedFiles' | 'stubMarkers'>,
-): boolean {
-  if (!saved) return false;
-  return step.ownedFiles.every((path) => {
-    const source = saved[path];
-    return typeof source === 'string' && !looksLikeStub(source, step.stubMarkers);
-  });
-}
-
 export function resolveEarlierCodeLabSteps(
   challengeId: string,
   language: string,
@@ -45,32 +35,49 @@ export function resolveEarlierCodeLabSteps(
     label: step.label,
     persistId: codeLabPersistId(step.challengeId, language),
     ownedFiles: step.ownedFiles,
+    carryInto: step.carryInto,
     stubMarkers: step.stubMarkers,
   }));
 }
 
 /**
- * A prior lab is finished when the catalog marks it solved, or when every
- * owned file is saved locally without its stub markers.
+ * A prior lab unlocks the next one only after an accepted submit.
+ * Local edits stay on that lab until the grader records it solved.
  */
 export function earlierStepFinished(
   step: CodeLabEarlierStep,
   solvedIds: ReadonlySet<string>,
-  readSaved: (persistId: string) => Record<string, string> | null = readSavedFiles,
 ): boolean {
-  if (solvedIds.has(step.challengeId)) return true;
-  return ownedReady(readSaved(step.persistId), step);
+  return solvedIds.has(step.challengeId);
 }
 
 /**
- * Builds this lab's starting files from earlier learner work. Finished steps
- * contribute their latest non-stub owned files when present; otherwise the
- * planted reference in `starter` stays. Unfinished steps leave the gate open.
+ * This lab's files, with carried paths taken from the plan. Steps that only
+ * lock progress are not in the plan's carry lists, so their planted files stay.
+ */
+export function mergeCarriedFiles(
+  base: Record<string, string>,
+  plan: CodeLabCarryPlan,
+): Record<string, string> {
+  const next = { ...base };
+  for (const step of [...plan.fromLearner, ...plan.fromReference]) {
+    for (const path of step.ownedFiles) {
+      if (path in plan.files) next[path] = plan.files[path];
+    }
+  }
+  return next;
+}
+
+/**
+ * Finished steps that name this lab in `carryInto` contribute their latest
+ * non-stub owned files. Every earlier step that is not accepted leaves the
+ * gate open, whether or not its files carry.
  */
 export function planCodeLabCarry(
   starter: Record<string, string>,
   earlier: CodeLabEarlierStep[],
   solvedIds: ReadonlySet<string>,
+  currentChallengeId: string,
   readSaved: (persistId: string) => Record<string, string> | null = readSavedFiles,
 ): CodeLabCarryPlan {
   const files = { ...starter };
@@ -79,10 +86,11 @@ export function planCodeLabCarry(
   const unfinished: CodeLabEarlierStep[] = [];
 
   for (const step of earlier) {
-    if (!earlierStepFinished(step, solvedIds, readSaved)) {
+    if (!earlierStepFinished(step, solvedIds)) {
       unfinished.push(step);
       continue;
     }
+    if (!step.carryInto.includes(currentChallengeId)) continue;
     const saved = readSaved(step.persistId);
     let carried = false;
     for (const path of step.ownedFiles) {

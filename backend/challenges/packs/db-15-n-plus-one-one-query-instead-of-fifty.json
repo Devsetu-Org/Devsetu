@@ -1,14 +1,14 @@
 {
-  "id": "db-12-add-an-index-speed-up-search",
-  "number": 631,
+  "id": "db-15-n-plus-one-one-query-instead-of-fifty",
+  "number": 634,
   "finalized": true,
-  "title": "Find Why the Seat Map Is Slow",
-  "description": "**SITUATION:**\n\nThe seat-map query for a busy show \u2014 which seats are already taken \u2014 feels slow. Before you guess, ask the database what it is doing.\n\n**EXPLAIN QUERY PLAN** (and friends) show whether a query walks a whole table or uses an index. For show `show_galaxy_fri_1930`, the path usually joins bookings to `booking_seats`. If `booking_seats` is scanned end-to-end, add an index that matches how you look up seats by booking (typically `booking_seats(booking_id)`).\n\nWrite what you saw in `~/answers/plan.txt`, put the DDL in `~/answers/index.sql`, and apply the index. Result rows for the seat map must stay the same \u2014 only the plan changes.\n\n**YOUR TASK:**\n\n1. Explain the seat-map access path for `show_galaxy_fri_1930`; record the slow step in `~/answers/plan.txt`.\n2. Add an index that helps `booking_seats` lookups; save and apply `~/answers/index.sql`.\n3. Keep seat-map results identical.\n",
-  "difficulty": "L2",
+  "title": "Add a Convenience Fee to Bookings",
+  "description": "**SITUATION:**\n\nProduct adds a **convenience fee** on every booking. Existing rows must keep working: add `convenience_fee_cents` to `bookings` as NOT NULL with default `0` so old reads do not break. Then set fee `1500` on booking `book_ria_ok` only — leave every other booking at the default.\n\nThis is a small **schema change** plus a targeted backfill. You are not doing expand/migrate/contract yet (that comes later when the service is live under load); here the lab database can take a straightforward `ALTER TABLE`.\n\nSave under `~/answers/migration.sql` and apply it.\n\n**YOUR TASK:**\n\n1. Add `bookings.convenience_fee_cents INTEGER NOT NULL DEFAULT 0`.\n2. Set `convenience_fee_cents = 1500` on `book_ria_ok` only.\n3. Leave other bookings at `0`.\n",
+  "difficulty": "L1",
   "tags": [
-    "l2",
+    "l1",
     "sql",
-    "explain",
+    "schema",
     "showspot",
     "databases",
     "postgres",
@@ -22,17 +22,17 @@
   },
   "problemStatement": {
     "hints": [
-      "Run EXPLAIN QUERY PLAN on a bookings\u2192booking_seats query for the show.",
-      "CREATE INDEX on booking_seats(booking_id) (or equivalent).",
-      "Save plan notes and DDL; apply the index on ShowSpot."
+      "ALTER TABLE bookings ADD COLUMN convenience_fee_cents INTEGER NOT NULL DEFAULT 0;",
+      "UPDATE only `book_ria_ok`.",
+      "Save to `~/answers/migration.sql` and apply against the ShowSpot Postgres database."
     ],
-    "overview": "EXPLAIN the seat-map query and index booking_seats for selective lookups.",
-    "brief": "Diagnose seat-map plan; index booking_seats.",
-    "solution": "# Solution \u2014 Find Why the Seat Map Is Slow\n\nRun `EXPLAIN (ANALYZE, BUFFERS)` on the seat-map query. Add an index that matches the join/filter (often on `booking_seats(booking_id)` / show linkage via bookings). Re-EXPLAIN to confirm an index scan.\n",
-    "idLabel": "12",
+    "overview": "Add convenience_fee_cents with default 0; set one booking to 1500.",
+    "brief": "ALTER bookings add convenience fee column and targeted UPDATE.",
+    "solution": "# Solution — Add a Convenience Fee to Bookings\n\n```sql\nALTER TABLE bookings\n  ADD COLUMN convenience_fee_cents INTEGER NOT NULL DEFAULT 0;\n\nUPDATE bookings\nSET convenience_fee_cents = <fee>\nWHERE id = '<named_booking>';\n```\n",
+    "idLabel": "15",
     "theory": "",
     "schema": {
-      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
       "tables": [
         {
           "name": "venues",
@@ -64,7 +64,7 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "row_label",
@@ -110,12 +110,12 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "movie_id",
               "type": "TEXT",
-              "notes": "FK \u2192 movies"
+              "notes": "FK → movies"
             },
             {
               "name": "starts_at",
@@ -165,12 +165,12 @@
             {
               "name": "show_id",
               "type": "TEXT",
-              "notes": "FK \u2192 shows"
+              "notes": "FK → shows"
             },
             {
               "name": "customer_id",
               "type": "TEXT",
-              "notes": "FK \u2192 customers"
+              "notes": "FK → customers"
             },
             {
               "name": "status",
@@ -193,12 +193,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "seat_id",
               "type": "TEXT",
-              "notes": "FK \u2192 seats"
+              "notes": "FK → seats"
             }
           ]
         },
@@ -213,7 +213,7 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "Nullable \u2014 orphans exist"
+              "notes": "Nullable — orphans exist"
             },
             {
               "name": "amount_cents",
@@ -241,12 +241,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "payment_id",
               "type": "TEXT",
-              "notes": "FK \u2192 payments"
+              "notes": "FK → payments"
             },
             {
               "name": "amount_cents",

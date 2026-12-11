@@ -1,13 +1,21 @@
 'use strict';
 
 const { v4: uuidv4 } = require('uuid');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
 const pool = require('../db/pool');
 const k8s = require('./k8sCluster');
 const loader = require('../challenges/loader');
 const linuxBox = require('./linuxBox');
 const kafkaBox = require('./kafkaBox');
 const sparkBox = require('./sparkBox');
-const { isBoxLabType, isKafkaLabType, isSparkLabType } = require('../challenges/labTypes');
+const { isBoxLabType, isKafkaLabType, isSparkLabType, labPackDir } = require('../challenges/labTypes');
+const { sanitizeOwner } = require('./workspaceStore');
+
+/** Labs whose only deliverable is the Investigation form — no machine. */
+const FORM_ONLY_CHALLENGES = new Set(['db-opt-01-er-model-quickcart']);
 
 export type K8sGradeResult = {
   passed: boolean;
@@ -64,9 +72,13 @@ async function gradeK8sSession(
         ? sparkBox.scriptEnv(ns)
         : undefined;
   const result = await k8s.runChallengeScript(ns, challengeId, script, { timeoutMs, env });
-  const stdout = (result.stdout || '').trim();
-  const stderr = (result.stderr || '').trim();
-  const passed = result.code === 0;
+  return summarizeGrade(result.code ?? 1, result.stdout || '', result.stderr || '');
+}
+
+function summarizeGrade(code: number, stdoutRaw: string, stderrRaw: string): K8sGradeResult {
+  const stdout = (stdoutRaw || '').trim();
+  const stderr = (stderrRaw || '').trim();
+  const passed = code === 0;
   const firstLine = (text: string, tag: string): string => {
     const match = text.split('\n').map((line) => line.trim()).find((line) => new RegExp(`^${tag}:`, 'i').test(line));
     return match || '';
@@ -77,9 +89,130 @@ async function gradeK8sSession(
       || firstLine(stdout, 'fail')
       || stderr.split('\n').filter(Boolean).pop()
       || stdout.split('\n').filter(Boolean).pop()
-      || `grade exited ${result.code}`;
-
+      || `grade exited ${code}`;
   return { passed, message, stdout, stderr };
+}
+
+function formOnlyError(status: number, message: string): Error & { status: number } {
+  return Object.assign(new Error(message), { status });
+}
+
+/**
+ * Grade an Investigation-only lab from the submitted form. No cluster and no machine.
+ */
+async function gradeFormInvestigation(
+  challengeId: string,
+  userId: string,
+  investigation: Record<string, unknown>,
+): Promise<K8sGradeResult & { submission: K8sSubmissionRecord }> {
+  if (!FORM_ONLY_CHALLENGES.has(challengeId)) {
+    throw formOnlyError(400, 'This lab is graded on its machine.');
+  }
+  const scriptPath = path.join(labPackDir(challengeId), 'grade.sh');
+  if (!fs.existsSync(scriptPath)) {
+    throw formOnlyError(500, 'grade script missing');
+  }
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inv-'));
+  try {
+    for (const [key, value] of Object.entries(investigation)) {
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(key)) continue;
+      const text = String(value ?? '').replace(/\0/g, '').slice(0, 8000);
+      fs.writeFileSync(path.join(dir, key), text, { mode: 0o600 });
+    }
+    const result = await runLocalGrade(scriptPath, dir, challengeId);
+    const grade = summarizeGrade(result.code, result.stdout, result.stderr);
+    const submission = await recordFormSubmission(challengeId, userId, grade);
+    return { ...grade, submission };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function runLocalGrade(
+  scriptPath: string,
+  answersDir: string,
+  challengeId: string,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('bash', [scriptPath], {
+      cwd: path.dirname(scriptPath),
+      env: {
+        ...process.env,
+        ANSWERS_DIR: answersDir,
+        CHALLENGE_ID: challengeId,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(formOnlyError(504, 'grade timed out'));
+    }, 20_000);
+    child.stdout.on('data', (d: Buffer) => { stdout += d.toString(); });
+    child.stderr.on('data', (d: Buffer) => { stderr += d.toString(); });
+    child.on('error', (err: Error) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code: number | null) => {
+      clearTimeout(timer);
+      resolve({ code: code ?? 1, stdout, stderr });
+    });
+  });
+}
+
+async function recordFormSubmission(
+  challengeId: string,
+  userId: string,
+  grade: K8sGradeResult,
+): Promise<K8sSubmissionRecord> {
+  const jobId = uuidv4();
+  const now = Date.now();
+  const owner = sanitizeOwner(userId);
+  const gradePayload = {
+    passed: grade.passed,
+    kind: 'investigation',
+    summary: grade.message,
+    stdout: grade.stdout,
+    stderr: grade.stderr,
+    gradedAt: now,
+  };
+  const name = `inv-${jobId.slice(0, 8)}`;
+  await pool.query(
+    `INSERT INTO submissions
+       (id, session_id, challenge_id, user_id, mode, k8s_name, status,
+        entrypoint, input_path, output_path, report_path, results_path, app_prefix,
+        manifest_key, platform_job, error, logs, grade_status, grade_result, graded_at,
+        submitted_at, updated_at, finished_at)
+     VALUES ($1,NULL,$2,$3,'submit',$4,'succeeded',$5,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,$6,$7,$8,$9,$9,$9,$9)`,
+    [
+      jobId,
+      challengeId,
+      owner,
+      name,
+      'investigation',
+      JSON.stringify([grade.message]),
+      grade.passed ? 'passed' : 'failed',
+      JSON.stringify(gradePayload),
+      now,
+    ],
+  );
+  return {
+    id: jobId,
+    sessionId: '',
+    challengeId,
+    name,
+    status: 'succeeded',
+    gradeStatus: grade.passed ? 'passed' : 'failed',
+    passed: grade.passed,
+    message: grade.message,
+    stdout: grade.stdout,
+    stderr: grade.stderr,
+    submittedAt: now,
+    gradedAt: now,
+  };
 }
 
 async function recordK8sSubmission(
@@ -190,7 +323,7 @@ async function listK8sSubmissionsForChallenge(
     `SELECT * FROM submissions
        WHERE challenge_id = $1
          AND mode = 'submit'
-         AND entrypoint = 'kubernetes'
+         AND entrypoint IN ('kubernetes', 'investigation')
          AND (
            user_id = $2
            OR user_id = $3
@@ -207,6 +340,7 @@ async function listK8sSubmissionsForChallenge(
 
 module.exports = {
   gradeK8sSession,
+  gradeFormInvestigation,
   recordK8sSubmission,
   listK8sSubmissionsForSession,
   listK8sSubmissionsForChallenge,

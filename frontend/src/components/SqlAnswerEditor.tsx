@@ -1,29 +1,38 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import MonacoEditor, { loader } from '@monaco-editor/react';
 import type { editor as MonacoEditorNS } from 'monaco-editor';
 import type * as Monaco from 'monaco-editor';
-import { readK8sFile, saveK8sFile } from '../services/workspaceApi';
+import { saveK8sFile } from '../services/workspaceApi';
 
 loader.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs' } });
 
 const THEME_NAME = 'devlabs-sql-dark';
 const DEFAULT_ANSWER_PATH = 'answers/query.sql';
-const AUTOSAVE_MS = 800;
+const AUTOSAVE_MS = 400;
+const MACHINE_SYNC_MS = 600;
+const STORAGE_PREFIX = 'devlabs-sql-scratch:';
 
-const QUERY_STARTER = `-- Lab database is already open in the Terminal tab (psql).
--- Try there first:
---   \\dt
---   \\d bookings
---   SELECT * FROM bookings LIMIT 5;
---
--- Write your final query below. It autosaves to ~/answers/query.sql.
--- Submit runs that file.
+const QUERY_STARTER = `-- Write your final query below.
+-- This editor is a local scratch pad — it is not a file on the lab machine.
+-- Try ideas in the Terminal (psql); Submit grades what is in this tab.
 
 `;
 
-const SCHEMA_STARTER = `-- Empty public schema — write CREATE TABLE DDL below.
--- Apply with:  psql -f ~/answers/schema.sql
--- Submit re-runs this file on a clean schema.
+const SCHEMA_STARTER = `-- Write CREATE TABLE DDL below.
+-- This editor is a local scratch pad — Submit applies what is here.
+
+`;
+
+const WRITES_STARTER = `-- Write your UPDATE statements below.
+-- This editor is a local scratch pad — Submit applies what is here.
 
 `;
 
@@ -50,171 +59,262 @@ function defineTheme(monaco: typeof Monaco): void {
   });
 }
 
-export interface SqlAnswerEditorProps {
-  sessionId: string;
-  labReady: boolean;
-  /** Primary answer file (default answers/query.sql). */
-  primaryPath?: string;
-  /** Second answer file for labs that need two queries (e.g. payments + seats). */
-  secondPath?: string | null;
+function storageKey(challengeId: string, path: string): string {
+  return `${STORAGE_PREFIX}${challengeId}:${path}`;
 }
 
-type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+function readLocal(challengeId: string, path: string, fallback: string): string {
+  if (!challengeId || typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(storageKey(challengeId, path));
+    if (raw != null) return raw;
+  } catch {
+    /* private mode / quota */
+  }
+  return fallback;
+}
+
+function writeLocal(challengeId: string, path: string, content: string): void {
+  if (!challengeId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(storageKey(challengeId, path), content);
+  } catch {
+    /* ignore */
+  }
+}
 
 function starterFor(path: string): string {
   if (path.endsWith('schema.sql')) return SCHEMA_STARTER;
+  if (path.endsWith('writes.sql')) return WRITES_STARTER;
   return QUERY_STARTER;
 }
 
-export default function SqlAnswerEditor({
-  sessionId,
-  labReady,
-  primaryPath = DEFAULT_ANSWER_PATH,
-  secondPath = null,
-}: SqlAnswerEditorProps): JSX.Element {
-  const [activePath, setActivePath] = useState(primaryPath);
-  const [buffers, setBuffers] = useState<Record<string, string>>({
-    [primaryPath]: starterFor(primaryPath),
-  });
-  const [saveState, setSaveState] = useState<SaveState>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const loadedRef = useRef(false);
-  const timerRef = useRef<number | null>(null);
-  const editorRef = useRef<MonacoEditorNS.IStandaloneCodeEditor | null>(null);
+function labelFor(path: string): string {
+  return path.split('/').pop() || path;
+}
 
-  const paths = secondPath ? [primaryPath, secondPath] : [primaryPath];
+export interface SqlAnswerEditorProps {
+  challengeId: string;
+  sessionId: string;
+  labReady: boolean;
+  /** Logical answer name used at Submit (default answers/query.sql). */
+  primaryPath?: string;
+  /** Second answer for labs that need two queries. */
+  secondPath?: string | null;
+}
 
-  useEffect(() => {
-    if (!labReady || !sessionId || loadedRef.current) return;
-    let cancelled = false;
-    loadedRef.current = true;
-    void (async () => {
-      const next: Record<string, string> = { [primaryPath]: starterFor(primaryPath) };
+export type SqlAnswerEditorHandle = {
+  /** Push scratch buffers to the lab machine so grade.sh can read them. */
+  flushToMachine: () => Promise<void>;
+};
+
+type SaveState = 'idle' | 'saved' | 'syncing' | 'synced' | 'error';
+
+const SqlAnswerEditor = forwardRef<SqlAnswerEditorHandle, SqlAnswerEditorProps>(
+  function SqlAnswerEditor(
+    {
+      challengeId,
+      sessionId,
+      labReady,
+      primaryPath = DEFAULT_ANSWER_PATH,
+      secondPath = null,
+    },
+    ref,
+  ): JSX.Element {
+    const paths = useMemo(
+      () => (secondPath ? [primaryPath, secondPath] : [primaryPath]),
+      [primaryPath, secondPath],
+    );
+
+    const initialBuffers = useCallback((): Record<string, string> => {
+      const next: Record<string, string> = {};
       for (const path of paths) {
-        try {
-          const content = await readK8sFile(sessionId, path);
-          if (content.trim()) next[path] = content;
-          else if (path !== primaryPath) next[path] = '-- Second query\n\n';
-        } catch {
-          if (path !== primaryPath) next[path] = '-- Second query\n\n';
-        }
+        const fallback = path === primaryPath ? starterFor(path) : '-- Second query\n\n';
+        next[path] = readLocal(challengeId, path, fallback);
       }
-      if (!cancelled) setBuffers(next);
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when ready
-  }, [labReady, sessionId, secondPath, primaryPath]);
+      return next;
+    }, [challengeId, paths, primaryPath]);
 
-  const persist = useCallback(
-    async (path: string, content: string) => {
-      if (!labReady || !sessionId) return;
-      setSaveState('saving');
+    const [activePath, setActivePath] = useState(primaryPath);
+    const [buffers, setBuffers] = useState<Record<string, string>>(() => initialBuffers());
+    const [saveState, setSaveState] = useState<SaveState>('idle');
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const buffersRef = useRef(buffers);
+    const localTimerRef = useRef<number | null>(null);
+    const syncTimerRef = useRef<number | null>(null);
+    const editorRef = useRef<MonacoEditorNS.IStandaloneCodeEditor | null>(null);
+    const challengeRef = useRef(challengeId);
+    const syncedSessionRef = useRef<string | null>(null);
+
+    buffersRef.current = buffers;
+
+    // Reload scratch when the lab (or answer files) change — never from the machine.
+    useEffect(() => {
+      challengeRef.current = challengeId;
+      syncedSessionRef.current = null;
+      setActivePath(primaryPath);
+      setBuffers(initialBuffers());
+      setSaveState('idle');
+      setSaveError(null);
+    }, [challengeId, primaryPath, secondPath, initialBuffers]);
+
+    const syncToMachine = useCallback(async () => {
+      if (!labReady || !sessionId || sessionId.startsWith('pending-')) return;
+      setSaveState('syncing');
       setSaveError(null);
       try {
-        await saveK8sFile(sessionId, path, content);
-        setSaveState('saved');
+        const current = buffersRef.current;
+        for (const path of paths) {
+          await saveK8sFile(sessionId, path, current[path] ?? '');
+        }
+        setSaveState('synced');
       } catch (e) {
         setSaveState('error');
-        setSaveError(e instanceof Error ? e.message : 'Could not save');
+        setSaveError(e instanceof Error ? e.message : 'Could not sync for Submit');
+        throw e;
       }
-    },
-    [labReady, sessionId],
-  );
+    }, [labReady, sessionId, paths]);
 
-  const scheduleSave = useCallback(
-    (path: string, content: string) => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => {
-        void persist(path, content);
-      }, AUTOSAVE_MS);
-    },
-    [persist],
-  );
+    useImperativeHandle(
+      ref,
+      () => ({
+        flushToMachine: async () => {
+          if (localTimerRef.current) {
+            window.clearTimeout(localTimerRef.current);
+            localTimerRef.current = null;
+          }
+          if (syncTimerRef.current) {
+            window.clearTimeout(syncTimerRef.current);
+            syncTimerRef.current = null;
+          }
+          // Persist latest buffer locally first.
+          const current = buffersRef.current;
+          for (const path of paths) {
+            writeLocal(challengeRef.current, path, current[path] ?? '');
+          }
+          await syncToMachine();
+        },
+      }),
+      [paths, syncToMachine],
+    );
 
-  useEffect(
-    () => () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-    },
-    [],
-  );
+    const scheduleLocalSave = useCallback(
+      (path: string, content: string) => {
+        if (localTimerRef.current) window.clearTimeout(localTimerRef.current);
+        localTimerRef.current = window.setTimeout(() => {
+          writeLocal(challengeRef.current, path, content);
+          setSaveState((prev) => (prev === 'syncing' ? prev : 'saved'));
+        }, AUTOSAVE_MS);
+      },
+      [],
+    );
 
-  function handleChange(value: string | undefined): void {
-    const content = value ?? '';
-    setBuffers((prev) => ({ ...prev, [activePath]: content }));
-    scheduleSave(activePath, content);
-  }
+    const scheduleMachineSync = useCallback(() => {
+      if (!labReady) return;
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = window.setTimeout(() => {
+        void syncToMachine().catch(() => undefined);
+      }, MACHINE_SYNC_MS);
+    }, [labReady, syncToMachine]);
 
-  function handleMount(editor: MonacoEditorNS.IStandaloneCodeEditor, monaco: typeof Monaco): void {
-    editorRef.current = editor;
-    defineTheme(monaco);
-    monaco.editor.setTheme(THEME_NAME);
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      void persist(activePath, buffers[activePath] ?? '');
-    });
-  }
+    // When the machine comes up, push current scratch once (do not pull/overwrite).
+    useEffect(() => {
+      if (!labReady || !sessionId || sessionId.startsWith('pending-')) return;
+      if (syncedSessionRef.current === sessionId) return;
+      syncedSessionRef.current = sessionId;
+      void syncToMachine().catch(() => {
+        syncedSessionRef.current = null;
+      });
+    }, [labReady, sessionId, syncToMachine]);
 
-  const statusLabel =
-    !labReady
-      ? 'Waiting for machine…'
-      : saveState === 'saving'
-        ? 'Saving…'
-        : saveState === 'saved'
-          ? `Saved · ~/${activePath}`
-          : saveState === 'error'
-            ? saveError || 'Save failed'
-            : `~/${activePath}`;
+    useEffect(
+      () => () => {
+        if (localTimerRef.current) window.clearTimeout(localTimerRef.current);
+        if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+      },
+      [],
+    );
 
-  return (
-    <div className="sql-answer-editor">
-      <div className="sql-answer-editor-bar">
-        <div className="sql-answer-editor-tabs" role="tablist" aria-label="SQL answer files">
-          {paths.map((path) => (
-            <button
-              key={path}
-              type="button"
-              role="tab"
-              aria-selected={activePath === path}
-              className={`sql-answer-editor-tab${activePath === path ? ' active' : ''}`}
-              onClick={() => setActivePath(path)}
-            >
-              {path.split('/').pop()}
-            </button>
-          ))}
+    function handleChange(value: string | undefined): void {
+      const content = value ?? '';
+      setBuffers((prev) => ({ ...prev, [activePath]: content }));
+      scheduleLocalSave(activePath, content);
+      scheduleMachineSync();
+    }
+
+    function handleMount(editor: MonacoEditorNS.IStandaloneCodeEditor, monaco: typeof Monaco): void {
+      editorRef.current = editor;
+      defineTheme(monaco);
+      monaco.editor.setTheme(THEME_NAME);
+      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+        const content = buffersRef.current[activePath] ?? '';
+        writeLocal(challengeRef.current, activePath, content);
+        setSaveState('saved');
+        if (labReady) void syncToMachine().catch(() => undefined);
+      });
+    }
+
+    const statusLabel =
+      saveState === 'error'
+        ? saveError || 'Save failed'
+        : saveState === 'syncing'
+          ? 'Saving…'
+          : saveState === 'synced' || saveState === 'saved'
+            ? 'Saved'
+            : '';
+
+    return (
+      <div className="sql-answer-editor">
+        <div className="sql-answer-editor-bar">
+          <div className="sql-answer-editor-tabs" role="tablist" aria-label="SQL answer files">
+            {paths.map((path) => (
+              <button
+                key={path}
+                type="button"
+                role="tab"
+                aria-selected={activePath === path}
+                className={`sql-answer-editor-tab${activePath === path ? ' active' : ''}`}
+                onClick={() => setActivePath(path)}
+              >
+                {labelFor(path)}
+              </button>
+            ))}
+          </div>
+          <span
+            className={`sql-answer-editor-status${saveState === 'error' ? ' is-error' : ''}`}
+            title={statusLabel}
+          >
+            {statusLabel}
+          </span>
         </div>
-        <span
-          className={`sql-answer-editor-status${saveState === 'error' ? ' is-error' : ''}`}
-          title={statusLabel}
-        >
-          {statusLabel}
-        </span>
+        <div className="sql-answer-editor-body">
+          <MonacoEditor
+            key={`${challengeId}:${activePath}`}
+            language="sql"
+            theme={THEME_NAME}
+            value={buffers[activePath] ?? ''}
+            onChange={handleChange}
+            onMount={handleMount}
+            options={{
+              fontSize: 13,
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              wordWrap: 'on',
+              lineNumbers: 'on',
+              renderLineHighlight: 'line',
+              padding: { top: 12, bottom: 12 },
+              automaticLayout: true,
+              tabSize: 2,
+            }}
+          />
+        </div>
       </div>
-      <div className="sql-answer-editor-body">
-        <MonacoEditor
-          key={activePath}
-          language="sql"
-          theme={THEME_NAME}
-          value={buffers[activePath] ?? ''}
-          onChange={handleChange}
-          onMount={handleMount}
-          options={{
-            fontSize: 13,
-            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-            minimap: { enabled: false },
-            scrollBeyondLastLine: false,
-            wordWrap: 'on',
-            lineNumbers: 'on',
-            renderLineHighlight: 'line',
-            padding: { top: 12, bottom: 12 },
-            automaticLayout: true,
-            tabSize: 2,
-          }}
-        />
-      </div>
-    </div>
-  );
-}
+    );
+  },
+);
+
+export default SqlAnswerEditor;
 
 /** Linux Databases SQL fluency labs (db-* packs). ER-only optional labs stay Investigation + file. */
 export function isSqlFluencyLab(
@@ -225,11 +325,14 @@ export function isSqlFluencyLab(
   if (String(challenge.category || '').toLowerCase() !== 'databases') return false;
   const id = String(challenge.id || '');
   if (id === 'db-opt-01-er-model-quickcart') return false;
+  // Orientation is Investigation-only — explore in psql, no SQL answer file.
+  if (id === 'db-00-orient-in-the-booking-data') return false;
   return id.startsWith('db-');
 }
 
-/** Primary SQL answer path for the SQL tab (DDL labs use schema.sql). */
+/** Logical primary answer name for the SQL tab (DDL / write labs use other files). */
 export function sqlAnswerPrimaryPath(challengeId: string): string {
   if (challengeId === 'db-opt-02-ddl-quickcart') return 'answers/schema.sql';
+  if (challengeId === 'db-10-cte-readable-complex-query') return 'answers/writes.sql';
   return DEFAULT_ANSWER_PATH;
 }

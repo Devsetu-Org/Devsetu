@@ -339,6 +339,33 @@ export async function saveLabProgress(sessionId: string): Promise<LabProgressSta
   return asProgress(data);
 }
 
+/** Investigation-only labs: grade the form. No machine session. */
+export async function gradeInvestigationForm(
+  challengeId: string,
+  investigation: Record<string, string>,
+): Promise<{
+  passed: boolean;
+  message: string;
+  stdout: string;
+  stderr: string;
+  submissionId?: string;
+  submission?: K8sSubmissionRecord;
+}> {
+  const { data } = await axios.post(
+    `/api/challenges/${encodeURIComponent(challengeId)}/grade-investigation`,
+    { investigation },
+    { headers: getAuthHeader() },
+  );
+  return data as {
+    passed: boolean;
+    message: string;
+    stdout: string;
+    stderr: string;
+    submissionId?: string;
+    submission?: K8sSubmissionRecord;
+  };
+}
+
 export async function gradeK8sSession(
   sessionId: string,
   investigation?: Record<string, string>,

@@ -75,7 +75,7 @@ The chaptered builds are in `frontend/src/fixtures/projectModules/`. They stay c
 
 | Project | What the chapters build |
 | --- | --- |
-| LSM tree | A log-structured merge engine. Go, Python, and C++. |
+| LSM tree | A log-structured merge engine in Python. |
 | B-tree | A B+ tree storage engine in Go: pager, tree, write-ahead log, buffer pool. |
 | Query engine | A small SQL engine in Go: lexer, parser, catalog, and executor. |
 | Cinder | A key-value store, planned as a major. `status` is `planned` in `frontend/src/constants/projects.ts`. |

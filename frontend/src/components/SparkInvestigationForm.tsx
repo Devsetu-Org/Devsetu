@@ -32,6 +32,11 @@ export type SparkInvestigationSpec = {
    * Submit still grades via answers/* files.
    */
   primary?: boolean;
+  /**
+   * Linux lab whose only work is this form. No terminal and no Start machine.
+   * Submit grades the answers on the backend.
+   */
+  formOnly?: boolean;
   /** Toolbar tab label when primary (default Investigation). */
   tabLabel?: string;
 };
@@ -3160,26 +3165,27 @@ const HTTP_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
 
 const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
   'db-opt-01-er-model-quickcart': {
+    formOnly: true,
     intro:
-      'QuickCart has no schema yet. Name the entities, pick modelling choices, and sketch relationships below. Incomplete Investigation fails on Submit.',
+      'Maple Library has no schema yet. Name at most five entities, pick the modelling choices, and sketch the one-to-many links. Incomplete Investigation fails on Submit.',
     steps: [
       {
         id: 'entities',
         title: 'Entities',
-        blurb: 'List the tables / entity names your model needs (comma-separated is fine).',
+        blurb: 'Comma-separated table names. The notebook needs four. Five is the ceiling.',
         fieldKeys: ['entitiesList'],
       },
       {
         id: 'choices',
         title: 'Modelling choices',
         blurb:
-          'Pick the shape that keeps history and many-to-many relationships honest — same ideas you will turn into DDL next.',
-        fieldKeys: ['addressModel', 'priceHistory', 'cartManyProducts'],
+          'Three small decisions: what becomes its own table, and what stays a column.',
+        fieldKeys: ['authorModel', 'loanModel', 'emailModel'],
       },
       {
         id: 'relationships',
         title: 'Relationships',
-        blurb: 'Short ER note: primary keys and 1:1 / 1:N / N:M links (words are enough).',
+        blurb: 'Short ER note: primary keys and the one-to-many links (words are enough).',
         fieldKeys: ['modelNotes'],
       },
     ],
@@ -3187,51 +3193,51 @@ const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
       {
         section: 'Entities',
         key: 'entitiesList',
-        label: 'Entity / table names for QuickCart',
-        hint: 'e.g. customers, addresses, categories, products, product_prices, carts, cart_items, orders, order_items, payments, refunds, warehouses, inventory',
+        label: 'Entity / table names for Maple Library',
+        hint: 'Comma-separated. Stop at the nouns in the requirements — at most 5.',
         multiline: true,
-        rows: 3,
+        rows: 2,
       },
       {
         section: 'Modelling choices',
-        key: 'addressModel',
-        label: 'How should multiple delivery addresses per customer be stored?',
-        hint: 'One customer can have many addresses.',
+        key: 'authorModel',
+        label: 'Each book has one author, and one author writes many books. Where does the author live?',
+        hint: 'One-to-many: the foreign key sits on the “many” side.',
         options: [
-          { id: 'addresses_fk', label: 'Separate addresses table with customer_id FK' },
-          { id: 'columns_on_customer', label: 'address_1 / address_2 columns on customers' },
-          { id: 'json_blob', label: 'One JSON blob column on customers' },
+          { id: 'authors_fk', label: 'Separate authors table; books.author_id references it' },
+          { id: 'author_column', label: 'Type the author name on every book row' },
+          { id: 'author_list', label: 'A JSON list of author names on the book' },
         ],
       },
       {
         section: 'Modelling choices',
-        key: 'priceHistory',
-        label: 'When a product price changes, how do past orders keep what was charged?',
-        hint: 'Catalog price tomorrow must not rewrite yesterday’s receipt.',
+        key: 'loanModel',
+        label: 'A loan has its own due date. A member and a book each have many loans over time. Where does a loan live?',
+        hint: 'The loan is its own fact, not a note on the book.',
         options: [
-          { id: 'line_price', label: 'Store the charged price on each order line' },
-          { id: 'always_join_product', label: 'Always join to today’s product.price' },
-          { id: 'update_old_orders', label: 'Update old order rows when the catalog price changes' },
+          { id: 'loans_table', label: 'A loans table with member_id, book_id, and due_on' },
+          { id: 'borrower_column', label: 'Only a current borrower column on books' },
+          { id: 'books_on_member', label: 'A list of book ids stored on the member' },
         ],
       },
       {
         section: 'Modelling choices',
-        key: 'cartManyProducts',
-        label: 'How should a cart hold many products (and a product appear in many carts)?',
-        hint: 'Classic many-to-many.',
+        key: 'emailModel',
+        label: 'Each member has one email. Where does it live?',
+        hint: 'One value per member does not need another entity.',
         options: [
-          { id: 'cart_items', label: 'cart_items (or similar) junction table' },
-          { id: 'array_on_cart', label: 'product_ids array column on carts' },
-          { id: 'product_fk_only', label: 'One product_id column on carts' },
+          { id: 'column_on_member', label: 'An email column on members' },
+          { id: 'emails_table', label: 'A separate emails table' },
+          { id: 'email_on_loan', label: 'Copy the email onto every loan' },
         ],
       },
       {
         section: 'Relationships',
         key: 'modelNotes',
-        label: 'Relationship sketch (PKs + 1:1 / 1:N / N:M)',
-        hint: 'e.g. customers 1—N addresses; carts N—M products via cart_items; order_items store unit_price_cents…',
+        label: 'Relationship sketch (primary keys + 1:N)',
+        hint: 'e.g. authors 1—N books via books.author_id; members 1—N loans; books 1—N loans',
         multiline: true,
-        rows: 5,
+        rows: 4,
       },
     ],
   },
@@ -3255,13 +3261,13 @@ const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         id: 'keys',
         title: 'Keys',
         blurb:
-          'A primary key uniquely identifies a row. A foreign key is a column that points at another table’s primary key — that is how ShowSpot links bookings to shows and seats to venues. Use \\d tablename, the Schema tab, or the ER Diagram.',
+          'A primary key uniquely identifies a row. A foreign key is a column that points at another table’s primary key — that is how ShowSpot links bookings to shows and seats to venues.',
         fieldKeys: ['bookingsPk', 'showFkTarget', 'seatFkTarget'],
       },
       {
         id: 'movies',
         title: 'Movies',
-        blurb: 'Runtime for Neon Express, then write the movies list in the SQL tab (query.sql).',
+        blurb: 'Runtime for Neon Express.',
         fieldKeys: ['neonRuntime'],
       },
     ],
@@ -3270,31 +3276,26 @@ const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         section: 'Venues',
         key: 'venueCount',
         label: 'How many rows are in venues?',
-        hint: '\\dt then SELECT COUNT(*) FROM venues;',
       },
       {
         section: 'Venues',
         key: 'hyderabadVenue',
         label: 'Name of the venue in Hyderabad',
-        hint: 'venues has a city column — e.g. WHERE city = \'Hyderabad\'.',
       },
       {
         section: 'Customers & bookings',
         key: 'phoneCustomer',
         label: 'Customer name for phone 9876543210',
-        hint: 'SELECT name FROM customers WHERE phone = \'9876543210\';',
       },
       {
         section: 'Customers & bookings',
         key: 'cancelledCount',
         label: 'How many bookings have status cancelled?',
-        hint: 'COUNT(*) FROM bookings WHERE status = \'cancelled\'.',
       },
       {
         section: 'Keys',
         key: 'bookingsPk',
         label: 'Primary key column on bookings',
-        hint: '\\d bookings — look for PRIMARY KEY (often marked PK on the Schema / ER tab).',
         options: [
           { id: 'id', label: 'id' },
           { id: 'show_id', label: 'show_id' },
@@ -3306,7 +3307,6 @@ const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         section: 'Keys',
         key: 'showFkTarget',
         label: 'bookings.show_id is a foreign key to which table?',
-        hint: 'FK → … on Schema / ER, or Foreign-key constraints under \\d bookings.',
         options: [
           { id: 'shows', label: 'shows' },
           { id: 'movies', label: 'movies' },
@@ -3318,7 +3318,6 @@ const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         section: 'Keys',
         key: 'seatFkTarget',
         label: 'seats.venue_id is a foreign key to which table?',
-        hint: '\\d seats, or click seats on the ER Diagram and follow the venue_id link.',
         options: [
           { id: 'venues', label: 'venues' },
           { id: 'shows', label: 'shows' },
@@ -3330,7 +3329,6 @@ const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
         section: 'Movies',
         key: 'neonRuntime',
         label: 'runtime_min for Neon Express',
-        hint: 'SELECT runtime_min FROM movies WHERE title = \'Neon Express\';',
       },
     ],
   },

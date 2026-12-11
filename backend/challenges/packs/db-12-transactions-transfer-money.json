@@ -1,18 +1,18 @@
 {
-  "id": "db-09-cte-readable-complex-query",
-  "number": 628,
+  "id": "db-12-transactions-transfer-money",
+  "number": 631,
   "finalized": true,
-  "title": "Fix a Wrong Price and Cancel a Show Safely",
-  "description": "**SITUATION:**\n\nTwo write tickets landed on your desk the same morning.\n\nFirst: show `show_galaxy_fri_1930` has the wrong `base_price_cents` (`99999`). Fix **only** that show to `52000`. Leave every other show's price alone. A missing WHERE would rewrite the whole schedule.\n\nSecond: ops is pulling the quiet midweek show `show_galaxy_wed_1100`. Set that show to **cancelled**, and set its **confirmed** bookings to **cancelled** so the door list and revenue reports stay honest. Do not touch bookings on other shows.\n\n**UPDATE** changes data; the WHERE clause is the safety rail. Save the SQL under `~/answers/writes.sql` and apply it to the ShowSpot database.\n\n**YOUR TASK:**\n\n1. Set `base_price_cents` to `52000` for `show_galaxy_fri_1930` only.\n2. Cancel `show_galaxy_wed_1100` and its confirmed bookings.\n3. Leave all other shows and bookings unchanged.\n",
+  "title": "Speed Up Booking Search by Phone",
+  "description": "**SITUATION:**\n\nSupport's \"find customer by phone\" search crawls on a large `customers` table. They filter on `phone` with no index, so the database walks far more rows than it needs.\n\nAn **index** is a lookup structure the database can use to find matching rows quickly — like a book index instead of scanning every page. Add an index on `customers(phone)` so phone lookup is selective. Do not change query results; only the access path should improve.\n\nSave the DDL under `~/answers/index.sql` and apply it. The lab database already has thousands of planted customers so the need for an index is real.\n\n**YOUR TASK:**\n\n1. Create an index that supports lookup by `customers.phone`.\n2. Leave table data unchanged.\n",
   "difficulty": "L1",
   "tags": [
     "l1",
     "sql",
-    "update",
+    "index",
     "showspot",
     "databases",
     "postgres",
-    "chapter-reports-the-team-runs-on"
+    "chapter-your-first-writes"
   ],
   "category": "databases",
   "sandboxType": "linux",
@@ -22,17 +22,17 @@
   },
   "problemStatement": {
     "hints": [
-      "UPDATE shows SET base_price_cents = \u2026 WHERE id = \u2026.",
-      "UPDATE shows / bookings with matching show_id; only confirmed bookings flip to cancelled.",
-      "Save to `~/answers/writes.sql` and apply with `psql < ~/answers/writes.sql`."
+      "CREATE INDEX … ON customers (phone);",
+      "Save DDL to `~/answers/index.sql` and apply it.",
+      "Submit checks the index catalog on the ShowSpot database."
     ],
-    "overview": "Fix one show's base_price_cents and cancel one show \u2014 precise WHERE on UPDATE.",
-    "brief": "Targeted UPDATEs for price fix and show cancel.",
-    "solution": "# Solution \u2014 Fix a Wrong Price and Cancel a Show Safely\n\n```sql\nUPDATE shows\nSET base_price_cents = <ticket_price>\nWHERE id = '<price_show>';\n\nUPDATE shows SET status = 'cancelled' WHERE id = '<cancel_show>';\n\nUPDATE bookings\nSET status = 'cancelled'\nWHERE show_id = '<cancel_show>' AND status = 'confirmed';\n```\n",
-    "idLabel": "09",
+    "overview": "Add an index on customers.phone for support lookup.",
+    "brief": "CREATE INDEX on customers(phone).",
+    "solution": "# Solution — Speed Up Booking Search by Phone\n\n```sql\nCREATE INDEX idx_customers_phone ON customers (phone);\n```\n\nConfirm with `EXPLAIN` / `EXPLAIN ANALYZE` that the phone lookup uses an index scan.\n",
+    "idLabel": "12",
     "theory": "",
     "schema": {
-      "overview": "ShowSpot stores ticketing facts across related tables \u2014 place (venues \u2192 seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity\u2013relationship map.",
+      "overview": "ShowSpot stores ticketing facts across related tables — place (venues → seats), catalog & schedule (movies, shows), and commerce (customers, bookings, seats sold, payments, refunds). Amounts are integer cents; some payments have no booking on purpose. Open the ER diagram for the full entity–relationship map.",
       "tables": [
         {
           "name": "venues",
@@ -64,7 +64,7 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "row_label",
@@ -110,12 +110,12 @@
             {
               "name": "venue_id",
               "type": "TEXT",
-              "notes": "FK \u2192 venues"
+              "notes": "FK → venues"
             },
             {
               "name": "movie_id",
               "type": "TEXT",
-              "notes": "FK \u2192 movies"
+              "notes": "FK → movies"
             },
             {
               "name": "starts_at",
@@ -165,12 +165,12 @@
             {
               "name": "show_id",
               "type": "TEXT",
-              "notes": "FK \u2192 shows"
+              "notes": "FK → shows"
             },
             {
               "name": "customer_id",
               "type": "TEXT",
-              "notes": "FK \u2192 customers"
+              "notes": "FK → customers"
             },
             {
               "name": "status",
@@ -193,12 +193,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "seat_id",
               "type": "TEXT",
-              "notes": "FK \u2192 seats"
+              "notes": "FK → seats"
             }
           ]
         },
@@ -213,7 +213,7 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "Nullable \u2014 orphans exist"
+              "notes": "Nullable — orphans exist"
             },
             {
               "name": "amount_cents",
@@ -241,12 +241,12 @@
             {
               "name": "booking_id",
               "type": "TEXT",
-              "notes": "FK \u2192 bookings"
+              "notes": "FK → bookings"
             },
             {
               "name": "payment_id",
               "type": "TEXT",
-              "notes": "FK \u2192 payments"
+              "notes": "FK → payments"
             },
             {
               "name": "amount_cents",

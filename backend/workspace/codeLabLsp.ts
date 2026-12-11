@@ -85,8 +85,14 @@ function publicSession(session: LspSession): Record<string, unknown> {
   };
 }
 
-/** Pack gate: platformSpec.codeLab.lsp.python === true */
+/** LSM chapters start Zuban with the workspace. Ids are `minor.lsm-tree.<chapter>.python`. */
+function projectPythonLspId(challengeId: string): boolean {
+  return /^minor\.lsm-tree\.[a-z0-9-]+\.python$/.test(challengeId);
+}
+
+/** Pack gate: platformSpec.codeLab.lsp.python === true, or an LSM Python chapter. */
 function challengeAllowsPythonLsp(challengeId: string): boolean {
+  if (projectPythonLspId(challengeId)) return true;
   try {
     const packFile = path.join(__dirname, '../challenges/packs', `${challengeId}.json`);
     const raw = JSON.parse(fs.readFileSync(packFile, 'utf8'));

@@ -123,7 +123,7 @@ WHERE o.id IS NULL;`,
       },
       {
         challengeId: 'db-02-where-with-multiple-conditions',
-        label: 'Build a door list with joins',
+        label: 'Print the guest list for a private screening',
       },
       {
         challengeId: 'db-03-join-orders-to-customers',
@@ -139,7 +139,7 @@ WHERE o.id IS NULL;`,
     eyebrow: '',
     title: 'Groups, aggregates, and HAVING',
     showBlogStamp: true,
-    gatedByChallengeId: 'db-05-aggregations-daily-revenue',
+    gatedByChallengeId: 'db-05-count-bookings-per-show',
     lede:
       'Detail rows answer “what happened?” Rollups answer “how much, how many, how full?” This post covers collapsing rows with GROUP BY, measuring groups with COUNT and SUM, and filtering those groups with HAVING — plus the classic mistake of using WHERE when you meant HAVING.',
     sections: [
@@ -244,12 +244,12 @@ HAVING COUNT(*) >= 10;`,
     ],
     relatedLabs: [
       {
-        challengeId: 'db-05-aggregations-daily-revenue',
-        label: 'Flag groups below a threshold',
+        challengeId: 'db-05-count-bookings-per-show',
+        label: 'Count bookings per show',
       },
       {
-        challengeId: 'db-06-group-by-and-having',
-        label: 'Keep groups above the average',
+        challengeId: 'db-06-aggregations-daily-revenue',
+        label: 'Flag groups below a threshold',
       },
     ],
   },
@@ -261,7 +261,7 @@ HAVING COUNT(*) >= 10;`,
     eyebrow: '',
     title: 'Windows and readable SQL',
     showBlogStamp: true,
-    gatedByChallengeId: 'db-07-subquery-orders-above-average',
+    gatedByChallengeId: 'db-08-subquery-orders-above-average',
     lede:
       'GROUP BY collapses rows into summaries. Sometimes you need every detail row — and a running count or rank beside it. This post introduces window functions for that, then CTEs so a multi-step report stays readable instead of nested soup.',
     sections: [
@@ -361,11 +361,11 @@ ORDER BY revenue_cents DESC;`,
     ],
     relatedLabs: [
       {
-        challengeId: 'db-07-subquery-orders-above-average',
+        challengeId: 'db-08-subquery-orders-above-average',
         label: 'Running totals through an evening',
       },
       {
-        challengeId: 'db-08-window-functions-running-total',
+        challengeId: 'db-09-window-functions-running-total',
         label: 'A multi-step report with CTEs',
       },
     ],
