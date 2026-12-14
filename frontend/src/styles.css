@@ -30801,19 +30801,25 @@ kbd {
   margin: 0;
   padding: 0;
   list-style: none;
+  /* Four stages, so a shorter workspace boot does not pull the title upward. */
+  min-height: 126px;
 }
 
 .k8s-lab-boot-log li {
   display: grid;
   grid-template-columns: 18px 1fr;
   column-gap: 14px;
-  align-items: center;
+  align-items: start;
   position: relative;
   min-height: 18px;
   padding-bottom: 18px;
   font-size: 13.5px;
-  line-height: 1.35;
+  line-height: 18px;
   color: color-mix(in srgb, var(--brand-bright) 34%, transparent);
+}
+
+.k8s-lab-boot-log li > span {
+  min-height: 18px;
 }
 
 .k8s-lab-boot-log li:last-child {
