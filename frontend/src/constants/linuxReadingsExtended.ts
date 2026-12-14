@@ -2135,7 +2135,7 @@ tail -f /var/log/checkout/checkout.log`,
     eyebrow: '',
     title: 'Storage: df, du, mounts, and tar',
     showBlogStamp: true,
-    gatedByChallengeId: 'linux-18-disk-full-on-the-order-box',
+    gatedByChallengeId: 'linux-16-rotate-notification-logs',
     lede:
       'The city’s **municipal map tile cache** stopped serving new zoom levels. The volume at **`/var/cache/map-tiles`** is full, someone already deleted warm files, and **`du`** still shows less used space than **`df`**. This post is how you **find** what filled the disk, **free** space without losing the evidence you need, and later **archive** a bad **tile-server** release with **`tar`** before you roll back.',
     sections: [
@@ -2394,10 +2394,7 @@ ls -li /opt/tile-server/releases/v1.1/app.conf /var/backups/app.conf.v1.1
       '**`tar -C`** builds clean archives. **`ln -sfn`** rolls a release back. A **hard link** keeps a second name for the same inode.',
     ],
     relatedLabsIntro: '',
-    relatedLabs: [
-      { challengeId: 'linux-18-disk-full-on-the-order-box', label: 'Disk Full on the Order Box' },
-      { challengeId: 'linux-19-archive-and-roll-back-releases', label: 'Archive and Roll Back Releases' },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'networking-basics',
@@ -2406,7 +2403,7 @@ ls -li /opt/tile-server/releases/v1.1/app.conf /var/backups/app.conf.v1.1
     eyebrow: '',
     title: 'Networking Basics for Operators',
     showBlogStamp: true,
-    gatedByChallengeId: 'linux-20-why-cant-order-reach-payment',
+    gatedByChallengeId: 'linux-16-rotate-notification-logs',
     lede:
       'The lobby **campus kiosk** cannot sign anyone in. It calls **`http://id.campus.local:8443/health`**, and every attempt fails. **id-broker** was moved onto this same kiosk host, and **`systemctl status`** says it is running. This post is how you debug that call from the **bottom up** — address, name, port, request — and how you open **only** the ports the network should reach.',
     sections: [
@@ -2682,7 +2679,6 @@ curl -sI https://deb.debian.org | head -1`,
     ],
     relatedLabsIntro: '',
     relatedLabs: [
-      { challengeId: 'linux-20-why-cant-order-reach-payment', label: "Why Can't Order Reach Payment?" },
       { challengeId: 'linux-21-open-only-the-right-ports', label: 'Open Only the Right Ports' },
     ],
   },

@@ -394,10 +394,12 @@ const DATABASES_READINGS_AFTER_CHALLENGE: Record<string, string[]> = {
   'db-07-group-by-and-having': ['windows-and-readable-sql'],
   'db-09-window-functions-running-total': ['careful-writes-and-transactions'],
   'db-11-insert-update-delete-safely': ['indexes-plans-and-one-query'],
-  'db-15-n-plus-one-one-query-instead-of-fifty': ['from-api-to-database'],
-  'data-02-model-22-yards': ['constraints-and-consistent-counters'],
-  'data-04-the-score-that-drifted': ['evolve-without-stopping-writes'],
-  'data-08-stop-requests-hanging': ['correctness-under-concurrency'],
+  'db-15-n-plus-one-one-query-instead-of-fifty': [
+    'from-api-to-database',
+    'constraints-and-consistent-counters',
+    'evolve-without-stopping-writes',
+    'correctness-under-concurrency',
+  ],
 };
 
 export function listDatabasesTrackItems(): K8sTrackItem[] {

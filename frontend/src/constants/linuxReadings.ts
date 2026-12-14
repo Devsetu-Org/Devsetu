@@ -1158,9 +1158,13 @@ const LINUX_READINGS_AFTER_CHALLENGE: Record<string, string[]> = {
   'linux-10-hunt-the-runaway-process': ['processes-and-signals'],
   'linux-11-keep-the-batch-running-after-logout': ['background-jobs-and-nohup'],
   'linux-14-debug-a-failing-unit': ['systemd-and-journalctl'],
-  'linux-16-rotate-notification-logs': ['cron-and-log-rotation', 'packages-and-pinning'],
-  'linux-19-archive-and-roll-back-releases': ['storage-df-du-and-archives'],
-  'linux-20-why-cant-order-reach-payment': ['networking-basics', 'ssh-keys-and-login'],
+  'linux-16-rotate-notification-logs': [
+    'cron-and-log-rotation',
+    'packages-and-pinning',
+    'storage-df-du-and-archives',
+    'networking-basics',
+    'ssh-keys-and-login',
+  ],
   'linux-24-loop-over-order-batches': ['bash-scripting-basics'],
 };
 

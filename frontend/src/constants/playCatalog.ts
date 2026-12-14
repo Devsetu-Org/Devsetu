@@ -68,6 +68,18 @@ export interface PlayPanel {
   chapters?: PlayChapter[];
 }
 
+/** Labs a learner can open. Placeholder shelf rows stay visible and do not count. */
+export function openShelfLabCount(panel: PlayPanel): number {
+  if (panel.chapters?.length) {
+    return panel.chapters.reduce(
+      (n, chapter) =>
+        n + chapter.labs.filter((lab) => !('placeholder' in lab && lab.placeholder)).length,
+      0,
+    );
+  }
+  return panel.challengeIds.length;
+}
+
 export interface PlayDomain {
   id: PlayDomainId;
   label: string;
@@ -199,9 +211,6 @@ export const PLAY_DOMAINS: PlayDomain[] = [
           'api-05-too-many-stops',
           'api-08-two-organisers-one-fixture',
           'api-09-overs-is-not-a-number',
-          'api-13-live-score-without-refresh',
-          'api-14-fans-on-the-metro',
-          'api-15-fantasyxi-api-review',
         ],
         chapters: [
           {
@@ -236,8 +245,8 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Live Tabs Without Refresh',
             readingSlug: 'sse-live-updates',
             labs: [
-              { challengeId: 'api-13-live-score-without-refresh', title: 'Update the Other Tab Without Refresh' },
-              { challengeId: 'api-14-fans-on-the-metro', title: 'Resume the Stream After a Drop' },
+              { title: 'Update the Other Tab Without Refresh', placeholder: true },
+              { title: 'Resume the Stream After a Drop', placeholder: true },
             ],
           },
           {
@@ -257,7 +266,7 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 5',
             title: 'Friend App Checklist',
             labs: [
-              { challengeId: 'api-15-fantasyxi-api-review', title: 'Capstone: Pass the Friend App Checklist' },
+              { title: 'Capstone: Pass the Friend App Checklist', placeholder: true },
             ],
           },
         ],
@@ -288,18 +297,6 @@ export const PLAY_DOMAINS: PlayDomain[] = [
           'db-13-add-an-index-speed-up-search',
           'db-14-explain-read-the-query-plan',
           'db-15-n-plus-one-one-query-instead-of-fifty',
-          'data-01-open-the-connection',
-          'data-02-model-22-yards',
-          'data-03-let-the-database-say-no',
-          'data-04-the-score-that-drifted',
-          'data-05-move-seat-categories',
-          'data-06-backfill-booking-codes',
-          'data-07-index-opening-day-queries',
-          'data-08-stop-requests-hanging',
-          'data-09-two-people-same-seat',
-          'data-10-charge-once',
-          'data-11-hold-expires-mid-payment',
-          'data-12-cancel-while-sales-continue',
           'db-opt-01-er-model-quickcart',
           'db-opt-02-ddl-quickcart',
         ],
@@ -360,10 +357,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'The Booking Service Is Yours',
             readingSlug: 'from-api-to-database',
             labs: [
-              { challengeId: 'data-01-open-the-connection' },
-              { challengeId: 'data-02-model-22-yards' },
-              { challengeId: 'data-03-let-the-database-say-no' },
-              { challengeId: 'data-04-the-score-that-drifted' },
+              { title: 'Trace a Booking From API to Database', placeholder: true },
+              { title: 'Apply the ShowSpot Booking Schema', placeholder: true },
+              { title: 'Let the Database Reject Bad Bookings', placeholder: true },
+              { title: 'Keep Seats Sold in Step With Bookings', placeholder: true },
             ],
           },
           {
@@ -372,10 +369,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Getting Ready for the Big Release',
             readingSlug: 'evolve-without-stopping-writes',
             labs: [
-              { challengeId: 'data-05-move-seat-categories' },
-              { challengeId: 'data-06-backfill-booking-codes' },
-              { challengeId: 'data-07-index-opening-day-queries' },
-              { challengeId: 'data-08-stop-requests-hanging' },
+              { title: 'Move Seat Categories Without Downtime', placeholder: true },
+              { title: 'Backfill Booking Codes Without Blocking Sales', placeholder: true },
+              { title: 'Index the Queries Opening Day Will Hit', placeholder: true },
+              { title: 'Stop Requests Hanging When Bookings Open', placeholder: true },
             ],
           },
           {
@@ -384,10 +381,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Opening Day',
             readingSlug: 'correctness-under-concurrency',
             labs: [
-              { challengeId: 'data-09-two-people-same-seat' },
-              { challengeId: 'data-10-charge-once' },
-              { challengeId: 'data-11-hold-expires-mid-payment' },
-              { challengeId: 'data-12-cancel-while-sales-continue' },
+              { title: 'Stop Two People Booking the Same Seat', placeholder: true },
+              { title: 'Charge Each Booking Only Once', placeholder: true },
+              { title: 'Handle a Seat Hold That Expires Mid-Payment', placeholder: true },
+              { title: 'Cancel a Booking While Sales Continue', placeholder: true },
             ],
           },
         ],
@@ -425,9 +422,6 @@ export const PLAY_DOMAINS: PlayDomain[] = [
           'linux-14-debug-a-failing-unit',
           'linux-15-nightly-reconciliation',
           'linux-16-rotate-notification-logs',
-          'linux-18-disk-full-on-the-order-box',
-          'linux-19-archive-and-roll-back-releases',
-          'linux-20-why-cant-order-reach-payment',
           'linux-23-script-the-health-check',
           'linux-24-loop-over-order-batches',
           'linux-25-order-box-incident',
@@ -476,15 +470,15 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 4',
             title: 'Disks and Releases',
             labs: [
-              { challengeId: 'linux-18-disk-full-on-the-order-box' },
-              { challengeId: 'linux-19-archive-and-roll-back-releases' },
+              { title: 'Disk Full on the Order Box', placeholder: true },
+              { title: 'Archive and Roll Back Releases', placeholder: true },
             ],
           },
           {
             id: 'network-and-access',
             kicker: 'Chapter 5',
             title: 'Network and Access',
-            labs: [{ challengeId: 'linux-20-why-cant-order-reach-payment' }],
+            labs: [{ title: "Why Can't Order Reach Payment?", placeholder: true }],
           },
           {
             id: 'scripts-and-incidents',
@@ -517,19 +511,6 @@ export const PLAY_DOMAINS: PlayDomain[] = [
           'docker-09-keep-the-payment-key-out-of-the-image',
           'docker-10-move-orders-db-to-a-named-volume',
           'docker-11-live-templates-with-bind-mounts-and-tmpfs',
-          'docker-12-connect-services-on-a-user-defined-network',
-          'docker-13-publish-only-the-ports-you-need',
-          'docker-14-compose-the-order-stack',
-          'docker-15-start-the-stack-in-the-right-order',
-          'docker-16-dev-and-prod-from-one-compose-file',
-          'docker-17-push-and-pin-with-a-private-registry',
-          'docker-18-roll-back-a-bad-release',
-          'docker-19-restart-policies-that-match-the-job',
-          'docker-20-memory-and-cpu-limits',
-          'docker-21-lock-down-payment-handler',
-          'docker-22-keep-container-logs-from-filling-the-disk',
-          'docker-23-docker-disk-full-on-the-order-box',
-          'docker-24-rescue-a-crashlooping-container',
           'docker-25-order-stack-incident',
         ],
         chapters: [
@@ -563,11 +544,11 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 3',
             title: 'Networks and Compose',
             labs: [
-              { challengeId: 'docker-12-connect-services-on-a-user-defined-network' },
-              { challengeId: 'docker-13-publish-only-the-ports-you-need' },
-              { challengeId: 'docker-14-compose-the-order-stack' },
-              { challengeId: 'docker-15-start-the-stack-in-the-right-order' },
-              { challengeId: 'docker-16-dev-and-prod-from-one-compose-file' },
+              { title: 'Connect Services on a User-Defined Network', placeholder: true },
+              { title: 'Publish Only the Ports You Need', placeholder: true },
+              { title: 'Compose the Order Stack', placeholder: true },
+              { title: 'Start the Stack in the Right Order', placeholder: true },
+              { title: 'Dev and Prod from One Compose File', placeholder: true },
             ],
           },
           {
@@ -575,14 +556,14 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 4',
             title: 'Registry and Day-2',
             labs: [
-              { challengeId: 'docker-17-push-and-pin-with-a-private-registry' },
-              { challengeId: 'docker-18-roll-back-a-bad-release' },
-              { challengeId: 'docker-19-restart-policies-that-match-the-job' },
-              { challengeId: 'docker-20-memory-and-cpu-limits' },
-              { challengeId: 'docker-21-lock-down-payment-handler' },
-              { challengeId: 'docker-22-keep-container-logs-from-filling-the-disk' },
-              { challengeId: 'docker-23-docker-disk-full-on-the-order-box' },
-              { challengeId: 'docker-24-rescue-a-crashlooping-container' },
+              { title: 'Push and Pin with a Private Registry', placeholder: true },
+              { title: 'Roll Back a Bad Release', placeholder: true },
+              { title: 'Restart Policies That Match the Job', placeholder: true },
+              { title: 'Memory and CPU Limits', placeholder: true },
+              { title: 'Lock Down Kitchen', placeholder: true },
+              { title: 'Keep Container Logs from Filling the Disk', placeholder: true },
+              { title: 'Docker Disk Full on the Order Box', placeholder: true },
+              { title: 'Rescue a Crash-Looping Container', placeholder: true },
             ],
           },
           {
@@ -1753,7 +1734,7 @@ export function listPlayTopics(): Array<{ id: string; label: string; domainId: P
         id: panel.id,
         label: panel.label,
         domainId: domain.id,
-        count: panel.challengeIds.length,
+        count: openShelfLabCount(panel),
       });
     }
   }

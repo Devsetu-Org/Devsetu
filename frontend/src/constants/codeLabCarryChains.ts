@@ -100,27 +100,6 @@ export const CODE_LAB_CARRY_CHAINS: CodeLabCarryStep[][] = [
       carryInto: [],
       stubMarkers: [],
     },
-    {
-      challengeId: 'api-13-live-score-without-refresh',
-      label: 'Update the Other Tab Without Refresh',
-      ownedFiles: [],
-      carryInto: [],
-      stubMarkers: [],
-    },
-    {
-      challengeId: 'api-14-fans-on-the-metro',
-      label: 'Resume the Stream After a Drop',
-      ownedFiles: [],
-      carryInto: [],
-      stubMarkers: [],
-    },
-    {
-      challengeId: 'api-15-fantasyxi-api-review',
-      label: 'Capstone: Pass the Friend App Checklist',
-      ownedFiles: [],
-      carryInto: [],
-      stubMarkers: [],
-    },
   ],
 ];
 
