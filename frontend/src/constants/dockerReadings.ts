@@ -957,7 +957,7 @@ docker run --rm -v notes-data:/data -v "$PWD:/backup" \\
     eyebrow: '',
     title: 'Container Networking',
     showBlogStamp: true,
-    gatedByChallengeId: 'docker-12-connect-services-on-a-user-defined-network',
+    gatedByChallengeId: 'docker-11-live-templates-with-bind-mounts-and-tmpfs',
     lede:
       'B5 gave `web` and `notes-db` a place for their data. They still have to **find** each other, and you still have to decide what the outside world may reach. This post is the fenced network view from B0, default bridge versus a user-defined network with name-based DNS (**Figure 6.1**), and the difference between documenting a port and publishing one (**Figure 6.2**).',
     sections: [
@@ -1051,16 +1051,7 @@ docker run -d --name notes-db --network appnet notes-db:1.2
     ],
     relatedLabsIntro:
       'Put services on a user-defined network, then publish only the ports that should be reachable from outside.',
-    relatedLabs: [
-      {
-        challengeId: 'docker-12-connect-services-on-a-user-defined-network',
-        label: 'Connect Services on a User-Defined Network',
-      },
-      {
-        challengeId: 'docker-13-publish-only-the-ports-you-need',
-        label: 'Publish Only the Ports You Need',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'compose-the-stack',
@@ -1069,7 +1060,7 @@ docker run -d --name notes-db --network appnet notes-db:1.2
     eyebrow: '',
     title: 'Compose the Stack',
     showBlogStamp: true,
-    gatedByChallengeId: 'docker-14-compose-the-order-stack',
+    gatedByChallengeId: 'docker-11-live-templates-with-bind-mounts-and-tmpfs',
     lede:
       'B6 left you wiring `web`, `notes-db`, `appnet`, and `notes-data` with a handful of `docker run` lines. That works until the fifth flag drifts between laptop and staging. **Compose** turns the same stack into one reviewed file: services, networks, volumes, and how they start. This post is that file (**Figure 7.1**), start order that waits for healthy (**Figure 7.2**), and overrides that keep dev and prod honest (**Figure 7.3**).',
     sections: [
@@ -1206,20 +1197,7 @@ docker compose --profile debug up -d          # optional debug services too`,
     ],
     relatedLabsIntro:
       'Compose a small stack, wait for healthy dependencies, then split dev and prod with overrides.',
-    relatedLabs: [
-      {
-        challengeId: 'docker-14-compose-the-order-stack',
-        label: 'Compose the Order Stack',
-      },
-      {
-        challengeId: 'docker-15-start-the-stack-in-the-right-order',
-        label: 'Start the Stack in the Right Order',
-      },
-      {
-        challengeId: 'docker-16-dev-and-prod-from-one-compose-file',
-        label: 'Dev and Prod from One Compose File',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'registries-tags-and-rollbacks',
@@ -1228,7 +1206,7 @@ docker compose --profile debug up -d          # optional debug services too`,
     eyebrow: '',
     title: 'Registries, Tags, and Rollbacks',
     showBlogStamp: true,
-    gatedByChallengeId: 'docker-17-push-and-pin-with-a-private-registry',
+    gatedByChallengeId: 'docker-11-live-templates-with-bind-mounts-and-tmpfs',
     lede:
       'B7 runs `web` and `notes-db` as a unit on one host. An image that only lives on that host helps only that host. A **registry** is how the team shares `my-api:v1.4`; **tags** are how humans point at builds; **digests** are how machines pin exact bytes. This post is push and pull, why tags move (**Figure 8.1**), and how rollback is just running a known-good image again (**Figure 8.2**).',
     sections: [
@@ -1326,16 +1304,7 @@ docker run -d --name web \\
     ],
     relatedLabsIntro:
       'Push and pin through a private registry, then practice rolling back to a known-good image.',
-    relatedLabs: [
-      {
-        challengeId: 'docker-17-push-and-pin-with-a-private-registry',
-        label: 'Push and Pin with a Private Registry',
-      },
-      {
-        challengeId: 'docker-18-roll-back-a-bad-release',
-        label: 'Roll Back a Bad Release',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'running-safely-on-a-shared-host',
@@ -1344,7 +1313,7 @@ docker run -d --name web \\
     eyebrow: '',
     title: 'Running Safely on a Shared Host',
     showBlogStamp: true,
-    gatedByChallengeId: 'docker-19-restart-policies-that-match-the-job',
+    gatedByChallengeId: 'docker-11-live-templates-with-bind-mounts-and-tmpfs',
     lede:
       'Several teams’ containers often share one kernel and one disk. Without limits and policy, one runaway process becomes everyone’s outage. This post is restart policies, memory and CPU ceilings, and the hardening steps that shrink what a broken container can do.',
     sections: [
@@ -1429,20 +1398,7 @@ docker stats --no-stream`,
     ],
     relatedLabsIntro:
       'Set restart policies, apply memory and CPU limits, then lock a service down beyond non-root.',
-    relatedLabs: [
-      {
-        challengeId: 'docker-19-restart-policies-that-match-the-job',
-        label: 'Restart Policies That Match the Job',
-      },
-      {
-        challengeId: 'docker-20-memory-and-cpu-limits',
-        label: 'Memory and CPU Limits',
-      },
-      {
-        challengeId: 'docker-21-lock-down-payment-handler',
-        label: 'Lock Down Payment Handler',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'day-2-troubleshooting',
@@ -1451,7 +1407,7 @@ docker stats --no-stream`,
     eyebrow: '',
     title: 'Day-2 Troubleshooting',
     showBlogStamp: true,
-    gatedByChallengeId: 'docker-22-keep-container-logs-from-filling-the-disk',
+    gatedByChallengeId: 'docker-11-live-templates-with-bind-mounts-and-tmpfs',
     lede:
       'The host that ran fine on day one fills its disk on day thirty, crashloops after a bad config, and leaves exit codes that look like noise until you learn to read them. This post is log rotation, disk pressure, exit codes, and a calm crashloop triage path.',
     sections: [
@@ -1538,18 +1494,6 @@ docker image prune
       'Keep logs from filling the disk, reclaim space safely, rescue a crashloop, then work an incident end to end.',
     relatedLabs: [
       {
-        challengeId: 'docker-22-keep-container-logs-from-filling-the-disk',
-        label: 'Keep Container Logs from Filling the Disk',
-      },
-      {
-        challengeId: 'docker-23-docker-disk-full-on-the-order-box',
-        label: 'Docker Disk Full on the Order Box',
-      },
-      {
-        challengeId: 'docker-24-rescue-a-crashlooping-container',
-        label: 'Rescue a Crashlooping Container',
-      },
-      {
         challengeId: 'docker-25-order-stack-incident',
         label: 'Order Stack Incident',
       },
@@ -1572,11 +1516,13 @@ const DOCKER_READINGS_AFTER_CHALLENGE: Record<string, string[]> = {
   'docker-04-fast-rebuilds-and-a-clean-image': ['images-that-behave-in-production'],
   'docker-07-health-check-for-order-processor': ['config-and-secrets'],
   'docker-09-keep-the-payment-key-out-of-the-image': ['where-container-data-lives'],
-  'docker-11-live-templates-with-bind-mounts-and-tmpfs': ['container-networking'],
-  'docker-13-publish-only-the-ports-you-need': ['compose-the-stack'],
-  'docker-16-dev-and-prod-from-one-compose-file': ['registries-tags-and-rollbacks'],
-  'docker-18-roll-back-a-bad-release': ['running-safely-on-a-shared-host'],
-  'docker-21-lock-down-payment-handler': ['day-2-troubleshooting'],
+  'docker-11-live-templates-with-bind-mounts-and-tmpfs': [
+    'container-networking',
+    'compose-the-stack',
+    'registries-tags-and-rollbacks',
+    'running-safely-on-a-shared-host',
+    'day-2-troubleshooting',
+  ],
 };
 
 /** Ordered mixed roadmap for the DevOps Docker panel: readings + challenges. */

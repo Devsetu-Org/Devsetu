@@ -4,7 +4,7 @@ import lsmAppendThenMergeImg from '../../assets/project-readings/lsm-tree/lsm-ap
 
 /** LSM tree minor, chapter 00: what an LSM tree is, where it runs, and the plan. */
 export const LSM_TREE_OVERVIEW: ChapterReading = {
-  eyebrow: 'LSM storage engine project · Chapter 00',
+  eyebrow: 'LSM Storage Engine · Chapter 00',
   title: 'LSM trees: the engine behind write-heavy databases',
   lede:
     'Start here before writing any code. First, how storage engines work and the two designs nearly all of them use. Then the LSM tree in depth: how it is built, where it runs, the problems it causes in production, and what you will build across the five chapters of this minor.',

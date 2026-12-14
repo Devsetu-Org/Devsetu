@@ -228,7 +228,7 @@ ON customers (phone);`,
     eyebrow: '',
     title: 'From API to database',
     showBlogStamp: true,
-    gatedByChallengeId: 'data-01-open-the-connection',
+    gatedByChallengeId: 'db-15-n-plus-one-one-query-instead-of-fifty',
     lede:
       'A 201 from the HTTP handler means nothing if the row never landed. This post connects the request path to persistence: open a connection, apply migrations so tables exist, and write through a repository so success matches durable state.',
     sections: [
@@ -296,16 +296,7 @@ ON customers (phone);`,
       'Versioned migrations create the schema before traffic arrives.',
       'A successful create means committed rows, not only a JSON body.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'data-01-open-the-connection',
-        label: 'Connect, migrate, ping, persist',
-      },
-      {
-        challengeId: 'data-02-model-22-yards',
-        label: 'Encode the schema as a migration',
-      },
-    ],
+    relatedLabs: [],
   },
 
   {
@@ -315,7 +306,7 @@ ON customers (phone);`,
     eyebrow: '',
     title: 'Constraints and consistent counters',
     showBlogStamp: true,
-    gatedByChallengeId: 'data-03-let-the-database-say-no',
+    gatedByChallengeId: 'db-15-n-plus-one-one-query-instead-of-fifty',
     lede:
       'Application checks are easy to forget on a second code path. This post puts rules in the database — uniqueness, foreign keys, checks — maps violations to conflict responses, and keeps denormalized counters in the same transaction as the detail rows.',
     sections: [
@@ -375,16 +366,7 @@ ON customers (phone);`,
       'Denormalized counters must update in the same transaction as detail rows.',
       'Drift between counter and details is a write-path design bug.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'data-03-let-the-database-say-no',
-        label: 'Reject bad writes with constraints',
-      },
-      {
-        challengeId: 'data-04-the-score-that-drifted',
-        label: 'Keep a counter in step with details',
-      },
-    ],
+    relatedLabs: [],
   },
 
   {
@@ -394,7 +376,7 @@ ON customers (phone);`,
     eyebrow: '',
     title: 'Evolve without stopping writes',
     showBlogStamp: true,
-    gatedByChallengeId: 'data-05-move-seat-categories',
+    gatedByChallengeId: 'db-15-n-plus-one-one-query-instead-of-fifty',
     lede:
       'A locking rewrite during peak traffic looks like an outage. This post covers expand → migrate → contract for schema changes, batched backfills, non-blocking index builds, and connection pools that fail fast instead of hanging forever.',
     sections: [
@@ -462,24 +444,7 @@ ON customers (phone);`,
       'Build hot indexes without blocking writers when the engine allows it.',
       'Pool checkout timeouts beat infinite hangs when connections are scarce.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'data-05-move-seat-categories',
-        label: 'Safe category cutover',
-      },
-      {
-        challengeId: 'data-06-backfill-booking-codes',
-        label: 'Batched backfill under load',
-      },
-      {
-        challengeId: 'data-07-index-opening-day-queries',
-        label: 'Hot-path indexes',
-      },
-      {
-        challengeId: 'data-08-stop-requests-hanging',
-        label: 'Pool timeouts that fail fast',
-      },
-    ],
+    relatedLabs: [],
   },
 
   {
@@ -489,7 +454,7 @@ ON customers (phone);`,
     eyebrow: '',
     title: 'Correctness under concurrency',
     showBlogStamp: true,
-    gatedByChallengeId: 'data-09-two-people-same-seat',
+    gatedByChallengeId: 'db-15-n-plus-one-one-query-instead-of-fifty',
     lede:
       'Two requests at the same instant will find every gap in your write path. This post covers one winner per scarce item, idempotent charges, hold expiry, and cancels that free rows without locking the whole house.',
     sections: [
@@ -557,23 +522,6 @@ ON customers (phone);`,
       'Honor hold expiry inside the confirm transaction.',
       'Cancel with row-scoped locks so the rest of the event keeps selling.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'data-09-two-people-same-seat',
-        label: 'One seat, two buyers',
-      },
-      {
-        challengeId: 'data-10-charge-once',
-        label: 'Idempotent charge',
-      },
-      {
-        challengeId: 'data-11-hold-expires-mid-payment',
-        label: 'Expired holds cannot confirm',
-      },
-      {
-        challengeId: 'data-12-cancel-while-sales-continue',
-        label: 'Cancel without freezing the house',
-      },
-    ],
+    relatedLabs: [],
   },
 ];

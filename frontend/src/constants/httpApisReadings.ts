@@ -1019,8 +1019,8 @@ const HTTP_APIS_READINGS_AFTER_CHALLENGE: Record<string, string[]> = {
   'api-f1-is-anyone-listening': ['resources-verbs-and-contracts'],
   'api-f3-check-ins-and-profile': ['data-that-keeps-moving'],
   'api-06-paging-fixtures-that-keep-changing': ['retries-limits-and-evolution'],
-  'api-09-overs-is-not-a-number': ['sse-live-updates'],
-  'api-14-fans-on-the-metro': [
+  'api-09-overs-is-not-a-number': [
+    'sse-live-updates',
     'who-is-asking-sessions-tokens',
     'browsers-cookies-cors-csrf',
     'authorization-every-path',

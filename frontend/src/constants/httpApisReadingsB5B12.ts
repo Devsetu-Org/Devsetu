@@ -236,7 +236,7 @@ export const HTTP_APIS_READINGS_B5_B12: K8sReading[] = [
     eyebrow: '',
     title: 'Live updates over HTTP: Server-Sent Events',
     showBlogStamp: true,
-    gatedByChallengeId: 'api-13-live-score-without-refresh',
+    gatedByChallengeId: 'api-09-overs-is-not-a-number',
     lede:
       'Sometimes the interesting news is on the server — a score changed, an order shipped, a teammate edited a doc — and the client should learn about it without pressing refresh. Ordinary HTTP only answers when the client asks. This post starts from that gap, how teams first filled it, and then how Server-Sent Events push updates while staying on HTTP.',
     sections: [
@@ -322,16 +322,7 @@ data: {"id":42,"status":"delivered"}
       'Reconnect sends Last-Event-ID; the server replays from a buffer or forces a full refresh.',
       'Heartbeats and no-buffering headers keep intermediaries from killing quiet streams.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'api-13-live-score-without-refresh',
-        label: 'Push live updates over SSE',
-      },
-      {
-        challengeId: 'api-14-fans-on-the-metro',
-        label: 'Resume a stream after a drop',
-      },
-    ],
+    relatedLabs: [],
   },
 
   {
@@ -341,7 +332,7 @@ data: {"id":42,"status":"delivered"}
     eyebrow: '',
     title: 'Who is asking? Sessions, tokens, and logging in',
     showBlogStamp: true,
-    gatedByChallengeId: 'api-14-fans-on-the-metro',
+    gatedByChallengeId: 'api-09-overs-is-not-a-number',
     lede:
       'HTTP forgets you between requests. Login turns “someone” into “a known user” and leaves a reusable proof for the next call. This post separates authentication from authorization, then compares server sessions with bearer tokens.',
     sections: [
@@ -412,7 +403,7 @@ data: {"id":42,"status":"delivered"}
     eyebrow: '',
     title: 'Browsers and credentials: cookies, CORS, and CSRF',
     showBlogStamp: true,
-    gatedByChallengeId: 'api-14-fans-on-the-metro',
+    gatedByChallengeId: 'api-09-overs-is-not-a-number',
     lede:
       'curl sends whatever you type. Browsers enforce the same-origin policy, attach cookies automatically, and block cross-site responses unless the server opts in. This post explains CORS, cookie flags, and CSRF.',
     sections: [
@@ -480,7 +471,7 @@ data: {"id":42,"status":"delivered"}
     eyebrow: '',
     title: 'Who may do what: authorization on every path',
     showBlogStamp: true,
-    gatedByChallengeId: 'api-14-fans-on-the-metro',
+    gatedByChallengeId: 'api-09-overs-is-not-a-number',
     lede:
       'Login is not permission. Authorization checks the specific resource — this order, this stream — on every door into your API. Miss one door and an IDOR bug lets user A edit user B’s data.',
     sections: [

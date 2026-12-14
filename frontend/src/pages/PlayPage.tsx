@@ -32,6 +32,7 @@ import {
   isPublishedPlayDomain,
   listPlayCatalogEntries,
   looksLikePlaySessionId,
+  openShelfLabCount,
   playCatalogPath,
   type PlayDomain,
   type PlayDomainId,
@@ -51,7 +52,7 @@ import { isProjectChallenge } from '../utils/projectLabContent';
 import { displayChallengeTitle } from '../utils/challengeTitle';
 
 function panelLabCount(panel: PlayPanel): number {
-  return panel.challengeIds.length;
+  return openShelfLabCount(panel);
 }
 
 /** Chapter shelf panels are browsable even when every lab is still a placeholder. */
@@ -161,7 +162,9 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   useEffect(() => {
     if (!panel) return;
     const readingsOnly =
-      panel.challengeIds.length === 0 && Boolean(readingTrackForPanel(domainId, panel.id));
+      panel.challengeIds.length === 0 &&
+      !panel.chapters?.length &&
+      Boolean(readingTrackForPanel(domainId, panel.id));
     setKindFilter(readingsOnly ? 'blog' : 'lab');
   }, [panel, domainId]);
 
