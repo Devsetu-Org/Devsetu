@@ -322,6 +322,7 @@ data: {"id":42,"status":"delivered"}
       'Reconnect sends Last-Event-ID; the server replays from a buffer or forces a full refresh.',
       'Heartbeats and no-buffering headers keep intermediaries from killing quiet streams.',
     ],
+    relatedLabs: [],
   },
 
   {
