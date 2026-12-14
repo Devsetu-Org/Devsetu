@@ -1390,7 +1390,7 @@ export function ModuleWorkspace({
               </div>
             ) : languageServer && !(workspaceBoot === 'ready' && lspPodReady) ? (
               <ProjectLanguageServerBoot
-                phase={workspaceBoot}
+                phase={workspaceBoot === 'ready' ? 'editor' : workspaceBoot}
                 error={bootError}
                 onStart={() => {
                   void startWorkspace();
