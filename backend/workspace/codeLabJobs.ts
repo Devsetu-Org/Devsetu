@@ -39,6 +39,8 @@ type StarterResult = {
   files: Record<string, string>;
   /** True when this language may opt into on-demand ZubanLS for the lab. */
   lspAvailable: boolean;
+  /** Workspace paths the IDE must not let the learner edit. */
+  readOnlyFiles: string[];
 };
 
 function runError(status: number, code: string, message: string): Error {
