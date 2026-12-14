@@ -3,7 +3,7 @@
   "number": 651,
   "finalized": false,
   "title": "Query Trips with GraphQL",
-  "description": "**SITUATION:**\n\nStill in the Explore chapter: same TravelBuddy data, different API shape. A toy **GraphQL** endpoint lets the frontend ask for exactly the trip fields it needs — for example a trip name plus its stops — in one request, instead of several REST calls.\n\nGraphQL is a query language for your API: the client sends a query document naming the fields it wants; the server resolves them. This lab is a small slice (`trip(id)` + nested `stops`), not a full rewrite of TravelBuddy.\n\nThe starter plants a `/graphql` stub and seed trips. Wire a schema that can answer a nested trip query.\n\n**YOUR TASK:**\n\n1. Serve GraphQL at the planted path (for example `POST /graphql`).\n2. Support a query that loads one trip by id, including its stops (`place`, `date`).\n3. Unknown trip id → a GraphQL error (or null trip) that the client can handle — not an HTTP 500 with a stack trace.\n4. Keep the existing REST trips/stops working; this is additive explore work.\n",
+  "description": "**SITUATION:**\n\nStill in the Explore chapter: same TravelBuddy data, different API shape. A toy **GraphQL** endpoint lets the frontend ask for exactly the trip fields it needs \u2014 for example a trip name plus its stops \u2014 in one request, instead of several REST calls.\n\nGraphQL is a query language for your API: the client sends a query document naming the fields it wants; the server resolves them. This lab is a small slice (`trip(id)` + nested `stops`), not a full rewrite of TravelBuddy.\n\nThe starter plants a `/graphql` stub and seed trips. Wire a schema that can answer a nested trip query.\n\n**YOUR TASK:**\n\n1. Serve GraphQL at the planted path (for example `POST /graphql`).\n2. Support a query that loads one trip by id, including its stops (`place`, `date`).\n3. Unknown trip id \u2192 a GraphQL error (or null trip) that the client can handle \u2014 not an HTTP 500 with a stack trace.\n4. Keep the existing REST trips/stops working; this is additive explore work.\n",
   "difficulty": "L2",
   "tags": [
     "http-apis",
@@ -25,12 +25,12 @@
     "hints": [
       "A tiny schema is enough: Trip, Stop, and a Query.trip(id) field.",
       "Resolve stops from the same in-memory store REST already uses.",
-      "Do not remove REST routes — Explore sits beside them.",
+      "Do not remove REST routes \u2014 Explore sits beside them.",
       "Submit posts a nested query and checks the shape of the data."
     ],
     "overview": "Explore GraphQL on a toy slice: one nested trip+stops query beside the REST API.",
     "brief": "POST /graphql; query trip(id) { name stops { place date } }; REST stays.",
-    "solution": "# Solution — Query Trips with GraphQL\n\n- Add a GraphQL schema with `trip(id: ID!): Trip` and nested `stops`.\n- Resolve from the existing store.\n- Unknown id → GraphQL-level error or null, not an unhandled exception.\n- REST `/trips` continues to work.\n",
+    "solution": "# Solution \u2014 Query Trips with GraphQL\n\n- Add a GraphQL schema with `trip(id: ID!): Trip` and nested `stops`.\n- Resolve from the existing store.\n- Unknown id \u2192 GraphQL-level error or null, not an unhandled exception.\n- REST `/trips` continues to work.\n",
     "idLabel": "12",
     "theory": ""
   },
@@ -46,7 +46,10 @@
       "entryFile": "travelbuddy/main.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

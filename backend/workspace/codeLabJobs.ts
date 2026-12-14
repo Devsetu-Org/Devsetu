@@ -39,6 +39,8 @@ type StarterResult = {
   files: Record<string, string>;
   /** True when this language may opt into on-demand ZubanLS for the lab. */
   lspAvailable: boolean;
+  /** Workspace paths the IDE must not let the learner edit. */
+  readOnlyFiles: string[];
 };
 
 function runError(status: number, code: string, message: string): Error {
@@ -112,12 +114,33 @@ function loadStarter(challengeId: string, requestedLang?: string | null): Starte
   delete files.LANGUAGE;
 
   let lspPython = false;
+  let requiresLsp = false;
+  let readOnlyFiles: string[] = [];
   try {
     const packFile = path.join(__dirname, '../challenges/packs', `${challengeId}.json`);
     const raw = JSON.parse(fs.readFileSync(packFile, 'utf8'));
-    lspPython = Boolean(raw?.platformSpec?.codeLab?.lsp?.python);
+    const panel = String(raw?.play?.panelId || '');
+    // HTTP & APIs + Databases always ship with language intelligence.
+    requiresLsp = panel === 'http-apis' || panel === 'databases';
+    lspPython = requiresLsp || Boolean(raw?.platformSpec?.codeLab?.lsp?.python);
+    const fromPack = raw?.platformSpec?.codeLab?.readOnlyFiles;
+    if (Array.isArray(fromPack)) {
+      readOnlyFiles = fromPack.map((p: unknown) => String(p || '').trim()).filter(Boolean);
+    }
+    // HTTP TravelBuddy store is always planted read-only when present.
+    if (panel === 'http-apis' && files['travelbuddy/db.py'] && !readOnlyFiles.includes('travelbuddy/db.py')) {
+      readOnlyFiles = [...readOnlyFiles, 'travelbuddy/db.py'];
+    }
   } catch {
     lspPython = false;
+  }
+
+  if (requiresLsp && lang !== 'python') {
+    throw runError(
+      500,
+      'LSP_REQUIRED',
+      'HTTP & APIs and Databases labs require Python language intelligence.',
+    );
   }
 
   return {
@@ -127,6 +150,7 @@ function loadStarter(challengeId: string, requestedLang?: string | null): Starte
     entryFile: pickEntryFile(challengeId, lang, files),
     files,
     lspAvailable: lspPython && lang === 'python',
+    readOnlyFiles: readOnlyFiles.filter((p) => files[p] != null),
   };
 }
 

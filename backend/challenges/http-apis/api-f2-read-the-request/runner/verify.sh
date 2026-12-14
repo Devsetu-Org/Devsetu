@@ -35,18 +35,18 @@ echo "RUN get_missing_trip_404"
 code=$(curl -sS -o /tmp/body -w '%{http_code}' "$BASE/trips/trip_missing" || echo 000)
 [[ "$code" == "404" ]] && pass_case get_missing_trip_404 || { fail_case get_missing_trip_404; echo "got $code"; }
 
-echo "RUN create_trip_201_location"
-code=$(curl -sS -o /tmp/body -w '%{http_code}' -D /tmp/hdrs \
+echo "RUN create_trip_201"
+code=$(curl -sS -o /tmp/body -w '%{http_code}' \
   -H 'Content-Type: application/json' \
   -d '{"name":"Kerala backwaters"}' \
   "$BASE/trips" || echo 000)
-loc=$(awk 'BEGIN{IGNORECASE=1} /^Location:/{print $2}' /tmp/hdrs | tr -d '\r')
 new_id=$(json_field id </tmp/body 2>/dev/null || true)
-if [[ "$code" == "201" && -n "$new_id" && "$loc" == "/trips/$new_id" ]]; then
-  pass_case create_trip_201_location
+name=$(json_field name </tmp/body 2>/dev/null || true)
+if [[ "$code" == "201" && -n "$new_id" && "$name" == "Kerala backwaters" ]]; then
+  pass_case create_trip_201
 else
-  fail_case create_trip_201_location
-  echo "code=$code loc=$loc body=$(head -c 200 /tmp/body)"
+  fail_case create_trip_201
+  echo "code=$code body=$(head -c 200 /tmp/body)"
 fi
 
 echo "RUN duplicate_trip_name_409"

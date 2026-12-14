@@ -38,7 +38,7 @@ if [[ -n "${ANSWERS_DIR:-}" ]]; then
   }
 else
   source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
-  use_showspot_db
+  use_maple_db
 
   answers=/home/learner/answers
 
@@ -52,6 +52,7 @@ trim() {
   sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$1"
 }
 
+# Case-insensitive normalize (entities list + MC ids).
 norm() {
   trim "$1" | tr '[:upper:]' '[:lower:]'
 }
@@ -60,14 +61,20 @@ got_entities="$(norm "$(answer entitiesList)")"
 got_author="$(norm "$(answer authorModel)")"
 got_loan="$(norm "$(answer loanModel)")"
 got_email="$(norm "$(answer emailModel)")"
-got_notes="$(norm "$(answer modelNotes)")"
+got_rel_ab="$(norm "$(answer relAuthorBooks)")"
+got_rel_ml="$(norm "$(answer relMemberLoans)")"
+got_rel_bl="$(norm "$(answer relBookLoans)")"
 
-[[ -n "$got_entities" && -n "$got_author" && -n "$got_loan" && -n "$got_email" && -n "$got_notes" ]] \
+[[ -n "$got_entities" && -n "$got_author" && -n "$got_loan" && -n "$got_email" \
+  && -n "$got_rel_ab" && -n "$got_rel_ml" && -n "$got_rel_bl" ]] \
   || fail "Fill every Investigation field, then Submit"
 
 entity_count=0
 while IFS= read -r part; do
   part="$(trim "$part")"
+  [[ -z "$part" ]] && continue
+  # Strip incidental punctuation around a comma-separated name.
+  part="$(printf '%s' "$part" | tr -d '[:space:]' | sed -e 's/^[^a-z0-9_]*//' -e 's/[^a-z0-9_]*$//')"
   [[ -z "$part" ]] && continue
   entity_count=$((entity_count + 1))
   if [[ "$part" =~ ^e-?mails?$ ]]; then
@@ -76,12 +83,13 @@ while IFS= read -r part; do
 done < <(printf '%s\n' "$got_entities" | tr ',' '\n')
 
 [[ "$entity_count" -le 5 ]] \
-  || fail "List at most 5 entities. Maple Library needs members, authors, books, and loans (got $entity_count names)"
+  || fail "List at most 5 entities (comma-separated, case-insensitive). Maple Library needs members, authors, books, and loans (got $entity_count names)"
 
+# Substring match on the already lowercased, comma-joined list.
 need_ent() {
   local needle=$1 label=$2
   if [[ "$got_entities" != *"$needle"* ]]; then
-    fail "Investigation entities should mention $label (got: $got_entities)"
+    fail "Entities should mention $label (comma-separated, case-insensitive; got: $got_entities)"
     return 1
   fi
   return 0
@@ -95,23 +103,27 @@ bail_if_failed
 ok "four entities listed"
 
 [[ "$got_author" == "authors_fk" ]] \
-  || fail "Author: use a separate authors table and books.author_id (one author, many books)"
+  || fail "Author: keep a separate authors table; each book points at one author"
 ok "author modelling"
 
 [[ "$got_loan" == "loans_table" ]] \
-  || fail "Loan: use a loans table with member_id, book_id, and a due date"
+  || fail "Loan: use a loans table (member, book, due date) — not a overwrite column on books"
 ok "loan modelling"
 
 [[ "$got_email" == "column_on_member" ]] \
-  || fail "Email: keep it as a column on members (one email does not need a table)"
+  || fail "Email: store it as a column on members"
 ok "email stays a column"
 
-echo "$got_notes" | grep -Eq 'foreign|fk|relationship|1:|one.to.many|many' \
-  || fail "Relationship notes should mention the links (1:N, foreign key, or many)"
-echo "$got_notes" | grep -Eq 'author' \
-  || fail "Relationship notes should say how authors link to books (one author, many books)"
-echo "$got_notes" | grep -Eq 'loan|borrow' \
-  || fail "Relationship notes should say how loans link members and books"
-ok "relationship notes"
+[[ "$got_rel_ab" == "author_one_books_many" ]] \
+  || fail "Authors ↔ books: one author → many books (FK on books)"
+ok "authors 1—N books"
+
+[[ "$got_rel_ml" == "member_one_loans_many" ]] \
+  || fail "Members ↔ loans: one member → many loans (FK on loans)"
+ok "members 1—N loans"
+
+[[ "$got_rel_bl" == "book_one_loans_many" ]] \
+  || fail "Books ↔ loans: one book → many loans (FK on loans)"
+ok "books 1—N loans"
 
 pass "Maple Library ER investigation"

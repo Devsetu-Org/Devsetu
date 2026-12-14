@@ -691,28 +691,28 @@ function OffsetDriftAnim({ animate }: { animate: boolean }): JSX.Element {
     animate,
     <>
       <p className="git-motion-thesis">
-        Offset says “skip <strong>N</strong> rows.” Inserts change which rows those counts mean.
+        Offset says “skip <strong>N</strong> stops.” New inserts change which stops those counts mean.
       </p>
       <div className="http-odrift">
         <div className="http-odrift-col" data-phase="1">
           <span className="http-odrift-kicker">Page 1 · offset 0</span>
           <ol>
-            <li>A</li>
-            <li>B</li>
-            <li>C</li>
+            <li>Panaji</li>
+            <li>Calangute</li>
+            <li>Anjuna</li>
           </ol>
         </div>
-        <div className="http-odrift-insert">insert X ↑</div>
+        <div className="http-odrift-insert">seed adds Baga ↑</div>
         <div className="http-odrift-col is-bad" data-phase="2">
           <span className="http-odrift-kicker">Page 2 · offset 3</span>
           <ol>
-            <li className="is-dup">C again</li>
-            <li>D</li>
-            <li className="is-miss">E skipped?</li>
+            <li className="is-dup">Anjuna again</li>
+            <li>Vagator</li>
+            <li>Morjim</li>
           </ol>
         </div>
       </div>
-      <p className="git-motion-footnote">Duplicates and skips — the count moved under your feet</p>
+      <p className="git-motion-footnote">An insert above repeats a stop · a delete above skips one</p>
     </>,
   );
 }
@@ -727,18 +727,18 @@ function CursorBookmarkAnim({ animate }: { animate: boolean }): JSX.Element {
       </p>
       <div className="http-cbook">
         <ol className="http-cbook-list">
-          <li data-i="1">X · new</li>
-          <li data-i="2">A</li>
-          <li data-i="3">B</li>
+          <li data-i="1">Baga · new</li>
+          <li data-i="2">Panaji</li>
+          <li data-i="3">Calangute</li>
           <li className="is-mark" data-i="4">
-            42 · bookmark
+            Anjuna · bookmark
           </li>
-          <li data-i="5">C · next page starts here</li>
-          <li data-i="6">D</li>
+          <li data-i="5">Vagator · next page starts here</li>
+          <li data-i="6">Morjim</li>
         </ol>
         <div className="http-cbook-note">
           <code>next_cursor</code>
-          <small>after id 42 · inserts above stay above</small>
+          <small>after Anjuna · inserts above stay above</small>
         </div>
       </div>
       <p className="git-motion-footnote">Opaque to clients · tied to the same filters</p>

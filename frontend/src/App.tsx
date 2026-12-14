@@ -6,10 +6,10 @@ import {
   useLocation,
   useNavigate,
   useNavigationType,
+  useParams,
 } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import GoogleAuthCallbackPage from './pages/GoogleAuthCallbackPage';
-import WaitlistPage from './pages/WaitlistPage';
 import { getMinor } from './constants/minors';
 import { getProject } from './constants/projects';
 import PlayPage from './pages/PlayPage';
@@ -22,8 +22,6 @@ import {
   ACCESS_LOCKED_OPEN_MSG,
   LABS_ADMIN_ONLY,
   LABS_ADMIN_ONLY_MSG,
-  LEGACY_WAITLIST_PATH,
-  WAITLIST_PATH,
 } from './constants/accessLock';
 import SideQuestsPage from './pages/SideQuestsPage';
 import PlaygroundsPage from './pages/PlaygroundsPage';
@@ -40,6 +38,7 @@ import AdminPage from './pages/AdminPage';
 import AdminUsersPage from './pages/AdminUsersPage';
 import AdminFeedbackPage from './pages/AdminFeedbackPage';
 import AdminWaitlistPage from './pages/AdminWaitlistPage';
+import AdminPilotAccessPage from './pages/AdminPilotAccessPage';
 import DbExplorerPage from './pages/DbExplorerPage';
 import TrackLeaderboardPage from './pages/TrackLeaderboardPage';
 import PricingPage from './pages/PricingPage';
@@ -48,7 +47,8 @@ import PlatformLeaderboardPage from './pages/PlatformLeaderboardPage';
 import LearnerProfilePage from './pages/LearnerProfilePage';
 import AppLayout from './layouts/AppLayout';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
-import { getToken, getCurrentUser, logout, fetchMe, takePostLoginPath, isAdminUser } from './services/authApi';
+import { getToken, getCurrentUser, logout, fetchMe, takePostLoginPath, isAdminUser, isPilotUser } from './services/authApi';
+import { isPilotLabCategory, isPilotMinor, loadPilotAccess } from './constants/pilotAccess';
 import { fetchChallenges, fetchChallenge } from './services/challengeApi';
 import { startSession, startBoardSession, endSession, restoreSession } from './services/sessionApi';
 import { startSparkSession, startK8sSession, cancelInflightK8sStart, fetchK8sAvailability } from './services/workspaceApi';
@@ -86,10 +86,12 @@ import { PRICING_PATH } from './constants/pricing';
 import { hideAppSplash } from './utils/appSplash';
 import { isProjectChallenge, resolveProjectLabContent } from './utils/projectLabContent';
 import { isCodeLabChallenge } from './components/CodeLabWorkspace';
+import UnpublishedTrackGate from './components/UnpublishedTrackGate';
 import {
   catalogLabPath,
   catalogPathForChallenge,
   isPlayDomainId,
+  isPublishedPlayDomain,
   looksLikePlaySessionId,
 } from './constants/playCatalog';
 import type {
@@ -126,6 +128,11 @@ function needsK8sLeaveConfirm(session: ActiveSession | null | undefined): boolea
   );
 }
 
+/** Code labs always confirm before leaving (brief-only or editor open). */
+function needsCodeLabLeaveConfirm(session: ActiveSession | null | undefined): boolean {
+  return Boolean(session && session.runtime === 'code-lab');
+}
+
 /** Old /play/* links (bookmarks, published lab solutions) moved to /track, /projects, /majors and /minors. */
 function LegacyPlayRedirect(): JSX.Element {
   const { pathname, search, hash } = useLocation();
@@ -142,12 +149,18 @@ const parentPath = (pathname: string): string => pathname.replace(/\/[^/]+\/?$/,
 /** Set while signing out, so a signed-in-only page does not prompt for login on its way to the landing page. */
 let signingOut = false;
 
-/** Lab workspaces stay admin-only until the pilot. Catalog pages stay browsable. */
+/** Learners stay out of lab workspaces until the pilot opens. Pilots only enter the mapped minor. */
 function LabsAdminRoute({ children }: { children: React.ReactElement }): React.ReactElement {
   const { currentUser } = useAppState();
-  if (LABS_ADMIN_ONLY && !isAdminUser(currentUser) && !isAdminUser(getCurrentUser())) {
-    return <Navigate to="/track" replace />;
+  const { minorId } = useParams();
+  const admin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
+  const pilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
+  if (admin) return children;
+  if (pilot) {
+    if (isPilotMinor(minorId)) return children;
+    return <Navigate to={minorId ? '/minors' : '/track'} replace />;
   }
+  if (LABS_ADMIN_ONLY) return <Navigate to={minorId ? '/minors' : '/track'} replace />;
   return children;
 }
 
@@ -206,6 +219,7 @@ export default function App(): React.JSX.Element | null {
   /** Last ?lab= id restored (or intentionally abandoned) — blocks reopen bounce on Back. */
   const labRestoreKeyRef = useRef<string | null>(null);
 
+  const [, setPilotAccessTick] = useState(0);
   const [authMode, setAuthMode] = useState<AuthMode>('resolving');
   const [currentUser, setCurrentUser] = useState<UserRecord | null>(null);
   const [challenges, setChallenges] = useState<ChallengePublic[]>([]);
@@ -240,6 +254,20 @@ export default function App(): React.JSX.Element | null {
     setLoginReturnTo(typeof returnTo === 'string' ? returnTo : null);
     setLoginPrompt(prompt ?? null);
     setLoginOpen(true);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadPilotAccess()
+      .then(() => {
+        if (!cancelled) setPilotAccessTick((n) => n + 1);
+      })
+      .catch(() => {
+        // Shelf keeps the seeded map until the next load.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -386,20 +414,25 @@ export default function App(): React.JSX.Element | null {
   }, [endActiveSessionBestEffort, navigate]);
 
   /**
-   * Keep one same-URL history entry above a live k8s lab. Trackpad/browser Back then
+   * Keep one same-URL history entry above a live k8s / code lab. Trackpad/browser Back then
    * stays in the app (leave confirm / abandon) instead of jumping to Google OAuth
    * left under the session from sign-in.
    */
   useEffect(() => {
     if (playState !== 'active' || ending) return undefined;
-    if (!activeSession || activeSession.runtime !== 'kubernetes') return undefined;
+    if (!activeSession) return undefined;
+    if (activeSession.runtime !== 'kubernetes' && activeSession.runtime !== 'code-lab') {
+      return undefined;
+    }
     if (leaveLabPrompt) return undefined;
 
     const session = activeSession;
     const challenge = activeChallenge;
     const marker = { devlabsLabGuard: session.id };
     const labUrl = () => (
-      session.id.startsWith('pending-k8s-') || session.notStarted
+      session.runtime === 'code-lab'
+      || session.id.startsWith('pending-k8s-')
+      || session.notStarted
         ? window.location.pathname + window.location.search
         : `/track/${session.id}`
     );
@@ -411,14 +444,20 @@ export default function App(): React.JSX.Element | null {
         challenge?.sandboxType,
         challenge?.tags,
       );
+      const dest = panelDest !== '/track' ? panelDest : '/track';
+      if (session.runtime === 'code-lab') {
+        window.history.pushState(marker, '', labUrl());
+        setLeaveLabPrompt({ session, dest });
+        return;
+      }
       if (session.notStarted || session.id.startsWith('pending-k8s-')) {
         abandonPendingStart();
-        navigate(panelDest !== '/track' ? panelDest : '/track', { replace: true });
+        navigate(dest, { replace: true });
         return;
       }
       window.history.pushState(marker, '', `/track/${session.id}`);
       navigate(`/track/${session.id}`, { replace: true });
-      setLeaveLabPrompt({ session, dest: panelDest !== '/track' ? panelDest : '/track' });
+      setLeaveLabPrompt({ session, dest });
     };
 
     window.addEventListener('popstate', onPopState);
@@ -457,7 +496,14 @@ export default function App(): React.JSX.Element | null {
     challenge: ChallengePublic | ChallengeFull,
     opts: { force?: boolean; start?: boolean } = {},
   ): Promise<void> => {
-    if (LABS_ADMIN_ONLY && !isAdminUser(currentUser) && !isAdminUser(getCurrentUser())) {
+    const admin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
+    const pilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
+    if (pilot && !admin && !isPilotLabCategory(challenge.category)) {
+      setStartError('This lab is not open for the pilot.');
+      clearLabDeepLink();
+      return;
+    }
+    if (LABS_ADMIN_ONLY && !admin && !pilot) {
       setStartError(LABS_ADMIN_ONLY_MSG);
       clearLabDeepLink();
       return;
@@ -968,6 +1014,8 @@ export default function App(): React.JSX.Element | null {
       if (playState === 'active') labRestoreKeyRef.current = null;
       return;
     }
+    const trackId = location.pathname.split('/')[2];
+    if (isPlayDomainId(trackId) && !isPublishedPlayDomain(trackId)) return;
     const labId = new URLSearchParams(location.search).get('lab');
     if (!labId) {
       labRestoreKeyRef.current = null;
@@ -986,7 +1034,7 @@ export default function App(): React.JSX.Element | null {
     }
     labRestoreKeyRef.current = labId;
     void handleSelectChallengeRef.current(challenge);
-  }, [authMode, playState, location.search, challenges, challengesError]);
+  }, [authMode, playState, location.pathname, location.search, challenges, challengesError]);
 
   // Keep play UI in sync with the URL (browser Back/Forward, deep links).
   useEffect(() => {
@@ -1064,6 +1112,16 @@ export default function App(): React.JSX.Element | null {
               ? fromChallenge
               : (landed.startsWith('/track') ? landed : '/track');
           // Trackpad/browser back lands on a catalog URL. Ask before ending a started lab.
+          if (needsCodeLabLeaveConfirm(leaving)) {
+            if (!leaveLabPromptRef.current) {
+              navigate(
+                `${window.location.pathname}${window.location.search}`,
+                { replace: true },
+              );
+              setLeaveLabPrompt({ session: leaving, dest: catalogDest });
+            }
+            return;
+          }
           if (needsK8sLeaveConfirm(leaving)) {
             if (!leaveLabPromptRef.current) {
               navigate(`/track/${leaving.id}`, { replace: true });
@@ -1409,8 +1467,26 @@ export default function App(): React.JSX.Element | null {
     }
   };
 
+  const dismissCodeLabToCatalog = useCallback((dest: string): void => {
+    // Stamp the lab id so ?lab= restore cannot reopen this lab on the way out.
+    if (activeChallenge?.id) labRestoreKeyRef.current = activeChallenge.id;
+    abandonPendingStart();
+    setLeaveLabPrompt(null);
+    navigate(dest, { replace: true });
+    void refreshChallenges();
+  }, [activeChallenge?.id, navigate]);
+
   const handleBackToLibrary = useCallback((): void => {
     const dest = catalogPathForChallenge(activeChallenge?.id, activeChallenge?.sandboxType, activeChallenge?.tags);
+    const leaving = playState === 'active' ? activeSession : null;
+
+    // HTTP & APIs / Databases code labs: Leave lab confirm, then shelf (no Start-workspace bounce).
+    if (leaving && needsCodeLabLeaveConfirm(leaving)) {
+      if (ending) return;
+      setLeaveLabPrompt({ session: leaving, dest });
+      return;
+    }
+
     // A lab still opening keeps the catalog URL, so navigating there alone never
     // invalidates the start; it would finish and pull the user back into the lab.
     if (
@@ -1425,7 +1501,6 @@ export default function App(): React.JSX.Element | null {
       void refreshChallenges();
       return;
     }
-    const leaving = playState === 'active' ? activeSession : null;
     if (leaving?.runtime === 'kubernetes') {
       if (ending) return;
       if (needsK8sLeaveConfirm(leaving)) {
@@ -1690,8 +1765,6 @@ export default function App(): React.JSX.Element | null {
           path="/auth/google/callback"
           element={<GoogleAuthCallbackPage onLoggedIn={handleLoggedIn} />}
         />
-        <Route path={WAITLIST_PATH} element={<WaitlistPage />} />
-        <Route path={LEGACY_WAITLIST_PATH} element={<Navigate to={WAITLIST_PATH} replace />} />
         <Route path="play/*" element={<LegacyPlayRedirect />} />
         <Route element={<AppLayout />}>
           <Route path="track" element={<PlayPage />} />
@@ -1741,6 +1814,10 @@ export default function App(): React.JSX.Element | null {
           <Route path="track/spark-playground/open" element={<LabsAdminRoute><ContentOpenRoute><SparkPlaygroundOpenPage /></ContentOpenRoute></LabsAdminRoute>} />
           <Route path="track/spark-playground" element={<LabsAdminRoute><ContentOpenRoute><SparkPlaygroundPage /></ContentOpenRoute></LabsAdminRoute>} />
           <Route
+            path="track/data-engineer/spark/read/:readingSlug"
+            element={<UnpublishedTrackGate domainId="data-engineer"><ContentOpenRoute><K8sReadingPage trackId="spark-de" /></ContentOpenRoute></UnpublishedTrackGate>}
+          />
+          <Route
             path="track/data-engineer/spark/intro"
             element={<Navigate to="/track/data-engineer/spark" replace />}
           />
@@ -1774,7 +1851,7 @@ export default function App(): React.JSX.Element | null {
           />
           <Route
             path="track/platforms-engineer/spark/read/:readingSlug"
-            element={<ContentOpenRoute><K8sReadingPage trackId="spark" /></ContentOpenRoute>}
+            element={<UnpublishedTrackGate domainId="platforms-engineer"><ContentOpenRoute><K8sReadingPage trackId="spark" /></ContentOpenRoute></UnpublishedTrackGate>}
           />
           <Route
             path="track/software-engineer/git/read/:readingSlug"
@@ -1792,15 +1869,16 @@ export default function App(): React.JSX.Element | null {
             path="track/software-engineer/databases/schema/erm"
             element={<ContentOpenRoute><ShowspotErmPage /></ContentOpenRoute>}
           />
-          <Route path="track/:domainId/:panelId/leaderboard" element={<TrackLeaderboardPage />} />
-          <Route path="track/:domainId" element={<PlayPage />} />
-          <Route path="track/:domainId/:panelId" element={<PlayPage />} />
+          <Route path="track/:domainId/:panelId/leaderboard" element={<UnpublishedTrackGate><TrackLeaderboardPage /></UnpublishedTrackGate>} />
+          <Route path="track/:domainId" element={<UnpublishedTrackGate><PlayPage /></UnpublishedTrackGate>} />
+          <Route path="track/:domainId/:panelId" element={<UnpublishedTrackGate><PlayPage /></UnpublishedTrackGate>} />
           <Route path="profile" element={<SignedInOnlyRoute><ProfilePage /></SignedInOnlyRoute>} />
           <Route path="feedback" element={<SignedInOnlyRoute prompt={FEEDBACK_SIGN_IN}><FeedbackPage /></SignedInOnlyRoute>} />
           <Route path="admin" element={<SignedInOnlyRoute><AdminPage /></SignedInOnlyRoute>} />
           <Route path="admin/users" element={<SignedInOnlyRoute><AdminUsersPage /></SignedInOnlyRoute>} />
           <Route path="admin/feedback" element={<SignedInOnlyRoute><AdminFeedbackPage /></SignedInOnlyRoute>} />
           <Route path="admin/waitlist" element={<SignedInOnlyRoute><AdminWaitlistPage /></SignedInOnlyRoute>} />
+          <Route path="admin/pilot" element={<SignedInOnlyRoute><AdminPilotAccessPage /></SignedInOnlyRoute>} />
           {import.meta.env.DEV && (
             <Route path="dev/db" element={<SignedInOnlyRoute><DbExplorerPage /></SignedInOnlyRoute>} />
           )}
@@ -1894,11 +1972,17 @@ export default function App(): React.JSX.Element | null {
           const prompt = leaveLabPrompt;
           setLeaveLabPrompt(null);
           if (!prompt) return;
+          if (prompt.session.runtime === 'code-lab') {
+            dismissCodeLabToCatalog(prompt.dest);
+            return;
+          }
           dismissK8sLabToCatalog(prompt.session, prompt.dest);
         }}
       >
         <p>
-          {activeChallenge?.sandboxType === 'kafka'
+          {activeChallenge?.sandboxType === 'code-lab'
+            ? 'You will leave this lab and return to the chapter list. Editor edits stay in this browser until you reset the lab.'
+            : activeChallenge?.sandboxType === 'kafka'
             ? 'Your cluster will be stopped. Topics you created in this lab are removed.'
             : activeChallenge?.sandboxType === 'spark'
               ? 'Your cluster will be stopped. Applications running in this lab are removed.'

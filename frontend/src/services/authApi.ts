@@ -104,16 +104,20 @@ export function isAdminUser(user: UserRecord | null | undefined): boolean {
   return Boolean(user?.admin) || user?.role === 'admin';
 }
 
-export function getUserRole(user: UserRecord | null | undefined): 'admin' | 'reviewer' | 'learner' {
+export function getUserRole(user: UserRecord | null | undefined): 'admin' | 'pilot' | 'learner' {
   if (!user) return 'learner';
   if (user.admin || user.role === 'admin') return 'admin';
-  if (user.role === 'reviewer') return 'reviewer';
+  if (user.role === 'pilot') return 'pilot';
   return 'learner';
 }
 
-export function isReviewStaff(user: UserRecord | null | undefined): boolean {
-  const role = getUserRole(user);
-  return role === 'admin' || role === 'reviewer';
+export function isPilotUser(user: UserRecord | null | undefined): boolean {
+  return getUserRole(user) === 'pilot';
+}
+
+/** Closed pilot: admins can open every lab. Pilots only open the mapped tracks. */
+export function canOpenLabs(user: UserRecord | null | undefined): boolean {
+  return isAdminUser(user) || isPilotUser(user);
 }
 
 export function logout(): void {

@@ -31,6 +31,7 @@ const monthlyPaperRoutes = require('./routes/monthlyPaper');
 const profileRoutes = require('./routes/profile');
 const waitlistRoutes = require('./routes/waitlist');
 const projectsRoutes = require('./routes/projects');
+const pilotAccessRoutes = require('./routes/pilotAccess');
 const { requireAdminWhenAccessLocked } = require('./auth/middleware');
 
 const terminalService = require('./observability/terminalService');
@@ -76,6 +77,7 @@ app.use('/api/billing', requireAdminWhenAccessLocked, billingRoutes);
 app.use('/api/notify', requireAdminWhenAccessLocked, notifyRoutes);
 app.use('/api/profile', requireAdminWhenAccessLocked, profileRoutes);
 app.use('/api/projects', requireAdminWhenAccessLocked, projectsRoutes);
+app.use('/api/pilot-access', pilotAccessRoutes);
 app.use('/api/dev/db', requireAdminWhenAccessLocked, devDbRoutes);
 
 app.use((err: Error & { status?: number }, _req: ExpressRequest, res: ExpressResponse, _next: ExpressNextFunction) => {
@@ -119,6 +121,12 @@ server.on('upgrade', (req: IncomingMessage, socket: Socket, head: Buffer) => {
 async function start(): Promise<void> {
   console.log('[boot] running migrations...');
   await runMigrations();
+  try {
+    const { loadPilotAccess } = require('./billing/pilotAccess');
+    await loadPilotAccess(true);
+  } catch (e: unknown) {
+    console.warn('[boot] pilot access load skipped:', (e as Error).message);
+  }
 
   try {
     const { cleanupSparkWorkspaces } = require('./workspace/cleanupSparkWorkspaces');

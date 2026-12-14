@@ -10,7 +10,8 @@ pass_case(){ echo "PASS $1"; }
 echo "PHASE wait"; echo "Waiting for resources… (runner ready)"
 echo "PHASE preexec"; echo "Starting the TravelBuddy server…"
 [[ -f "$SVC/main.py" ]] || { echo "FAIL service_present"; exit 1; }
-[[ -f "$SVC/store.py" ]] || { echo "FAIL store_present"; exit 1; }
+[[ -f "$SVC/db.py" ]] || { echo "FAIL db_present"; exit 1; }
+[[ -f "$SVC/stops.py" ]] || { echo "FAIL stops_present"; exit 1; }
 fuser -k "${PORT}/tcp" 2>/dev/null || true; sleep 0.2
 
 cd "$SVC"
@@ -28,9 +29,9 @@ echo "PHASE exec"; FAILED=0
 echo "RUN idempotency_replay"
 key="k-$(date +%s)"
 code1=$(curl -sS -D /tmp/h1 -o /tmp/b1 -w '%{http_code}' -H "Content-Type: application/json" -H "Idempotency-Key: $key" \
-  -d '{"place":"Submit assignment"}' "$BASE/trips/trip_goa/stops" || echo 000)
+  -d '{"place":"Calangute"}' "$BASE/trips/trip_goa/stops" || echo 000)
 code2=$(curl -sS -D /tmp/h2 -o /tmp/b2 -w '%{http_code}' -H "Content-Type: application/json" -H "Idempotency-Key: $key" \
-  -d '{"place":"Submit assignment"}' "$BASE/trips/trip_goa/stops" || echo 000)
+  -d '{"place":"Calangute"}' "$BASE/trips/trip_goa/stops" || echo 000)
 id1=$(python3 -c 'import json;print(json.load(open("/tmp/b1")).get("id",""))')
 id2=$(python3 -c 'import json;print(json.load(open("/tmp/b2")).get("id",""))')
 if [[ "$code1" == "201" && "$code2" == "201" && "$id1" == "$id2" && -n "$id1" ]]; then pass_case idempotency_replay; else fail_case idempotency_replay; echo "$code1 $code2 $id1 $id2"; fi
@@ -41,10 +42,10 @@ code=$(curl -sS -o /tmp/body -w '%{http_code}' -H 'Content-Type: application/jso
 
 echo "RUN set_done_not_toggle"
 tid=$(python3 -c 'import json;print(json.load(open("/tmp/b1"))["id"])')
-curl -sS -o /dev/null -H 'Content-Type: application/json' -d '{"visited":true}' "$BASE/stops/$tid"
-curl -sS -o /tmp/body -H 'Content-Type: application/json' -d '{"visited":true}' "$BASE/stops/$tid"
+curl -sS -o /dev/null -X PATCH -H 'Content-Type: application/json' -d '{"visited":true}' "$BASE/stops/$tid"
+curl -sS -o /tmp/body -X PATCH -H 'Content-Type: application/json' -d '{"visited":true}' "$BASE/stops/$tid"
 visited=$(python3 -c 'import json;print(json.load(open("/tmp/body")).get("visited"))')
-code=$(curl -sS -o /tmp/body -w '%{http_code}' -H 'Content-Type: application/json' -d '{"toggle_visited":true}' "$BASE/stops/$tid" || echo 000)
+code=$(curl -sS -o /tmp/body -w '%{http_code}' -X PATCH -H 'Content-Type: application/json' -d '{"toggle_visited":true}' "$BASE/stops/$tid" || echo 000)
 if [[ "$visited" == "True" && "$code" == "422" ]]; then pass_case set_done_not_toggle; else fail_case set_done_not_toggle; echo "visited=$visited toggle=$code"; fi
 
 echo "RUN second_delete_404"

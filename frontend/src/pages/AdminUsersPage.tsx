@@ -10,7 +10,6 @@ import {
   type AdminUser,
 } from '../services/adminApi';
 import {
-  REVIEW_TRACKS,
   USER_ROLE_LABELS,
   USER_ROLES,
   type UserRole,
@@ -18,12 +17,7 @@ import {
 
 type PeopleTab = 'pending' | 'active' | 'rejected';
 
-type RoleDraft = {
-  role: UserRole;
-  reviewTracks: string[];
-};
-
-const DEFAULT_DRAFT: RoleDraft = { role: 'learner', reviewTracks: [] };
+const DEFAULT_ROLE: UserRole = 'learner';
 
 const TABS: Array<{ id: PeopleTab; label: string; empty: string }> = [
   { id: 'pending', label: 'Pending', empty: 'No one is waiting for approval.' },
@@ -41,26 +35,9 @@ function tabFromSearch(value: string | null): PeopleTab {
   return 'active';
 }
 
-function draftFromUser(user: AdminUser): RoleDraft {
-  const role = (user.role && USER_ROLES.includes(user.role) ? user.role : 'learner') as UserRole;
-  return {
-    role: user.admin ? 'admin' : role,
-    reviewTracks: role === 'reviewer' ? [...(user.reviewTracks || [])] : [],
-  };
-}
-
-function sameTracks(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false;
-  const selected = new Set(b);
-  return a.every((track) => selected.has(track));
-}
-
 function savedRole(user: AdminUser): UserRole {
-  return (user.admin ? 'admin' : user.role || 'learner') as UserRole;
-}
-
-function savedTracks(user: AdminUser): string[] {
-  return user.role === 'reviewer' ? [...(user.reviewTracks || [])] : [];
+  if (user.admin) return 'admin';
+  return user.role && USER_ROLES.includes(user.role) ? user.role : 'learner';
 }
 
 function formatJoined(ms: number | null | undefined): string {
@@ -83,7 +60,7 @@ export default function AdminUsersPage(): JSX.Element {
   const [usersError, setUsersError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [actionId, setActionId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, RoleDraft>>({});
+  const [drafts, setDrafts] = useState<Record<string, UserRole>>({});
 
   const loadUsers = useCallback(async () => {
     setUsersLoading(true);
@@ -92,9 +69,9 @@ export default function AdminUsersPage(): JSX.Element {
       const all = await fetchAdminUsers();
       setUsers(all);
       setDrafts((prev) => {
-        const next: Record<string, RoleDraft> = { ...prev };
+        const next: Record<string, UserRole> = { ...prev };
         for (const user of all) {
-          if (!next[user.id]) next[user.id] = draftFromUser(user);
+          if (!next[user.id]) next[user.id] = savedRole(user);
         }
         return next;
       });
@@ -135,35 +112,12 @@ export default function AdminUsersPage(): JSX.Element {
     return <Navigate to="/profile" replace />;
   }
 
-  function getDraft(userId: string): RoleDraft {
-    return drafts[userId] || DEFAULT_DRAFT;
+  function getDraft(userId: string): UserRole {
+    return drafts[userId] || DEFAULT_ROLE;
   }
 
-  function setDraft(userId: string, patch: Partial<RoleDraft>): void {
-    setDrafts((prev) => {
-      const current = prev[userId] || DEFAULT_DRAFT;
-      const nextRole = patch.role ?? current.role;
-      return {
-        ...prev,
-        [userId]: {
-          role: nextRole,
-          reviewTracks:
-            nextRole === 'reviewer'
-              ? patch.reviewTracks !== undefined
-                ? patch.reviewTracks
-                : current.reviewTracks
-              : [],
-        },
-      };
-    });
-  }
-
-  function toggleTrack(userId: string, trackId: string): void {
-    const draft = getDraft(userId);
-    const reviewTracks = draft.reviewTracks.includes(trackId)
-      ? draft.reviewTracks.filter((track) => track !== trackId)
-      : [...draft.reviewTracks, trackId];
-    setDraft(userId, { reviewTracks });
+  function setDraft(userId: string, role: UserRole): void {
+    setDrafts((prev) => ({ ...prev, [userId]: role }));
   }
 
   function selectTab(next: PeopleTab): void {
@@ -172,15 +126,11 @@ export default function AdminUsersPage(): JSX.Element {
   }
 
   async function onApprove(userId: string): Promise<void> {
-    const draft = getDraft(userId);
-    if (draft.role === 'reviewer' && draft.reviewTracks.length === 0) {
-      setUsersError('Pick at least one track for a reviewer.');
-      return;
-    }
+    const role = getDraft(userId);
     setActionId(userId);
     setUsersError(null);
     try {
-      await approveAdminUser(userId, draft);
+      await approveAdminUser(userId, { role });
       await loadUsers();
     } catch (e: unknown) {
       setUsersError(errorMessage(e, 'Approve failed'));
@@ -190,15 +140,11 @@ export default function AdminUsersPage(): JSX.Element {
   }
 
   async function onSaveRole(userId: string): Promise<void> {
-    const draft = getDraft(userId);
-    if (draft.role === 'reviewer' && draft.reviewTracks.length === 0) {
-      setUsersError('Pick at least one track for a reviewer.');
-      return;
-    }
+    const role = getDraft(userId);
     setActionId(userId);
     setUsersError(null);
     try {
-      await updateAdminUserRole(userId, draft);
+      await updateAdminUserRole(userId, { role });
       await loadUsers();
     } catch (e: unknown) {
       setUsersError(errorMessage(e, 'Could not update role'));
@@ -313,9 +259,7 @@ export default function AdminUsersPage(): JSX.Element {
                   {visible.map((user) => {
                     const draft = getDraft(user.id);
                     const busy = actionId === user.id;
-                    const needsTracks = draft.role === 'reviewer' && draft.reviewTracks.length === 0;
-                    const dirty =
-                      draft.role !== savedRole(user) || !sameTracks(draft.reviewTracks, savedTracks(user));
+                    const dirty = draft !== savedRole(user);
                     const name = user.name?.trim();
                     return (
                       <tr key={user.id}>
@@ -328,9 +272,9 @@ export default function AdminUsersPage(): JSX.Element {
                         <td className="admin-people-access">
                           <select
                             className="admin-role-select admin-people-select"
-                            value={draft.role}
+                            value={draft}
                             aria-label={`Role for ${user.email}`}
-                            onChange={(e) => setDraft(user.id, { role: e.target.value as UserRole })}
+                            onChange={(e) => setDraft(user.id, e.target.value as UserRole)}
                           >
                             {USER_ROLES.map((role) => (
                               <option key={role} value={role}>
@@ -338,25 +282,6 @@ export default function AdminUsersPage(): JSX.Element {
                               </option>
                             ))}
                           </select>
-                          {draft.role === 'reviewer' ? (
-                            <>
-                              <div className="admin-people-tracks">
-                                {REVIEW_TRACKS.map((track) => (
-                                  <label key={track.id}>
-                                    <input
-                                      type="checkbox"
-                                      checked={draft.reviewTracks.includes(track.id)}
-                                      onChange={() => toggleTrack(user.id, track.id)}
-                                    />
-                                    <span>{track.label}</span>
-                                  </label>
-                                ))}
-                              </div>
-                              {needsTracks ? (
-                                <p className="admin-people-warn">Select at least one track.</p>
-                              ) : null}
-                            </>
-                          ) : null}
                         </td>
                         <td
                           className="admin-people-joined"
@@ -370,7 +295,7 @@ export default function AdminUsersPage(): JSX.Element {
                               <button
                                 type="button"
                                 className="admin-btn admin-btn--approve"
-                                disabled={busy || needsTracks}
+                                disabled={busy}
                                 onClick={() => void onApprove(user.id)}
                               >
                                 {busy ? '…' : 'Approve'}
@@ -390,7 +315,7 @@ export default function AdminUsersPage(): JSX.Element {
                               <button
                                 type="button"
                                 className="admin-btn admin-btn--approve"
-                                disabled={busy || !dirty || needsTracks}
+                                disabled={busy || !dirty}
                                 onClick={() => void onSaveRole(user.id)}
                               >
                                 {busy ? '…' : 'Save'}

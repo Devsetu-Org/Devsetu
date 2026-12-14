@@ -25,14 +25,14 @@ echo "PASS service_health"
 echo "PHASE exec"; FAILED=0
 
 echo "RUN create_stop_201"
-code=$(curl -sS -o /tmp/body -w '%{http_code}' -D /tmp/hdrs \
+code=$(curl -sS -o /tmp/body -w '%{http_code}' \
   -H 'Content-Type: application/json' \
   -d '{"date":"2026-12-01","place":"Calangute"}' \
   "$BASE/trips/trip_goa/stops" || echo 000)
-loc=$(awk 'BEGIN{IGNORECASE=1} /^Location:/{print $2}' /tmp/hdrs | tr -d '\r')
 sid=$(json_field id </tmp/body 2>/dev/null || true)
-if [[ "$code" == "201" && -n "$sid" && "$loc" == "/stops/$sid" ]]; then pass_case create_stop_201
-else fail_case create_stop_201; echo "code=$code loc=$loc body=$(head -c 200 /tmp/body)"; fi
+place=$(json_field place </tmp/body 2>/dev/null || true)
+if [[ "$code" == "201" && -n "$sid" && "$place" == "Calangute" ]]; then pass_case create_stop_201
+else fail_case create_stop_201; echo "code=$code body=$(head -c 200 /tmp/body)"; fi
 
 echo "RUN duplicate_stop_date_409"
 code=$(curl -sS -o /tmp/body -w '%{http_code}' \

@@ -1,3 +1,4 @@
-# Two Tabs Editing One Trip
+# Add ETags for Concurrent Edits
 
-Add `ETag` / `If-Match` (**412** / **428**) on trip and stop writes and `If-None-Match` (**304**) on stop-list polls. Expose `ETag` to the browser.
+Rate limiting is done. Add `ETag` / `If-Match` / `If-None-Match` so stale
+saves fail out loud and unchanged stop-list polls return **304**.

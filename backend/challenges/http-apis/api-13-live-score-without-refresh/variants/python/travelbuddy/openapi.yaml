@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API — Live stop stream
+  version: "1.0.0"
+  description: >
+    Server-Sent Events stream for stop changes on one trip. Push instead of
+    polling GET /trips/{id}/stops every second.
+paths:
+  /trips/{trip_id}/stream:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: streamTripStops
+      summary: Subscribe to stop events for a trip (SSE)
+      description: >
+        Keeps a connection open and pushes events when a stop on this trip is
+        created or updated. Content-Type is `text/event-stream`.
+      responses:
+        "200":
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: >
+                  Event stream. Each stop event is a `data:` JSON object with
+                  stop id and snapshot fields (place, visited, …).
+        "404":
+          description: Unknown trip

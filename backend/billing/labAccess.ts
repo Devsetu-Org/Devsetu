@@ -61,15 +61,19 @@ function userIdOf(user: LabUser | null | undefined): string | null {
   return user?.sub || user?.userId || null;
 }
 
-/** The JWT role can be up to 8h stale, so a reviewer claim is confirmed against the DB. */
-async function isStaff(user: LabUser | null | undefined): Promise<boolean> {
-  const { isAdminUser } = require('../auth/middleware');
-  if (isAdminUser(user)) return true;
+/** The JWT role can be up to 8h stale, so a pilot claim is confirmed against the DB. */
+async function isPilot(user: LabUser | null | undefined): Promise<boolean> {
   const uid = userIdOf(user);
-  if (user?.role !== 'reviewer' || !uid) return false;
+  if (!uid) return false;
   const { findUserById } = require('../auth/companyStore');
   const dbUser: { role?: string } | null = await findUserById(uid);
-  return dbUser?.role === 'reviewer';
+  return dbUser?.role === 'pilot';
+}
+
+/** Admins bypass plan locks. Pilots do not: they only open PILOT_LAB_CATEGORIES. */
+async function isStaff(user: LabUser | null | undefined): Promise<boolean> {
+  const { isAdminUser } = require('../auth/middleware');
+  return Boolean(isAdminUser(user));
 }
 
 /** Feature / track ids from every entitled plan. */
@@ -119,10 +123,10 @@ async function unlockedTracks(user: LabUser | null | undefined): Promise<Set<str
   return out;
 }
 
-/** Closed pilot: non-admins cannot open any lab. Admins can. Flip off on 15 Dec. */
+/** Closed pilot: learners cannot open labs. Admins and pilot accounts can. Flip off on 15 Dec. */
 const PILOT_LABS_ADMIN_ONLY = true;
 
-const PILOT_LABS_MESSAGE = 'Pilot starting 15th Dec. Labs are open for admins until then.';
+const PILOT_LABS_MESSAGE = 'Pilot starting 15th Dec. Labs are open for admins and pilot accounts until then.';
 
 function viewerIsAdmin(user: LabUser | null | undefined): boolean {
   const { isAdminUser } = require('../auth/middleware');
@@ -130,10 +134,15 @@ function viewerIsAdmin(user: LabUser | null | undefined): boolean {
 }
 
 function isLabLocked(
-  challenge: { id: string; category?: string | null },
+  challenge: { id: string; category?: string | null; finalized?: boolean },
   unlocked: Set<string>,
-  admin = false,
+  access: boolean | { admin?: boolean; pilot?: boolean } = false,
 ): boolean {
+  const { isPilotLabCategory } = require('./pilotAccess');
+  const admin = typeof access === 'boolean' ? access : Boolean(access?.admin);
+  const pilot = typeof access === 'boolean' ? false : Boolean(access?.pilot);
+  if (pilot && isPilotLabCategory(challenge?.category)) return false;
+  if (pilot) return true;
   if (PILOT_LABS_ADMIN_ONLY && !admin) return true;
   // Public pilot tracks stay open even while ACCESS_LOCKED gates the rest.
   if (isOpenTrackLab(challenge)) return false;
@@ -151,17 +160,29 @@ async function assertLabUnlocked(
   user: LabUser | null | undefined,
   challenge: { id: string; category?: string | null },
 ): Promise<void> {
-  if (PILOT_LABS_ADMIN_ONLY) {
-    if (!viewerIsAdmin(user)) {
-      const err = new Error(PILOT_LABS_MESSAGE) as Error & {
-        status?: number;
-        code?: string;
-      };
-      err.status = 403;
-      err.code = 'ACCESS_LOCKED';
-      throw err;
-    }
+  const { isPilotLabCategory, loadPilotAccess } = require('./pilotAccess');
+  await loadPilotAccess();
+  const pilot = viewerIsAdmin(user) ? false : await isPilot(user);
+  if (viewerIsAdmin(user)) {
+    if (PILOT_LABS_ADMIN_ONLY) return;
+  } else if (pilot && isPilotLabCategory(challenge?.category)) {
     return;
+  } else if (pilot) {
+    const err = new Error('This lab is not open for the pilot.') as Error & {
+      status?: number;
+      code?: string;
+    };
+    err.status = 403;
+    err.code = 'ACCESS_LOCKED';
+    throw err;
+  } else if (PILOT_LABS_ADMIN_ONLY) {
+    const err = new Error(PILOT_LABS_MESSAGE) as Error & {
+      status?: number;
+      code?: string;
+    };
+    err.status = 403;
+    err.code = 'ACCESS_LOCKED';
+    throw err;
   }
   if (isOpenTrackLab(challenge)) return;
   const { isAccessLocked, ACCESS_LOCKED_MESSAGE } = require('../accessLock');
@@ -221,6 +242,7 @@ module.exports = {
   PILOT_LABS_ADMIN_ONLY,
   PILOT_LABS_MESSAGE,
   viewerIsAdmin,
+  isPilot,
   paidTrackOf,
   isOpenTrackLab,
   unlockedTracks,

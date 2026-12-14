@@ -244,7 +244,7 @@ const trips = await res.json();`,
             id: 'fastapi-role',
             title: 'FastAPI — the application',
             body: [
-              'FastAPI is the **application framework**. You create `app = FastAPI()` and hang **routes, handlers, and business logic** on that object. That `app` is what people usually mean by “the backend application.” FastAPI already supports routing and request/response helpers; **you** fill in what each path should do — cart items, payments, `/health`, and the rest.',
+              'FastAPI is the **application framework**. You create `app = FastAPI()` and hang **routes, handlers, and business logic** on that object. That `app` is what people usually mean by “the backend application.” FastAPI already supports routing and request/response helpers; **you** fill in what each path should do — cart items, payments, `/health`, and the rest. Two of those helpers matter as soon as a handler reads JSON or chooses a status: the **Request** object (the incoming message) and **JSONResponse** (the answer you send back).',
               'They are a pair, not the same thing: FastAPI **builds** the app; Uvicorn **runs** it. Uvicorn handles the conversation on the network; your FastAPI code handles the meaning.',
             ],
           },
@@ -308,15 +308,37 @@ if __name__ == "__main__":
             id: 'bytes-to-app',
             title: 'Turns bytes into a request',
             body: [
-              'For every connection, Uvicorn reads the incoming text, parses the method, path, headers, and body, then calls your FastAPI `app` and asks what to do.',
+              'For every connection, Uvicorn reads the incoming text, parses the method, path, headers, and body, then calls your FastAPI `app`. FastAPI wraps that parsed message in a **Request** object. Put `request: Request` on the handler and FastAPI passes this call’s message in — method, path, headers, and body, as one Python object.',
+              'The body is still text at that point: a JSON string such as `{"item": "notebook"}`. In FastAPI, `await request.json()` reads the raw HTTP request body asynchronously and parses it from a JSON string into a native Python object — usually a dict, so `order["item"]` is `"notebook"`. `await` is there because those bytes may still be arriving; the handler pauses until the object is ready, then continues. It is the same idea as the browser’s `await res.json()`, but on the request the client sent. If the text is not valid JSON, `request.json()` raises instead of handing you a dict.',
             ],
           },
           {
             id: 'return-to-bytes',
             title: 'Turns your return value into bytes',
             body: [
-              'The dict `{"status": "ok"}` from your handler becomes a `200 OK` response with a `content-type: application/json` header and a JSON body, written back on the same connection. Each request is logged as one line.',
+              'The dict `{"status": "ok"}` from your handler becomes a `200 OK` response with a `content-type: application/json` header and a JSON body, written back on the same connection. Each request is logged as one line. A plain `return` is that shortcut: FastAPI assumes status 200 and turns the dict back into a JSON string for you.',
+              'When the status should not be 200 — created, bad JSON, not found — return a **JSONResponse**. That is the response object you build on purpose: a Python object for the body, a `status_code`, and `headers` when the client needs more than the status (for example `Location` after a create). FastAPI serializes the object to a JSON string, sets `Content-Type: application/json`, and Uvicorn writes the bytes. `JSONResponse({"id": 7, "item": "notebook"}, status_code=201)` is `201 Created` with that JSON body. A plain dict cannot name the status; `JSONResponse` can.',
             ],
+          },
+          {
+            id: 'request-and-json-response',
+            title: 'Request in, JSONResponse out',
+            body: [
+              'A handler that creates an order needs both. Add the route on the same `app` from `main.py`. `request: Request` asks for this call’s message. `async def` is required because the next line uses `await`. `order["item"]` works only after `request.json()` has turned the JSON string into a dict. `status_code=201` is the status line — the same dict, returned plain, would have gone out as `200`.',
+            ],
+            code: {
+              language: 'python',
+              filename: 'create_order.py',
+              code: `from fastapi import Request
+from fastapi.responses import JSONResponse
+
+@app.post("/orders")
+async def create_order(request: Request):
+    # JSON string on the wire -> a Python dict
+    order = await request.json()
+    # dict back to JSON, with the status you choose
+    return JSONResponse({"id": 7, "item": order["item"]}, status_code=201)`,
+            },
           },
           {
             id: 'ctrl-c',
@@ -353,7 +375,7 @@ if __name__ == "__main__":
       'HTTP is a request/response agreement: method, path, headers, blank line, body — answered with a status, headers, and a body.',
       'An HTTP server is an ordinary program that claims a port and loops forever: read a request, route it, write a response.',
       'Talk to a running server with curl first — then start your own; curl and a frontend send the same requests.',
-      'Uvicorn is the listening server process; FastAPI is the app you fill with routes and logic — `uvicorn.run` hosts that app on a port.',
+      'Uvicorn listens and FastAPI decides the answer: `await request.json()` turns the request body into a Python object, and `JSONResponse` sends a Python object back as JSON with the status you choose.',
     ],
     relatedLabs: [
       {
@@ -660,6 +682,7 @@ message Trip { int64 id = 1; string city = 2; }`,
             title: 'Body',
             body: [
               'The payload you are creating or changing (`POST` / `PUT` / `PATCH`). Reads (`GET`) usually have no body.',
+              'In the FastAPI app from the first post, that payload arrives on a **Request**. `await request.json()` reads the raw HTTP request body asynchronously and parses it from a JSON string into a native Python object — a dict your handler can read. Parsing is not the same as checking the fields: a dict can still be missing a required field, or send a number where you expected text.',
             ],
           },
         ],
@@ -698,6 +721,7 @@ message Trip { int64 id = 1; string city = 2; }`,
         title: 'Status codes the client can trust',
         body: [
           'The status line is the short signal every client reads first — the same family table you saw when you first met HTTP. Pick it on purpose. Do not return `200` for every outcome and bury the truth in the body. That is the REST norm: status codes mean what they say.',
+          'In FastAPI, `return {"id": 7}` is always `200` with a JSON body. To pair JSON with another status, return a **JSONResponse**: the Python object to send, and the `status_code`. FastAPI turns that object back into a JSON string and writes the status you passed. That is how a create becomes `201` and a bad body becomes `400`, instead of a cheerful `200` either way.',
         ],
         figure: {
           animation: 'http-status-promise',
@@ -913,7 +937,7 @@ paths:
         id: 'runtime',
         title: 'What the contract does at runtime',
         body: [
-          'A file on disk is useful. A file the server **enforces** is better. Many frameworks (including FastAPI) let you declare models that match the schema: bad input never reaches your handler — the framework answers with a validation error first.',
+          'A file on disk is useful. A file the server **enforces** is better. Many frameworks (including FastAPI) let you declare models that match the schema: bad input never reaches your handler — the framework answers with a validation error first. That check comes after parsing. `await request.json()` only turns the JSON string into a Python object; the model is what rejects a missing or mistyped field before your code runs.',
           'The same description can power interactive docs (often at `/docs`), generate client SDKs, and drive mock servers so frontend work is not blocked on backend finish. One document; several consumers.',
         ],
         figure: {
@@ -958,24 +982,12 @@ paths:
     ],
     relatedLabs: [
       {
-        challengeId: 'api-f1-design-the-contract',
-        label: 'Design the API contract',
-      },
-      {
         challengeId: 'api-f2-read-the-request',
         label: 'Implement the first resources',
       },
       {
         challengeId: 'api-f3-check-ins-and-profile',
         label: 'Grow the resource surface',
-      },
-      {
-        challengeId: 'api-01-saved-but-the-ball-is-gone',
-        label: 'Catch dishonest success responses',
-      },
-      {
-        challengeId: 'api-04-problem-details-everywhere',
-        label: 'Give every error one shape',
       },
     ],
   },
@@ -1005,7 +1017,7 @@ const HTTP_APIS_READINGS_BEFORE_LABS = [
 
 const HTTP_APIS_READINGS_AFTER_CHALLENGE: Record<string, string[]> = {
   'api-f1-is-anyone-listening': ['resources-verbs-and-contracts'],
-  'api-04-problem-details-everywhere': ['data-that-keeps-moving'],
+  'api-f3-check-ins-and-profile': ['data-that-keeps-moving'],
   'api-06-paging-fixtures-that-keep-changing': ['retries-limits-and-evolution'],
   'api-09-overs-is-not-a-number': ['sse-live-updates'],
   'api-14-fans-on-the-metro': [

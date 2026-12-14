@@ -86,7 +86,7 @@ export async function saveChallengeContent(
   return data as { challenge: ChallengeFull; solutionFiles?: Record<string, string> };
 }
 
-export type ChallengeVisibleTo = 'admin' | 'users' | 'reviewers';
+export type ChallengeVisibleTo = 'admin' | 'users' | 'pilots';
 
 /** True where visibility + tokens come from the deployed packs (EC2) and can't be edited. */
 export async function fetchCatalogSettingsLocked(): Promise<boolean> {

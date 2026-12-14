@@ -1,8 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import CodeCopyButton from './CodeCopyButton';
 import ReadOnlyCodePane from './ReadOnlyCodePane';
+import type { ReadingFigureAnimation } from '../constants/k8sReadings';
 import { ReadingFigureAnimationView } from './GitReadingAnims';
 import { lsmAnimForImageSrc } from './LsmReadingAnims';
+import { READING_ANIM_BY_ID } from './readingAnimRegistry';
+
+/** Lab briefs may embed `![caption](anim:http-offset-drift)` to reuse reading figures. */
+function animForImageSrc(src: string): ReadingFigureAnimation | null {
+  if (src.startsWith('anim:')) {
+    const id = src.slice('anim:'.length).trim();
+    if (id && READING_ANIM_BY_ID[id]) return id as ReadingFigureAnimation;
+    return null;
+  }
+  return lsmAnimForImageSrc(src);
+}
 
 function inlineMarkdown(text: string): React.ReactNode[] {
   // Bold (**) before italic (*) so **foo** is not treated as nested singles.
@@ -310,11 +323,12 @@ function parseFenceAt(
   const node = (plainCode || lang === 'plaintext')
     ? (
       <div key={key} className="markdown-code-block markdown-code-block--plain markdown-list-fence">
-        {lang !== 'plaintext' && (
-          <div className="markdown-code-toolbar">
-            <span className="markdown-code-lang">{fenceLabel(lang)}</span>
-          </div>
-        )}
+        <div className="markdown-code-toolbar">
+          <span className="markdown-code-lang">
+            {lang === 'plaintext' ? 'code' : fenceLabel(lang)}
+          </span>
+          <CodeCopyButton text={content} />
+        </div>
         <pre className="markdown-pre">
           <code>{lang === 'yaml' ? highlightYaml(content) : content}</code>
         </pre>
@@ -324,6 +338,7 @@ function parseFenceAt(
       <div key={key} className="markdown-code-block markdown-list-fence">
         <div className="markdown-code-toolbar">
           <span className="markdown-code-lang">{fenceLabel(lang)}</span>
+          <CodeCopyButton text={content} />
         </div>
         <ReadOnlyCodePane
           path={pathForFenceLang(lang)}
@@ -531,33 +546,65 @@ function renderMarkdown(
         </ol>,
       );
     } else if (/^!\[[^\]]*\]\([^)]+\)\s*$/.test(line.trim())) {
-      const img = line.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
-      if (img) {
-        const [, alt, src] = img;
+      // Consecutive static images (blank lines allowed) → one compact row.
+      type StaticImg = { alt: string; src: string };
+      const staticImgs: StaticImg[] = [];
+      let animOnly: React.ReactNode | null = null;
+      while (i < lines.length) {
+        while (i < lines.length && lines[i].trim() === '') i += 1;
+        if (i >= lines.length) break;
+        const m = lines[i].trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+        if (!m) break;
+        const [, alt, src] = m;
+        const animId = animForImageSrc(src);
+        if (animId) {
+          if (staticImgs.length === 0) {
+            animOnly = (
+              <figure key={key++} className="markdown-figure markdown-figure--anim">
+                <div className="spark-primer-figure-anim" role="img" aria-label={alt || animId}>
+                  <ReadingFigureAnimationView id={animId} />
+                </div>
+                {alt ? <figcaption className="markdown-figcaption">{alt}</figcaption> : null}
+              </figure>
+            );
+            i += 1;
+          }
+          break;
+        }
         const safe =
           src.startsWith('/')
           || src.startsWith('https://')
           || src.startsWith('http://');
-        const animId = lsmAnimForImageSrc(src);
-        if (animId) {
-          elements.push(
-            <figure key={key++} className="markdown-figure markdown-figure--anim">
-              <div className="spark-primer-figure-anim" role="img" aria-label={alt || animId}>
-                <ReadingFigureAnimationView id={animId} />
-              </div>
-              {alt ? <figcaption className="markdown-figcaption">{alt}</figcaption> : null}
-            </figure>,
-          );
-        } else if (safe) {
-          elements.push(
-            <figure key={key++} className="markdown-figure">
-              <img src={src} alt={alt} className="markdown-image" loading="lazy" />
-              {alt ? <figcaption className="markdown-figcaption">{alt}</figcaption> : null}
-            </figure>,
-          );
-        } else {
-          elements.push(<p key={key++}>{line}</p>);
-        }
+        if (!safe) break;
+        staticImgs.push({ alt, src });
+        i += 1;
+      }
+      i -= 1;
+      if (animOnly) {
+        elements.push(animOnly);
+      } else if (staticImgs.length >= 2) {
+        elements.push(
+          <div key={key++} className="markdown-figure-row">
+            {staticImgs.map((im, ii) => (
+              <figure key={ii} className="markdown-figure markdown-figure--compact">
+                <img src={im.src} alt={im.alt} className="markdown-image" loading="lazy" />
+                {im.alt ? (
+                  <figcaption className="markdown-figcaption">{im.alt}</figcaption>
+                ) : null}
+              </figure>
+            ))}
+          </div>,
+        );
+      } else if (staticImgs.length === 1) {
+        const im = staticImgs[0];
+        elements.push(
+          <figure key={key++} className="markdown-figure">
+            <img src={im.src} alt={im.alt} className="markdown-image" loading="lazy" />
+            {im.alt ? <figcaption className="markdown-figcaption">{im.alt}</figcaption> : null}
+          </figure>,
+        );
+      } else {
+        elements.push(<p key={key++}>{line}</p>);
       }
     } else if (line.trim() === '') {
       elements.push(<div key={key++} className="markdown-spacer" />);

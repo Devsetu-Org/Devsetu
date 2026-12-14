@@ -1,0 +1,37 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API — Resume stop stream
+  version: "1.0.0"
+  description: >
+    SSE stream with heartbeats, stable event ids, and forward-only resume.
+paths:
+  /trips/{trip_id}/stream:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: streamTripStops
+      summary: Subscribe to stop events (SSE, resumable)
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: string }
+          description: Resume after this event id (forward only).
+        - name: after
+          in: query
+          required: false
+          schema: { type: string }
+          description: Alternate resume cursor when Last-Event-ID is not used.
+      responses:
+        "200":
+          description: >
+            SSE stream with periodic heartbeats and stable event ids.
+            Reconnect resumes forward only — no full-list replay.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "404":
+          description: Unknown trip

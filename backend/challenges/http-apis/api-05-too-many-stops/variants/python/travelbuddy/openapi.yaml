@@ -1,0 +1,67 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API — Rate-limited stop create
+  version: "1.0.0"
+  description: >
+    Cap how fast clients can create stops. When the budget is spent, answer
+    429 with Retry-After. Do not rate-limit reads.
+paths:
+  /trips/{trip_id}/stops:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: listTripStops
+      summary: List stops (not rate-limited)
+      responses:
+        "200":
+          description: Stop page
+    post:
+      operationId: createStop
+      summary: Create a stop (rate-limited)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [place]
+              properties:
+                place: { type: string }
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema: { type: string }
+        "400":
+          description: Missing Idempotency-Key
+        "429":
+          description: >
+            Create budget spent for this window (`rate_limited`).
+            Includes `Retry-After` (seconds). No stop is created.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                description: Seconds to wait before retrying
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, status]
+                properties:
+                  code:
+                    type: string
+                    enum: [rate_limited]
+                  status: { type: integer }
+                  detail: { type: string }
+        "422":
+          description: Invalid place

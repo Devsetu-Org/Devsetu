@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Optional: CREATE TABLE DDL for Maple Library on an empty Postgres database.
+# Optional open-ended practice: build Maple Library schema on database maple.
 source "$(dirname "${BASH_SOURCE[0]}")/../_lib/lab.sh"
 
-ensure_sqlite
-use_showspot_db
+ensure_postgres
+use_maple_db
 fresh_db_lab
 
 sql_learner <<'SQL'
@@ -14,32 +14,22 @@ SQL
 
 box_script <<EOF
 install -d -o learner -g learner -m 755 $ANSWERS $TICKET
-install -o learner -g learner -m 664 /dev/null $ANSWERS/schema.sql
 EOF
 
 write_ticket <<'TICKET'
-# Optional — CREATE TABLE for Maple Library
+# Optional — Build Maple Library's schema (practice)
 
-Turn the Maple Library notebook into Postgres DDL. Four tables. Three one-to-many links.
+Maple Library is the institute’s central library. Use the design from the previous Investigation lab and create a Postgres schema on database `maple`.
 
-## Save to `~/answers/schema.sql`
+This lab is **open-ended practice** — there is no graded Submit.
 
-- `members` — `id` primary key, `name`, `email`
-- `authors` — `id` primary key, `name`
-- `books` — `id` primary key, `title`, `author_id` references `authors`
-- `loans` — `id` primary key, `member_id` references `members`, `book_id` references `books`, and a due date (`due_on`)
+## On the machine
 
-At most 5 tables. Email stays a column on `members`.
+1. Open a terminal and connect with `psql` (database `maple` is already selected).
+2. Create the tables and keys that match your design.
+3. Validate: list tables and describe them (`\dt`, `\d table_name`) until the schema looks right.
 
-Use `TEXT` primary keys and `REFERENCES` for foreign keys.
-
-Apply with:
-
-```bash
-psql -f ~/answers/schema.sql
-```
-
-Submit runs your script again on a clean schema and checks the catalog.
+Email usually stays a column on the member. Loans usually carry a due date and point at a member and a book.
 TICKET
 
-ok "Maple Library DDL lab ready (db-opt-02)"
+ok "Maple Library schema practice ready (db-opt-02)"

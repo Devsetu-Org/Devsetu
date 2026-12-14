@@ -1,0 +1,110 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API — v1 / v2 stop timing
+  version: "2.0.0"
+  description: >
+    `/v2` speaks typed `date_at`. `/v1` and unversioned routes keep free-text
+    `when`, marked deprecated, on the same store.
+paths:
+  /v2/trips/{trip_id}/stops:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: listStopsV2
+      summary: List stops (v2 — date_at)
+      responses:
+        "200":
+          description: Stop page with `date_at`
+    post:
+      operationId: createStopV2
+      summary: Create a stop (v2 — date_at)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [place, date_at]
+              properties:
+                place: { type: string }
+                date_at:
+                  type: string
+                  format: date-time
+                  description: ISO-8601 with offset
+      responses:
+        "201":
+          description: Created
+        "422":
+          description: Invalid date_at
+  /v1/trips/{trip_id}/stops:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: listStopsV1
+      summary: List stops (v1 — when, deprecated)
+      deprecated: true
+      responses:
+        "200":
+          description: Stop page with free-text `when`
+          headers:
+            Deprecation:
+              schema: { type: string }
+            Sunset:
+              schema: { type: string }
+            Link:
+              schema: { type: string }
+              description: Link to the migration note
+    post:
+      operationId: createStopV1
+      summary: Create a stop (v1 — when, deprecated)
+      deprecated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [place, when]
+              properties:
+                place: { type: string }
+                when:
+                  type: string
+                  description: Free-text phrase parsed into a stored timestamp
+      responses:
+        "201":
+          description: Created
+          headers:
+            Deprecation:
+              schema: { type: string }
+            Sunset:
+              schema: { type: string }
+            Link:
+              schema: { type: string }
+        "422":
+          description: Unparseable when (`when_unparseable`)
+  /trips/{trip_id}/stops:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: listStopsUnversioned
+      summary: List stops (unversioned alias of v1, deprecated)
+      deprecated: true
+      responses:
+        "200":
+          description: Same as v1
+  /v3/trips:
+    get:
+      operationId: unknownVersion
+      summary: Unknown version
+      responses:
+        "404":
+          description: Version not found

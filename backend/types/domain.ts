@@ -3,7 +3,7 @@ export interface JwtPayload {
   userId?: string;
   email?: string;
   admin?: boolean;
-  role?: 'admin' | 'reviewer' | 'learner';
+  role?: 'admin' | 'pilot' | 'learner';
   reviewTracks?: string[];
   iat?: number;
   exp?: number;
@@ -15,7 +15,7 @@ export interface UserRecord {
   name?: string | null;
   username?: string | null;
   status?: 'pending' | 'active' | 'rejected';
-  role?: 'admin' | 'reviewer' | 'learner';
+  role?: 'admin' | 'pilot' | 'learner';
   reviewTracks?: string[];
   isAdmin?: boolean;
 }
@@ -34,10 +34,10 @@ export interface ChallengePublic {
   /**
    * Who may open this lab.
    * - admin: admins only
-   * - reviewers: reviewers + admin
-   * - users: learners + reviewers + admin
+   * - pilots: pilots + admin
+   * - users: learners + pilots + admin
    */
-  visibleTo?: 'admin' | 'reviewers' | 'users';
+  visibleTo?: 'admin' | 'pilots' | 'users';
   /** Admin-only notes on the Visibility tab. */
   visibilityNotes?: string;
   /** Reward tokens earned when the lab is solved. */

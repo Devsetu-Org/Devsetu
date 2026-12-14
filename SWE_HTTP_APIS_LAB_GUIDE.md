@@ -10,8 +10,8 @@ Product story, problem statements, and learning intentions for Software Engineer
 
 | Ch | Theme | What it is |
 | --- | --- | --- |
-| 1 | From HTTP to REST APIs | Raw HTTP → listen → API contract → trips + stops → honest responses + error format |
-| 2 | Local Chaos While Developing | Importer + retries + rate limits + two tabs + v2 fields |
+| 1 | From HTTP to REST APIs | Raw HTTP → listen → trips → stops + profile (four labs) |
+| 2 | Local Chaos While Developing | Offset pages → cursor timeline → retries → rate limit → two tabs → v2 fields |
 | 3 | Live Tabs Without Refresh | SSE so the other tab updates |
 | 4 | Who Is Asking | AuthN, sessions, cookies, tokens, CORS, AuthZ, and CSRF |
 | 5 | Friend App Checklist | Capstone integration checklist |
@@ -22,9 +22,9 @@ Pack file ids stay historical (e.g. `api-f1-is-anyone-listening`); only titles a
 
 ## Chapter 1 — From HTTP to REST APIs
 
-**Chapter intention.** Get TravelBuddy listening, design its OpenAPI contract, build its REST surface in two steps (trips, then stops + profile), and make its HTTP responses honest and predictable for clients.
+**Chapter intention.** Get TravelBuddy listening, then build its REST surface in two steps (trips, then stops + profile). Chapter 1 ends there — four shelf labs.
 
-**What learners should leave with.** What a backend process is; how REST methods, status codes, headers, and error representations form an API contract; and how to verify that a successful response reflects a real state change.
+**What learners should leave with.** What a backend process is; how REST methods, status codes, and headers form an API contract; and a working trips / stops / profile surface to harden under Chapter 2 pressure.
 
 ### Talk to a Server by Hand
 
@@ -70,24 +70,29 @@ This lab is HTTP only. There is no REST yet: no resources, no route design, no s
 
 **SITUATION:**
 
-You're building **TravelBuddy**, a travel companion: plan a trip, add day stops (a place for each date), and keep a light profile. The **frontend** will talk to a **backend** — and this backend is the main service for the project.
+You're building **TravelBuddy** — a travel companion you want for yourself. Plan a trip, add a place for each day, keep a light profile. The UI will live in a frontend; this track is where you build the **backend** that answers it.
 
-First job: a basic backend server — a process that stays up and listens for requests from the frontend. There is a starter in `travelbuddy/main.py`, but it prints `not listening yet`, then quits. A program that has quit cannot answer anyone.
+This is the first step. There is no earlier lab to continue from: you start here with a blank process that should become your server.
 
-To be reachable, a server has to **listen on a port**: a number on the machine where requests arrive. TravelBuddy uses the port in `TRAVELBUDDY_PORT`, which is `8080` unless told otherwise. For now it only needs to listen on `127.0.0.1`. That is how the frontend reaches your backend — it sends its requests to that port.
+A starter sits in `travelbuddy/main.py`. Run it today and it prints `not listening yet`, then quits. A program that has quit cannot answer a frontend — or you.
 
-For this lab, get that process running and answering, including a simple **health check** so you can tell the backend is listening. The frontend will call `GET /health` before it does anything else. No trip routes yet.
+To be reachable, a server has to **listen on a port**: a door number on the machine where requests arrive. TravelBuddy reads `TRAVELBUDDY_PORT` (default `8080`) and, for now, only needs to listen on `127.0.0.1` (this machine).
+
+Before trip routes or profiles, give yourself a **health check**: one URL that only means "I'm up." You (and later the frontend) will call `GET /health` before anything else. No trip routes yet.
+
+> [!note] Python reference
+> The starter is **FastAPI** + **Uvicorn**. For a short refresher on that pairing, see *Core HTTP end to end* (Uvicorn / FastAPI section) in References.
 
 **YOUR TASK:**
 
 1. Make the server keep running and listen on `127.0.0.1` at the port in `TRAVELBUDDY_PORT` (default `8080`).
-2. Answer `GET /health` with status **200** and JSON `{"ok": true}`.
+2. Answer `GET /health` with status **200** and JSON `{"ok": true}`. `ok` must be the boolean `true`, not the text `"true"`.
 
 #### Learning intention
 
 A server is a long-lived process bound to a host and port. Until it listens and answers `/health`, nothing else matters.
 
-*Overview (shelf):* Start building TravelBuddy's backend: keep `travelbuddy/main.py` listening on `127.0.0.1` and make `GET /health` return **200** with `{"ok": true}`.
+*Overview (shelf):* Start TravelBuddy's backend from scratch: keep `travelbuddy/main.py` listening on `127.0.0.1` and make `GET /health` return **200** with `{"ok": true}`.
 
 ---
 
@@ -127,7 +132,7 @@ The frontend needs to manage trips, add day stops to those trips, and show a sma
 2. For each operation, document its purpose, path parameters, query parameters if needed, request body if applicable, successful response, and possible error responses. Define the JSON fields and their types, and mark required and optional request fields.
 3. Model the data needed by TravelBuddy: a trip has a name; a stop belongs to a trip and represents a place on a particular date; and the profile has a display name. Choose the remaining fields and JSON shapes, and keep them consistent wherever the same resource appears.
 4. Define the status codes the client can expect. Cover successful reads, creates, updates, and deletes, plus **400**, **404**, **405**, **409**, and **422** where appropriate. Explain what each documented error means to the client.
-5. Document relevant response headers. In particular, specify the `Location` header returned when a trip or stop is created.
+5. Document success and error responses for each operation (status codes and JSON body shapes).
 6. Include representative request and response examples. Make sure the list and individual-resource responses use compatible schemas, and that every path parameter is declared and used consistently.
 
 The endpoint list and resource requirements are fixed because the next two labs implement them. The detailed JSON representation, optional fields, and response structure are yours to design. Your contract should be clear enough that another developer could implement it without asking you what each endpoint means.
@@ -144,35 +149,35 @@ An API contract makes the client-server agreement explicit before implementation
 
 - **Pack id:** `api-f2-read-the-request`
 - **Difficulty:** L1
-- **Brief:** Implement the trips routes with honest status codes and `Location` headers.
+- **Brief:** Implement the trips routes with honest status codes.
 
 #### Problem statement
 
 **SITUATION:**
 
-The TravelBuddy server is up and `GET /health` works. Now the frontend needs something to call — start with **trips**.
+Your TravelBuddy server is listening and `/health` works. Next you want the app to manage **trips** — list them, create one, open one, rename it, delete it. That is the first real surface of the product you are building for yourself.
 
-TravelBuddy's backend is a **REST API**. The frontend talks to it with a few HTTP methods — `GET`, `POST`, `PATCH`, and `DELETE` — each doing a different kind of operation.
+This lab's starter plants the **trips contract** (five trip operations only). Open the **API Spec** tab on the left: that is what you implement against. You do not redesign the surface here. Stops and profile come later when you grow the same API.
 
-Use `travelbuddy/openapi.yaml` from the previous lab as the implementation agreement. `main.py` starts the app, `db.py` holds the in-memory trips, and `trips.py` is where you wire the routes. `openapi.yaml` is the contract for those routes: each path, the HTTP method, the JSON in the request and response, and the status codes and headers.
+TravelBuddy's backend is a **REST API**. Your future frontend (and you, with curl) will talk to it with `GET`, `POST`, `PATCH`, and `DELETE` — each doing a different kind of operation.
 
-When you test, walk through every trip operation in the contract.
+`main.py` starts the app, `db.py` holds the in-memory trips, and `trips.py` is where you wire the routes. Use the **API Spec** tab for each path, HTTP method, request and response JSON, status codes, and headers.
 
 **YOUR TASK:**
 
-1. Implement these five operations exactly as described in `travelbuddy/openapi.yaml`:
+1. Implement these five operations exactly as described in the **API Spec** tab:
    - `GET /trips` — list trips.
    - `POST /trips` — create a trip.
    - `GET /trips/{trip_id}` — retrieve one trip.
    - `PATCH /trips/{trip_id}` — rename a trip.
    - `DELETE /trips/{trip_id}` — delete a trip.
-2. Do not change the contract to fit your implementation. If you find an ambiguity, resolve it in the contract first, then implement the updated agreement.
+2. Match the Spec's shapes and status codes. Do not change the contract to fit your implementation.
 
 #### Learning intention
 
-REST shape in the small: resources at URLs, HTTP methods as verbs, status codes as the UI’s signal, `Location` on create.
+REST shape in the small: resources at URLs, HTTP methods as verbs, status codes as the UI’s signal.
 
-*Overview (shelf):* Build TravelBuddy's trips REST API from the route table — a small codebase to learn the shape.
+*Overview (shelf):* Grow your TravelBuddy backend: implement the trips REST API from the Spec.
 
 ---
 
@@ -180,235 +185,196 @@ REST shape in the small: resources at URLs, HTTP methods as verbs, status codes 
 
 - **Pack id:** `api-f3-check-ins-and-profile`
 - **Difficulty:** L1
-- **Brief:** Implement stops and profile routes with honest status codes and `Location` headers.
+- **Brief:** Implement stops and profile routes with honest status codes.
 
 #### Problem statement
 
 **SITUATION:**
 
-The trips API from the last lab is in place. The frontend still needs two more pieces: **stops** (one place per trip per date) and a small **profile** with a display name at the top.
+Trips alone are not enough for the TravelBuddy you are building. You also want **stops** — one place per trip per date — and a small **profile** with a display name at the top. Same project, next slice of the API.
 
-TravelBuddy's backend is still the same **REST API** — `GET`, `POST`, `PATCH`, and `DELETE` for different operations. The complete API was designed in `travelbuddy/openapi.yaml` before implementation began. Helpers are ready in `db.py`. `trips.py` already works; `stops.py` and `profile.py` are stubs.
+TravelBuddy's backend is still a **REST API** — `GET`, `POST`, `PATCH`, and `DELETE` for different operations. Open the **API Spec** tab on the left: that is the stops and profile contract for this lab.
 
-This lab implements the remaining operations from that same contract. Do not create a second contract or redesign the trip routes. Extend the existing implementation while keeping the trips API working.
+Trip routes are already planted in this lab's starter (`trips.py`) — a fixed setup for this workspace, not a live copy of whatever you last edited in Build the Trips API. Leave `trips.py` alone. Wire `stops.py` and `profile.py` instead. `main.py` starts the app; `db.py` holds the in-memory data. Use the **API Spec** tab for each path, HTTP method, request and response JSON, and status codes.
+
+> [!note] The storage is already done for you
+> `db.py` keeps trips, stops, and the profile in local Python dictionaries. Alongside the trip helpers, it now has `list_stops`, `create_stop`, `delete_stop`, `get_profile`, and `update_profile`.
+>
+> Call these from `stops.py` and `profile.py` instead of touching the dictionaries yourself. Each helper raises a clear error (for example `duplicate_date` or `trip_not_found`) that you turn into the right status code.
 
 **YOUR TASK:**
 
-1. Implement these three stop operations exactly as described in `travelbuddy/openapi.yaml`:
+1. Implement these three stop operations exactly as described in the **API Spec** tab:
    - `GET /trips/{trip_id}/stops` — list the stops belonging to a trip.
    - `POST /trips/{trip_id}/stops` — add a stop to a trip.
    - `DELETE /stops/{stop_id}` — delete a stop.
-2. Implement these two profile operations exactly as described in the same contract:
+2. Implement these two profile operations exactly as described in the same Spec:
    - `GET /profile` — retrieve the profile.
    - `PATCH /profile` — update the display name.
-3. Match the contract's request and response schemas, status codes, and headers, including **400**, **404**, **405**, **409**, and **422** for the documented failure cases.
-4. Return the `Location` header when a stop is created, pointing to the created stop resource.
-5. Keep the trip routes from the previous lab working and consistent with the contract. Do not change their behaviour to make the new routes pass.
+3. Match the Spec's request and response shapes and status codes. Do not change the contract to fit your implementation.
+4. Leave the planted trip routes working. Do not change their behaviour to make the new routes pass.
 
 #### Learning intention
 
 Grow the same API with nested resources (stops under a trip) and a simple profile — without re-teaching REST.
 
-*Overview (shelf):* Add stops and a simple profile to TravelBuddy's REST API; trips already work.
-
----
-
-### Find Why Saved Stops Disappear
-
-- **Pack id:** `api-01-saved-but-the-ball-is-gone`
-- **Difficulty:** L1
-- **Brief:** Debug planted faults: honest statuses, `Location`, `Content-Type`, and no off-contract routes.
-
-#### Problem statement
-
-**SITUATION:**
-
-The TravelBuddy frontend has reported several successful actions, but the results do not match what users can retrieve from the API. Four defects have been reported during one test session:
-
-1. **A stop appears saved but is missing.** A user adds the stop **Calangute** to the trip `trip_goa`. The frontend displays **Saved** because the API responds with a success status. The user then opens that trip's stop list with `GET /trips/trip_goa/stops`; Calangute is not in the response. The API acknowledged a create operation that did not persist the stop.
-2. **A newly created trip opens a blank page.** The user creates a trip named **Goa Weekend** with `POST /trips`. The API creates the trip and returns a successful response, but does not include the `Location` response header. The frontend uses that header to navigate to the new trip resource, so it has no URL to open.
-3. **A request with the wrong body format is accepted.** The frontend sends JSON and labels it `Content-Type: application/json`. During testing, requests with a missing or unsupported `Content-Type` are also accepted, even though this API only supports JSON request bodies.
-4. **A stop can be created through an undocumented route.** The route table defines stop creation only as `POST /trips/{trip_id}/stops`. The simulator also exercises a shortcut path that is not in the contract, but the server accepts it and creates a stop anyway.
-
-The API routes from the contract are present, but these defects mean the server's responses cannot be trusted. `travelbuddy/clients/website_sim.py` replays the test session. For each incident, it shows the exact request (method, path, headers, and body), the response received by the frontend, and the resulting in-memory store state. Use those outputs to identify the faulty handler and verify the actual side effect; do not infer success from the status code alone.
-
-**Content-Type** is the request header that tells the server how to interpret the request body. For this API, operations that accept a body support `application/json` only. A missing or unsupported media type must be rejected with **415 Unsupported Media Type**, and the request must not mutate the store.
-
-**YOUR TASK:**
-
-1. Run `travelbuddy/clients/website_sim.py`. For each of the four incidents, record the exact request path and method, the response status and headers, and the relevant store or follow-up-read result. In particular:
-   - For **Calangute**, compare the create response with the subsequent `GET /trips/trip_goa/stops` result and the stored stops.
-   - For **Goa Weekend**, inspect the create response headers and identify the resource URL the frontend cannot discover.
-   - For the media-type incident, compare the request's `Content-Type` with the response and check whether the store changed.
-   - For the shortcut route, use the simulator's printed request path to identify the path that is not in the contract. Do not guess the path from the symptom.
-2. Fix stop creation so it returns a success status only after the stop has actually been persisted and can be retrieved from `GET /trips/{trip_id}/stops`. If the operation fails, return an appropriate non-2xx status and a JSON error response; do not report **Saved** for a stop that was not created.
-3. Fix trip creation so a successful `POST /trips` response includes a `Location` header pointing to the newly created trip resource (for example, the resource path for the trip just created). Apply the same contract rule to successful stop creation: its `Location` must point to the created stop resource. Do not return a success response if the resource was not created.
-4. For every operation that accepts a request body, accept `Content-Type: application/json`. Reject a missing or unsupported `Content-Type` with **415** before performing any mutation. Return a JSON error body and verify that the store remains unchanged.
-5. Remove the undocumented stop-creation route identified by the simulator. Stop creation must be available only through `POST /trips/{trip_id}/stops`, as defined in `travelbuddy/openapi.yaml`.
-6. Run the simulator again. Verify all four incidents are resolved by checking both the HTTP response and the resulting resource state. A successful response alone is not sufficient evidence.
-
-#### Learning intention
-
-An HTTP success status is a promise that the requested operation happened. Clients also depend on response headers such as `Location`, and servers must validate the media type before interpreting a body. Finally, an API's public surface is its documented contract: an undocumented shortcut is still an API route if the server accepts it.
-
-*Overview (shelf):* Investigate four concrete frontend/API mismatches: a stop acknowledged but not stored, a trip created without `Location`, non-JSON bodies accepted, and an undocumented stop-create route. Use the simulator's requests, responses, and store state to prove each fix.
-
----
-
-### Give Every Error a Consistent Shape
-
-- **Pack id:** `api-04-problem-details-everywhere`
-- **Difficulty:** L1
-- **Brief:** Return every API error in one machine-readable Problem Details format, including framework-generated errors.
-
-#### Problem statement
-
-**SITUATION:**
-
-The frontend can now call the TravelBuddy API, but every failure looks different. An empty trip name returns `{"error": "bad"}`. A malformed stop date produces the framework's default validation response. A request for a trip that does not exist returns a plain-text **404**. The frontend has to understand several unrelated error shapes just to tell a user what went wrong.
-
-An API should make failures as predictable as successes. **Problem Details** is a standard JSON error representation. For this project, every error response must use the media type `application/problem+json` and include `type`, `title`, `status`, `detail`, and a stable application-specific `code`.
-
-**YOUR TASK:**
-
-1. Define one Problem Details response format for all API errors, using `application/problem+json` and the fields `type`, `title`, `status`, `detail`, and `code`.
-2. Convert application errors to this format. Include useful stable codes such as `name_empty`, `trip_not_found`, and `empty_date` where they apply.
-3. Convert FastAPI/framework-generated errors—including request validation, unknown paths (**404**), and unsupported methods (**405**)—to the same format.
-4. Keep the HTTP status line consistent with the `status` field in the response body.
-5. Exercise successful requests and representative failures with `curl` or the supplied API checks. Confirm that errors have the same structure without hiding the specific detail the client needs to display.
-
-#### Learning intention
-
-A consistent error representation lets clients handle failures without knowing which layer produced them. The status code still carries the HTTP-level meaning; Problem Details gives the client a predictable body with a stable code and useful explanation.
-
-*Overview (shelf):* Replace inconsistent error responses with one Problem Details format for application errors, validation failures, unknown paths, and wrong methods.
+*Overview (shelf):* Grow your TravelBuddy API with stops and a simple profile; trip routes stay planted. Chapter 1 ends here.
 
 ---
 
 ## Chapter 2 — Local Chaos While Developing
 
-**Chapter intention.** Same TravelBuddy REST API under development pressure: a seed importer while you scroll, flaky retries, two tabs editing one trip, and shipping typed fields without breaking old tabs.
+**Chapter intention.** Chapter 1 left you with trips, stops, and a profile. Chapter 2 adds harder backend behaviours — first basic city place-catalog paging, then stable cursors under change, safe retries, rate limits, concurrent edits, and field versioning — as **implement-with-rules** labs. Prefer building from a stub over hunting UI bugs you cannot open.
 
-**What learners should leave with.** Pagination that survives writes; idempotency for at-least-once clients; optimistic concurrency with ETags; additive API versioning and deprecation.
+**What learners should leave with.** Offset paging; cursor paging while the catalog changes; idempotent writes under retries; rate limits with `Retry-After`; ETags for lost updates and cheap polls; path versioning with honest deprecation.
 
-### Fix the Trip Timeline
+### Page the Place Catalog
+
+- **Pack id:** `api-02-page-the-stop-list`
+- **Difficulty:** L1
+- **Brief:** Build `GET /cities/{id}/places` with `page` and `limit` so the frontend can browse the catalog in chunks.
+
+#### Problem statement
+
+**SITUATION:**
+
+You're building **TravelBuddy**. Travellers browse a city's **places** catalog and add ones they like to a trip. Goa already has dozens of places — the frontend cannot load them all in one request. You need `GET /cities/{city_id}/places` to return the catalog in **pages**, newest first, so the client can ask for the next chunk with **Next**.
+
+**Offset paging** uses a page number and a page size: `?page=1&limit=20` means "skip 0, take 20," `?page=2&limit=20` means "skip 20, take 20." The starter returns the whole catalog with no paging. The **API Spec** tab has the contract — implement it in `travelbuddy/places.py` (same Chapter 1 layout: `main.py`, `trips.py`, `stops.py`, `places.py`, `profile.py`, `db.py`).
+
+**YOUR TASK:**
+
+1. Implement `GET /cities/{city_id}/places` with `page` and `limit`: `{ "items": [...], "page": ..., "limit": ... }`.
+2. Keep newest-first order from `db.list_places`. Default `page` 1 and `limit` 20; cap `limit` at 100 (**422** `limit_too_large` above the cap).
+3. Reject a bad `page` or `limit` with a JSON error and a stable `code`.
+
+#### Learning intention
+
+Page + limit is the first cut of list paging: skip *N* rows, take a window, echo the page size.
+
+*Overview (shelf):* Implement offset paging on GET /cities/{id}/places with page, limit, and a limit cap.
+
+### Keep Place Paging Stable When Places Change
 
 - **Pack id:** `api-06-paging-fixtures-that-keep-changing`
 - **Difficulty:** L2
-- **Brief:** Cursor-page `GET /trips/{id}/stops` under inserts; filters and limit validation included.
+- **Brief:** Offset paging drifts when the catalog changes — switch `GET /cities/{id}/places` to cursors and a limit cap.
 
 #### Problem statement
 
 **SITUATION:**
 
-The trip timeline view shows stops on `trip_timeline`, 20 at a time. While you scroll, a seed importer keeps adding stops: you see some twice and never see others. "Hide visited" shows visited stops anyway. And asking for `?limit=100000` made the server answer with all of it and stall.
+You're building **TravelBuddy**. In **Page the Place Catalog** you already shipped the first cut of place paging — `GET /cities/{city_id}/places` with `?page=` and `?limit=`, newest first, so the frontend can walk the catalog with **Next**.
 
-Today `GET /trips/{id}/stops` still pages with `?page=` and `?limit=` (offset paging). `travelbuddy/clients/timeline_view.py` scrolls while `travelbuddy/clients/seed_importer.py` inserts, so you can watch the duplicates and skips happen.
+That works while the catalog stays quiet. As soon as other requests create or delete places mid-walk, the same page number points at different rows:
+
+- **Create above the window.** The client already saw places 1–20. A new place lands at the top (newest first). Everything slides down one place. Page 2's "skip 20" now starts on what used to be place 20 — so that place appears **twice**.
+- **Delete above the window.** The client already saw places 1–20. Someone deletes an early place. Everything slides up one place. Page 2's "skip 20" jumps past a place that never appeared on page 1 or page 2 — so that place is **never shown**.
+
+A **cursor** is a bookmark instead: "continue after *this* place," not "skip *N* rows." On the wire it is one string — `{created_at}|{id}` of the last place you returned (for example `2026-03-01T10:45:00+00:00|place_goa_45`). The client echoes it as `?cursor=…`; the server splits on the first `|` to resume. The starter still has your offset handlers. Replace them with cursor paging in `travelbuddy/places.py`. The **API Spec** tab has the contract.
 
 **YOUR TASK:**
 
-1. Page with an opaque cursor: `{ "items": [...], "next_cursor": ... }`, and omit `next_cursor` on the last page.
-2. Keep a stable order so inserts during scrolling cause no duplicates and no skips.
-3. Make `visited` and `date_before` filters work together with paging.
-4. Default and cap `limit`; reject bad cursors, bad filters, and a cursor reused with different filters — as Problem Details.
+1. Change `GET /cities/{city_id}/places` from `?page=` offset paging to cursor paging. Follow the **API Spec** tab for query params and the success body (`items`, and `next_cursor` when another page exists — omit `next_cursor` on the last page).
+2. Encode `next_cursor` as `{created_at}|{id}` of the last place on the page; when `cursor` is present, split on the first `|` and continue after that sort position (newest first).
+3. Keep a stable newest-first order. A client that walks every page while other creates and deletes happen must see each remaining place **once** — no repeats, no gaps.
+4. Default and cap `limit`. Reject a bad cursor with a JSON error and a stable `code` (`cursor_invalid`).
 
 #### Learning intention
 
-Offset pages drift under inserts. Cursors are sort positions; filters and limit caps are part of the contract.
+Page numbers drift when the list changes mid-walk. A cursor is a sort position, not a row number.
 
-*Overview (shelf):* Offset paging duplicates and skips while a seed importer adds stops — switch to cursor pagination with working filters and a limit cap.
+*Overview (shelf):* Continue place-catalog paging — replace offset pages with cursors so creates and deletes mid-walk never duplicate or skip places.
 
----
-
-### Stop Flaky Retries From Doubling Stops
+### Make Stop Writes Safe to Retry
 
 - **Pack id:** `api-07-the-four-counted-twice`
 - **Difficulty:** L2
-- **Brief:** Idempotency-Key on create; set-state PATCH; defined second DELETE; no double rows under concurrent retries.
+- **Brief:** Cursor paging is done — add Idempotency-Key, set-state visited, and a defined second DELETE.
 
 #### Problem statement
 
 **SITUATION:**
 
-On flaky Wi-Fi the frontend retries any request that is slow to answer. Three things went wrong in one afternoon: a stop for "Calangute" was created twice; marking a stop visited came back unvisited; deleting a stop showed an error page even though the stop was gone.
+You're building **TravelBuddy**. In **Keep Place Paging Stable When Places Change** you fixed place-catalog walks with cursors. Next: stop **writes** must stay correct when the frontend retries after a slow or missing reply — even when the first request already ran.
 
-A method is **safe** when reading changes nothing (`GET`). A method is **idempotent** when doing it twice ends the same as doing it once (`PUT`, `DELETE`, a `PATCH` that sets a value). `POST` is neither — that is why create needs help.
+HTTP methods differ under a retry:
 
-`travelbuddy/clients/flaky_wifi.py` drops responses and retries. It also fires two identical creates at the same moment.
+- **GET is safe.** Reading twice changes nothing.
+- **DELETE and set-state PATCH are idempotent.** Twice ends like once (still gone / still visited).
+- **POST create is neither.** Each call inserts another stop. A retry without an `Idempotency-Key` doubles a stop on the timeline.
+
+In `stops.py` today: create always inserts, mark-visited still accepts a toggle (a retry flips visited back), and a second delete of a missing stop crashes. Trips, profile, and place paging already work. The **API Spec** tab has the contract for this lab.
 
 **YOUR TASK:**
 
-1. Require an `Idempotency-Key` on stop create; a retry with the same key and body replays the first response without creating anything.
-2. Treat the same key with a different body as a conflict, and make sure a request whose twin is still running does not create a second stop.
-3. Make marking a stop visited idempotent — the frontend sends the value it wants (`{"visited": true}`), not "flip it".
-4. Give a repeated `DELETE` a defined, non-crashing answer.
+1. On `POST /trips/{trip_id}/stops`, require an `Idempotency-Key` header. On the first success, remember that response. When the client retries with the **same key and the same body**, replay the first **201** (same JSON and `Location`) and do **not** insert another stop. If the header is missing, answer **400** with `code` `idempotency_key_required`.
+2. On `PATCH /stops/{stop_id}`, set visited to the value the client sends — accept `{"visited": true}` or `{"visited": false}`. Reject `toggle_visited` with **422**. A retry that sets `visited` to `true` again must leave the stop visited.
+3. On `DELETE /stops/{stop_id}`, the first call removes the stop (**204**). A second delete when it is already gone must answer **404** with a JSON error — never **5xx**.
 
 #### Learning intention
 
-Safe vs idempotent methods. Idempotency-Key on create; set-state PATCH (not toggle); defined second DELETE.
+At-least-once clients need idempotent operations. Idempotency-Key on create; set-state PATCH (not toggle); defined second DELETE.
 
-*Overview (shelf):* Flaky retries double creates, undo a toggle, and crash a second delete — make create, mark-visited, and delete safe to retry.
+*Overview (shelf):* After cursor paging, make stop create / visited / delete safe under client retries.
 
----
 
 ### Slow Down the Hammering Client
 
 - **Pack id:** `api-05-too-many-stops`
 - **Difficulty:** L1
-- **Brief:** Rate-limit stop creation per user with `429`, `Retry-After`, and Problem Details; make the flaky client back off instead of hammering.
+- **Brief:** Idempotency is done — cap POST creates per window; 429 + Retry-After when spent; GET stays free.
 
 #### Problem statement
 
 **SITUATION:**
 
-After the retry fixes, a different problem appeared. A buggy client on a slow connection kept retrying stop creation as fast as it could, and one user created 300 stops in a minute. The server accepted every one, and the timeline filled with junk.
+You're building **TravelBuddy**. In **Make Stop Writes Safe to Retry** you made stop create safe under retries with an `Idempotency-Key`. That only protects the *same* request sent twice. A client can still fire **many different** creates in a short burst — each with a new key — and fill the timeline with junk.
 
-Retries need two sides. The client should back off, and the server should say when it is allowed to try again.
+**Rate limiting** caps how many writes you accept in a time window. When the budget is spent, answer **429** and tell the client how long to wait with a `Retry-After` header (seconds). A rejected create must not insert a stop. Do not rate-limit reads (`GET`) — paging and refresh must still work while creates are throttled.
+
+In `stops.py` today: create is already idempotent, but there is no create budget. Helpers live in `db.rate_check`. The **API Spec** tab has the contract for this lab.
 
 **YOUR TASK:**
 
-1. Limit `POST /trips/{id}/stops` to 10 requests per user per minute. Use any simple counter that resets each window.
-2. When the limit is exceeded, return **429** as Problem Details with `code` `rate_limited`, and a `Retry-After` header in seconds.
-3. Make sure a rejected request creates nothing and does not count as a stop.
-4. Reads (`GET`) are not limited in this lab.
-5. Change `travelbuddy/clients/flaky_wifi.py` so it reads `Retry-After` on a **429** and waits that long before its next attempt. It must still give up after its capped attempt count.
+1. On `POST /trips/{trip_id}/stops`, after idempotent replay, enforce a create budget of **10** creates per **60** seconds (`db.rate_check`).
+2. When the budget is spent, answer **429** with JSON `code` `rate_limited` and a `Retry-After` header in seconds — and create **nothing**.
+3. Do not rate-limit `GET /trips/{trip_id}/stops`.
 
 #### Learning intention
 
-**429** is a status the client can act on, and `Retry-After` tells it how long to wait. A server that only returns errors forces clients to guess, and a client that ignores the header turns a slowdown into an outage.
+**429** is a status the client can act on; `Retry-After` tells it how long to wait.
 
-*Overview (shelf):* A buggy client floods stop creation — rate-limit writes with 429 and Retry-After, and make the retrying client wait.
+*Overview (shelf):* After idempotent creates, rate-limit new stop creates with 429 and Retry-After.
 
----
-
-### Two Tabs Editing One Trip
+### Add ETags for Concurrent Edits
 
 - **Pack id:** `api-08-two-organisers-one-fixture`
 - **Difficulty:** L2
-- **Brief:** ETag on trips and stops; stale If-Match → **412**; unchanged poll → **304**; expose ETag to the browser.
+- **Brief:** Rate limiting is done — ETag on trips; stale If-Match → 412; unchanged stop poll → 304.
 
 #### Problem statement
 
 **SITUATION:**
 
-Two browser tabs both opened "Goa week". One renamed it; the other changed the description a minute later from a stale tab — the rename vanished. Meanwhile, every open tab re-downloads the whole stop list every 5 seconds, even when nothing changed, and the server is mostly busy sending the same bytes.
+You're building **TravelBuddy**. In **Slow Down the Hammering Client** you capped how fast new stops can be created. Next: more than one tab may edit the **same** trip at once. Without a version tag, a stale save can overwrite a newer rename, and polls re-download the whole stop list even when nothing changed.
 
-An **ETag** is a version tag for one representation of a resource. The client sends it back to say "only if it is still this version."
+An **ETag** is a version tag for one representation of a resource. The client sends it back to say "only if it is still this version" (`If-Match` on writes) or "only if it changed" (`If-None-Match` on polls). Rows already carry a `version` counter in `db.py` — format the header with `db.etag(version)`. Stop-list changes bump the parent trip's version so the collection tag moves when any stop changes.
 
-`travelbuddy/clients/two_tabs.py` replays the stale writer. `travelbuddy/clients/poller.py` polls every 5 seconds and counts bytes.
+In `trips.py` / `stops.py` today: reads and writes ignore ETags. Idempotent create and rate limits already work. The **API Spec** tab has the contract for this lab.
 
 **YOUR TASK:**
 
-1. Send an `ETag` on trip and stop reads and on successful writes.
-2. Refuse writes that do not send an `If-Match` header with **428** Precondition Required, and writes based on an old version with **412**, without changing anything.
-3. Answer a poll for an unchanged stop list with no body; any change to a stop on the trip must change the trip's tag.
-4. Let the frontend's JavaScript read the tag (expose `ETag` to the browser).
+1. On `GET /trips/{trip_id}`, send an `ETag` header for the current trip version (`db.etag(row["version"])`).
+2. On `PATCH /trips/{trip_id}`, require `If-Match`. Missing → **428**. Stale tag → **412** `version_mismatch` and no write. On success, return the new `ETag`.
+3. On `GET /trips/{trip_id}/stops`, honour `If-None-Match` against the trip's version: same tag → **304** empty body; otherwise **200** with an `ETag`.
 
 #### Learning intention
 
-One ETag idea fixes lost updates (If-Match → 412) and cheap polls (If-None-Match → 304). Collection version depends on members.
+One ETag idea fixes lost updates (`If-Match` → **412**) and cheap polls (`If-None-Match` → **304**). A collection's version depends on its members.
 
-*Overview (shelf):* Lost updates on a shared trip and wasteful polling — one ETag idea fixes both If-Match writes and If-None-Match polls.
+*Overview (shelf):* After rate limits, add ETags so stale trip saves fail out loud and unchanged stop-list polls return 304.
+
 
 ---
 
@@ -422,30 +388,31 @@ One ETag idea fixes lost updates (If-Match → 412) and cheap polls (If-None-Mat
 
 **SITUATION:**
 
-Stops store `when` as free text (`"tomorrow morning"`), so the timeline cannot sort or compare them. The new frontend wants `date_at` as an ISO-8601 timestamp. But old builds keep calling the unversioned routes and keep sending `"tomorrow morning"`.
+You're building **TravelBuddy**. Stops still store `when` as free text (`"tomorrow morning"`), which is hard to sort. The next client build wants `date_at` as an ISO-8601 timestamp. Older tabs and clients still call the unversioned routes and still send free-text `when`.
 
-Plan: `/v2/...` speaks `date_at`; `/v1/...` and the old unversioned routes keep speaking `when`, warn that they are going away, and read and write the **same** stops. A planted phrase parser in `travelbuddy/when.py` maps familiar phrases to timestamps.
+Example: an old tab creates a stop with `"when": "tomorrow 5pm"`. A new tab on `/v2` should see that same stop as a typed `date_at` — one stored value, two shapes. Shipping `/v2` must not break the old tab: keep `/v1` and the unversioned routes on `when`, mark them deprecated, and share the same store.
 
-`travelbuddy/clients/old_tab.py` and `travelbuddy/clients/new_site.py` work the same trip at the same time.
+Plan: `/v2/...` speaks `date_at`; `/v1/...` and the old unversioned routes keep speaking `when`, warn that they are going away, and read and write the **same** stops. A planted phrase parser in `travelbuddy/when.py` maps familiar phrases to timestamps. The **API Spec** tab shows the `/v1` and `/v2` surface. Cursor paging, idempotent create, and ETags already work on the unversioned routes — keep them working under both versions.
 
 **YOUR TASK:**
 
-1. Serve `/v2/...` with `date_at` (ISO-8601 with offset) and no free-text when field.
+1. Serve `/v2/...` with `date_at` (ISO-8601 with offset) and no free-text `when` field.
 2. Keep `/v1/...` and the unversioned routes working with `when`, marked deprecated with a sunset date and a link to the migration note.
 3. Store one value: a v1 write shows up correctly in v2 and the other way round; an unparseable v1 `when` is a field error.
-4. Keep paging, idempotency, ETags, and Problem Details working on both versions; unknown versions are not found.
+4. Keep cursor paging, idempotent create, and ETags working on both versions. Unknown versions are not found.
 
 #### Learning intention
 
-Path versioning: `/v2` typed `date_at`, `/v1` free-text `when` deprecated, one store. Old clients are a fact. Ch2 checkpoint.
+Path versioning with honest deprecation: typed `date_at` on `/v2`, free-text `when` on `/v1`, one store. Old clients are a fact. Chapter 2 checkpoint.
 
-*Overview (shelf):* Ship `/v2` with typed `date_at` while `/v1` and unversioned routes keep free-text `when`, share one store, and stay deprecated — without breaking Chapter 1–2 behaviour.
+*Overview (shelf):* Ship `/v2` with typed `date_at` while `/v1` keeps free-text `when` on the same store — without breaking paging, retries, and ETags.
+
 
 ---
 
 ## Chapter 3 — Live Tabs Without Refresh
 
-**Chapter intention.** Stop hammering poll loops. Push stop changes to the other tab over SSE, then keep that stream honest when the connection drops.
+**Chapter intention.** Chapter 2 still polls for stop-list freshness. Push stop changes to the other tab over SSE instead, then keep that stream honest when the connection drops.
 
 **What learners should leave with.** Push vs poll for live UI state; stream scoping; event ids, heartbeats, and forward-only resume.
 
@@ -459,18 +426,18 @@ Path versioning: `/v2` typed `date_at`, `/v1` free-text `when` deprecated, one s
 
 **SITUATION:**
 
-You have TravelBuddy open in two browser tabs on the same trip. You add a stop in one tab; the other still shows the old list until you hit refresh. The frontend has been polling `GET /trips/{id}/stops` every second, and that hammering is getting loud.
+You're building **TravelBuddy**. Chapter 2 hardened the stop list under chaos — paging, retries, rate limits, ETags, and versioning. The other browser tab still only learns about new stops by polling `GET /trips/{id}/stops` every second, and that hammering is getting loud.
 
-**SSE** (Server-Sent Events) is a one-way stream from the backend to the browser: the tab keeps a connection open and the server pushes events when something changes — no refresh, no busy poll loop.
+Example: Tab A adds **Calangute** on Goa week. Tab B still shows the old list until refresh. You want Tab B to update as soon as the create lands — without another poll round-trip.
 
-`travelbuddy/clients/trip_simulator.py` creates and updates stops while a second client should receive those changes on the stream.
+**SSE** (Server-Sent Events) is a one-way stream from the backend to the browser: the tab keeps a connection open and the server pushes events when something changes. The Chapter 1 tree is already in place (`main` / `trips` / `stops` / `profile` / `db`); `stream.py` accepts subscribers. Stop create/update do not publish yet. The **API Spec** tab has the stream contract.
 
 **YOUR TASK:**
 
-1. Let a tab connect to a live stream scoped to one trip.
+1. Let a tab connect to a live stream scoped to one trip (`GET /trips/{trip_id}/stream`).
 2. When a stop is created or updated, subscribers on that trip receive an event with the stop id and useful snapshot fields.
 3. Reject a stream for an unknown trip with a clear error.
-4. The stream must work without polling. Polling may remain as a fallback, but the checks in this lab exercise the stream only.
+4. The stream must work without polling.
 
 #### Learning intention
 
@@ -490,18 +457,18 @@ SSE is a one-way push channel. Scope the stream per trip; emit on stop changes; 
 
 **SITUATION:**
 
-The other-tab stream from the last lab works on a stable connection. On flaky networks the tab drops mid-trip, misses a few stop updates, then reconnects. Today a reconnect either shows nothing new or replays the whole trip and flickers duplicates.
+You're building **TravelBuddy**. The other-tab SSE stream from the last lab works on a stable connection. On a flaky network the tab drops mid-trip, misses a few stop updates, then reconnects. Today a reconnect either shows nothing new or would need a full list refetch that flickers duplicates.
 
-Each SSE event should carry a stable **id**. On reconnect the tab sends the last id it saw (`Last-Event-ID` or `?after=`). The backend resumes **forward only** — catch up on what was missed, no duplicates of what it already applied. Periodic **heartbeats** keep the connection honest so a half-dead tab notices.
+Example: Tab B was watching Goa week, saw event id `7` (Calangute), then the laptop slept. While it was gone, Tab A added **Anjuna** and **Vagator**. On wake Tab B should ask for everything **after** id `7` — those two stops once — not a replay of Calangute and not an empty stream.
 
-`travelbuddy/clients/metro_tab.py` drops the connection, lets events pile up, then reconnects with the last id.
+Each SSE event should carry a stable **id**. On reconnect the tab sends the last id it saw (`Last-Event-ID` or `?after=`). The backend resumes **forward only**. Periodic **heartbeats** keep the connection honest so a half-dead tab notices. Paging, retries, and ETags from earlier labs stay in place. The **API Spec** tab has the resume / heartbeat contract.
 
 **YOUR TASK:**
 
 1. Send periodic heartbeats on the stream.
 2. Give every event a stable id.
 3. Reconnect with the last id resumes forward only — no duplicates of already-seen events.
-4. If the id is too old or unknown, either replay from a safe snapshot or ask for a full snapshot — pick one behaviour and stick to it.
+4. If the id is too old or unknown, either replay from a safe snapshot or continue live with an empty catch-up — pick one behaviour and stick to it.
 
 #### Learning intention
 
@@ -563,7 +530,7 @@ TravelBuddy now has login and logout. The frontend runs at `http://localhost:517
 
 The frontend uses the session cookie established by login. For a cross-origin request, the browser must be told that credentials are allowed, and the frontend must explicitly include credentials. A wildcard origin (`Access-Control-Allow-Origin: *`) cannot be used for credentialed requests. CORS is a browser-enforced access rule; it does not authenticate a user or decide whether that user owns a trip.
 
-`travelbuddy/clients/browser_sim.py` sends preflight and credentialed requests from `http://localhost:5173`, and also tests a different origin that must remain blocked.
+Browsers send preflight and credentialed requests from `http://localhost:5173`; a different origin must remain blocked.
 
 **YOUR TASK:**
 
@@ -571,7 +538,7 @@ The frontend uses the session cookie established by login. For a cross-origin re
 2. Handle the browser's preflight request and allow only the methods and headers the frontend actually uses.
 3. Configure the frontend request to include credentials so the session cookie is sent, and configure the API response to allow credentials.
 4. Ensure a different origin is not granted access. Do not treat CORS as a substitute for login or authorization checks.
-5. Run `browser_sim.py` and verify the allowed origin, preflight response, credentialed request, and rejected origin.
+5. **Submit** probes the allowed origin, preflight, credentialed request, and a rejected origin.
 
 #### Learning intention
 
@@ -625,7 +592,7 @@ Logged in as `ana`, you open a page on a different site. It contains a hidden fo
 
 The previous lab allowed the frontend to make credentialed cross-origin requests, and the login lab added session cookies. Those two facts together make this possible.
 
-`travelbuddy/clients/evil_page_sim.py` sends the same forged request the way a hostile page would.
+A hostile page can forge the same cookie-authenticated request a real user would send.
 
 **YOUR TASK:**
 
@@ -633,7 +600,7 @@ The previous lab allowed the frontend to make credentialed cross-origin requests
 2. Issue a CSRF token at login and return it in the login response body. The browser sends it back in an `X-CSRF-Token` header on every state-changing request (`POST`, `PATCH`, `DELETE`).
 3. A state-changing request with a missing or wrong CSRF token returns **403** as Problem Details with `code` `csrf_failed`. The request changes nothing.
 4. Safe methods (`GET`) do not require the token.
-5. Run `evil_page_sim.py` and show that its requests are rejected. Run the normal frontend simulator and show it still works.
+5. **Submit** checks that forged cross-site requests are rejected while normal credentialed requests from the app origin still work.
 
 #### Learning intention
 
@@ -681,7 +648,7 @@ Long-lived connections outlive the request that authorized them, so authorizatio
 
 - **Pack id:** `api-15-fantasyxi-api-review`
 - **Difficulty:** L2
-- **Brief:** Make friend_app_checklist.py exit 0 without weakening the tests.
+- **Brief:** Pass the friend-app Submit checklist without weakening the tests.
 
 #### Problem statement
 
@@ -689,7 +656,7 @@ Long-lived connections outlive the request that authorized them, so authorizatio
 
 A friend is wiring a small mobile client to your TravelBuddy API — same trips and stops, not the browser UI. They sent an integration checklist. It fails: wrong statuses, missing `Location`, offset paging bugs, double-created stops on retry, free-text `when` instead of `date_at`, weak errors, and a stream that never fires.
 
-This is not a greenfield rewrite. The planted surface on `travelbuddy/` has regressions covering Chapters 1–4. Fix it until `travelbuddy/clients/friend_app_checklist.py` exits 0.
+This is not a greenfield rewrite. The planted surface on `travelbuddy/` has regressions covering Chapters 1–4. Fix it until **Submit**'s friend-app checklist is green.
 
 **YOUR TASK:**
 

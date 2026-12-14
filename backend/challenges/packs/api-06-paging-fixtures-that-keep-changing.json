@@ -2,8 +2,8 @@
   "id": "api-06-paging-fixtures-that-keep-changing",
   "number": 645,
   "finalized": false,
-  "title": "Fix the Trip Timeline",
-  "description": "**SITUATION:**\n\nThe trip timeline view shows stops on `trip_timeline`, 20 at a time. While you scroll, a seed importer keeps adding stops: you see some twice and never see others. \"Hide visited\" shows visited stops anyway. And asking for `?limit=100000` made the server answer with all of it and stall.\n\nToday `GET /trips/{id}/stops` still pages with `?page=` and `?limit=` (offset paging). `travelbuddy/clients/timeline_view.py` scrolls while `travelbuddy/clients/seed_importer.py` inserts, so you can watch the duplicates and skips happen.\n\n**YOUR TASK:**\n\n1. Page with an opaque cursor: `{ \"items\": [...], \"next_cursor\": ... }`, and omit `next_cursor` on the last page.\n2. Keep a stable order so inserts during scrolling cause no duplicates and no skips.\n3. Make `visited` and `date_before` filters work together with paging.\n4. Default and cap `limit`; reject bad cursors, bad filters, and a cursor reused with different filters \u2014 as Problem Details.\n",
+  "title": "Keep Place Paging Stable When Places Change",
+  "description": "**SITUATION:**\n\nYou're building **TravelBuddy**. In **Page the Place Catalog** you already shipped the first cut of place paging \u2014 `GET /cities/{city_id}/places` with `?page=` and `?limit=`, newest first, so the frontend can walk the catalog with **Next**.\n\nThat works while the catalog stays quiet. As soon as other requests create or delete places mid-walk, the same page number points at different rows:\n\n- **Create above the window.** The client already saw places 1\u201320. A new place lands at the top (newest first). Everything slides down one place. Page 2's \"skip 20\" now starts on what used to be place 20 \u2014 so that place appears **twice**.\n- **Delete above the window.** The client already saw places 1\u201320. Someone deletes an early place. Everything slides up one place. Page 2's \"skip 20\" jumps past a place that never appeared on page 1 or page 2 \u2014 a **skip**.\n\nA **cursor** is a bookmark instead: \"continue after *this* place,\" not \"skip *N* rows.\" On the wire it is one string \u2014 `{created_at}|{id}` of the last place you returned (for example `2026-03-01T10:45:00+00:00|place_goa_45`). The client echoes it as `?cursor=\u2026`; the server splits on the first `|` to resume. The starter still has your offset handlers. Replace them with cursor paging in `travelbuddy/places.py`. The **API Spec** tab has the contract.\n\n**YOUR TASK:**\n\n1. Change `GET /cities/{city_id}/places` from `?page=` offset paging to cursor paging. Follow the **API Spec** tab for query params and the success body (`items`, and `next_cursor` when another page exists \u2014 omit `next_cursor` on the last page).\n2. Encode `next_cursor` as `{created_at}|{id}` of the last place on the page; when `cursor` is present, split on the first `|` and continue after that sort position (newest first).\n3. Keep place \u2014 no repeats or gaps when places are created or deleted mid-walk.\n4. Default and cap `limit`; reject a bad cursor with a JSON error and a stable `code` (`cursor_invalid`).\n",
   "difficulty": "L2",
   "tags": [
     "http-apis",
@@ -11,7 +11,6 @@
     "code-lab",
     "chapter-local-chaos-while-developing",
     "pagination",
-    "filtering",
     "travelbuddy"
   ],
   "category": "http-apis",
@@ -22,15 +21,15 @@
   },
   "problemStatement": {
     "hints": [
-      "Offset pages drift under writes. A cursor is a sort position (for example `created_at` + `id`), not a row number.",
-      "Return an opaque `next_cursor` \u2014 the client should not need to know how you encode it.",
-      "Parse `visited=false` as a boolean, not a truthy string. Apply filters before you slice the page.",
-      "Reuse of a cursor with different filters is `cursor_filter_mismatch`. A limit above the cap is `limit_too_large`.",
-      "Submit starts your server, runs the timeline view against the seed importer, and checks filters and limit errors."
+      "Open the **API Spec** tab. Drop `page` from the response \u2014 cursor paging uses `cursor` / `next_cursor` only.",
+      "Build `next_cursor` as `f\"{last['created_at']}|{last['id']}\"` for the last place on the page.",
+      "When `cursor` is present: `last_ts, last_id = cursor.split(\"|\", 1)` \u2014 keep only places with `(created_at, id) < (last_ts, last_id)` in newest-first order, then take `limit`.",
+      "A limit above 100 is `limit_too_large` (422). A cursor with no `|` (or otherwise unusable) is `cursor_invalid` (400).",
+      "Submit walks all pages while creating one place after page 1 and deleting one after page 3 \u2014 offset-only solutions fail."
     ],
-    "overview": "Offset paging duplicates and skips while a seed importer adds stops \u2014 switch to cursor pagination with working filters and a limit cap.",
-    "brief": "Cursor-page `GET /trips/{id}/stops` under inserts; filters and limit validation included.",
-    "solution": "# Solution \u2014 Fix the Trip Timeline\n\nReplace `?page=` offset paging with cursor paging on `GET /trips/{id}/stops`.\n\n- Sort stably (for example `created_at`, then `id`).\n- Encode the last item's sort key as an opaque `next_cursor`. Omit it on the last page.\n- Apply `visited` and `date_before` before slicing. Bake the active filters into the cursor (or reject a cursor reused with different filters as **400** `cursor_filter_mismatch`).\n- Default `limit` (for example 20) and cap it (for example 100). Above the cap \u2192 **422** `limit_too_large`. Garbage cursor \u2192 **400** `cursor_invalid`.\n\nOffset-only solutions fail when the importer inserts during a scroll. Problem Details error shape carries over from Chapter 1.\n",
+    "overview": "Offset paging drifts when places change; switch the city catalog to cursors.",
+    "brief": "You already paged the place catalog \u2014 fix create/delete drift with cursors and a limit cap.",
+    "solution": "# Solution \u2014 Keep Place Paging Stable When Places Change\n\nReplace offset `?page=` paging with a cursor bookmark on\n`GET /cities/{city_id}/places`. Do **not** keep `page` in the response.\n\n## Why a cursor\n\n`page=2` means \u201cskip 20 rows.\u201d A create or delete above the window moves\nthose rows, so later pages duplicate or skip. A cursor means \u201ccontinue\nafter *this* place,\u201d not \u201cskip *N* again.\u201d\n\n`db.list_places` is already newest first. Encode `next_cursor` as\n`{created_at}|{id}` of the last place on the page. On the next request,\nread `?cursor=`, split on the first `|`, and keep only places after that\nsort key. Clients treat the string as opaque; the server owns the format.\nThat is **not** a filter; there is no filter in this lab.\n\n## What to change\n\n```python\ntry:\n    limit = int(request.query_params.get(\"limit\", \"20\"))\nexcept ValueError:\n    return _err(422, \"bad_limit\", \"bad limit\")\nif limit > 100:\n    return _err(422, \"limit_too_large\", \"limit too large\")\nif limit < 1:\n    return _err(422, \"bad_limit\", \"bad limit\")\n\ncur = request.query_params.get(\"cursor\")\nif cur:\n    try:\n        last_ts, last_id = cur.split(\"|\", 1)\n    except ValueError:\n        return _err(400, \"cursor_invalid\", \"bad cursor\")\n    # Keep only places after that bookmark in newest-first order.\n    items = [\n        p\n        for p in items\n        if (p.get(\"created_at\") or \"\", p[\"id\"]) < (last_ts, last_id)\n    ]\n\npage = items[:limit]\nout: dict = {\"items\": page}\nif len(items) > limit:\n    last = page[-1]\n    out[\"next_cursor\"] = f\"{last['created_at']}|{last['id']}\"\nreturn out\n```\n\nOmit `next_cursor` on the last page. Full file: `travelbuddy/places.py`.\n",
     "idLabel": "06",
     "theory": ""
   },
@@ -46,7 +45,10 @@
       "entryFile": "travelbuddy/main.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

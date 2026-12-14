@@ -3,7 +3,7 @@
   "number": 660,
   "finalized": false,
   "title": "Build the Trips API",
-  "description": "**SITUATION:**\n\nLast night the team took your short OpenAPI draft and **finished the full TravelBuddy contract** — trips, stops, and profile — in `travelbuddy/openapi.yaml`. That planted file is the agreement for implementation from here on. You implement against it; you do not redesign the surface in this lab.\n\nThe TravelBuddy server is up and `GET /health` works. Now the frontend needs something to call — start with **trips**.\n\nTravelBuddy's backend is a **REST API**. The frontend talks to it with a few HTTP methods — `GET`, `POST`, `PATCH`, and `DELETE` — each doing a different kind of operation.\n\n`main.py` starts the app, `db.py` holds the in-memory trips, and `trips.py` is where you wire the routes. `openapi.yaml` is the contract for those routes: each path, the HTTP method, the JSON in the request and response, and the status codes and headers.\n\nWhen you test, walk through every trip operation in the contract.\n\n**YOUR TASK:**\n\n\n1. Implement these five operations exactly as described in `travelbuddy/openapi.yaml`:\n   - `GET /trips` — list trips.\n   - `POST /trips` — create a trip.\n   - `GET /trips/{trip_id}` — retrieve one trip.\n   - `PATCH /trips/{trip_id}` — rename a trip.\n   - `DELETE /trips/{trip_id}` — delete a trip.\n2. Do not change the contract to fit your implementation. If you find an ambiguity, resolve it in the contract first, then implement the updated agreement.\n",
+  "description": "**SITUATION:**\n\nYour TravelBuddy server is listening and `/health` works. Next you want the app to manage **trips** \u2014 list them, create one, open one, rename it, delete it. That is the first real surface of the product you are building for yourself.\n\nThis lab's starter plants the **trips contract** (five trip operations only). Open the **API Spec** tab on the left: that is what you implement against. You do not redesign the surface here. Stops and profile come later when you grow the same API.\n\nTravelBuddy's backend is a **REST API**. Your future frontend (and you, with curl) will talk to it with `GET`, `POST`, `PATCH`, and `DELETE` \u2014 each doing a different kind of operation.\n\n`main.py` starts the app, `db.py` holds the in-memory trips, and `trips.py` is where you wire the routes. Use the **API Spec** tab for each path, HTTP method, request and response JSON, status codes, and headers.\n\n> [!note] The storage is already done for you\n> `db.py` keeps trips in a local Python dictionary and already has helpers to list, get, create, update, and delete them: `list_trips`, `get_trip`, `create_trip`, `update_trip`, `delete_trip`.\n>\n> Call these from your routes instead of touching the dictionary yourself. Each helper raises a clear error (`empty_name`, `duplicate_name`, `trip_not_found`) that you turn into the right status code.\n\n**YOUR TASK:**\n\n1. Implement these five operations exactly as described in the **API Spec** tab:\n   - `GET /trips` \u2014 list trips.\n   - `POST /trips` \u2014 create a trip.\n   - `GET /trips/{trip_id}` \u2014 retrieve one trip.\n   - `PATCH /trips/{trip_id}` \u2014 rename a trip.\n   - `DELETE /trips/{trip_id}` \u2014 delete a trip.\n2. Match the Spec's shapes and status codes. Do not change the contract to fit your implementation.\n",
   "difficulty": "L1",
   "tags": [
     "http-apis",
@@ -22,15 +22,15 @@
   },
   "problemStatement": {
     "hints": [
-      "Open `travelbuddy/openapi.yaml` first — it is the full team-agreed contract planted for this lab.",
+      "Open the **API Spec** tab \u2014 expand each endpoint for request fields, success content, and error cases.",
       "Wire helpers in `db.py` from `trips.py`; keep `main.py` for health and router include.",
-      "POST create → **201** plus `Location: /trips/{id}`. Empty name → **422**. Duplicate name → **409**.",
-      "Malformed JSON with Content-Type application/json → **400**. Wrong method on a trip → **405**.",
+      "POST create \u2192 **201** with the new trip JSON (`id`, `name`). Empty name \u2192 **422**. Duplicate name \u2192 **409**. Bad JSON \u2192 **400**.",
+      "PATCH rename \u2192 **200**. Missing trip \u2192 **404**. Empty name \u2192 **422**. Duplicate name \u2192 **409**.",
       "Submit starts the server and walks the trip operations in the contract."
     ],
-    "overview": "Build TravelBuddy's trips REST API from the route table — a small codebase to learn the shape.",
-    "brief": "Implement the trips routes with honest status codes and `Location` headers.",
-    "solution": "# Solution — Build the Trips API\n\nImplement the five trip operations from `travelbuddy/openapi.yaml` in `trips.py` using `db.py` helpers.\n\n- List/get return the planted trips (`trip_goa`, `trip_himalaya`).\n- Create → **201** + `Location: /trips/{id}` and JSON body with `id` and `name`.\n- Rename → **200**; delete → **204**.\n- Failures: **400** bad JSON, **404** missing trip, **405** wrong method, **409** duplicate name, **422** empty name.\n\nDo not invent stop or profile routes here.\n",
+    "overview": "Grow your TravelBuddy backend: implement the trips REST API from the Spec.",
+    "brief": "Wire the five trip routes with honest status codes from the API Spec.",
+    "solution": "# Solution \u2014 Build the Trips API\n\nThe full reference is in `solution/python/travelbuddy/trips.py`. Every route calls a helper in `db.py` and turns its result or error into the status code from the **API Spec** tab.\n\n- List/get return the planted trips (`trip_goa`, `trip_himalaya`).\n- Create \u2192 **201** with the new trip; rename \u2192 **200**; delete \u2192 **204** with no body.\n- Create failures: **400** bad JSON, **409** duplicate name, **422** empty name.\n- Rename failures: **404** missing trip, **409** duplicate name, **422** empty name.\n\nReturn the dict itself (`JSONResponse(row, ...)`, not `{row}`), and catch `KeyError` for a missing trip.\n",
     "idLabel": "F2",
     "theory": ""
   },
@@ -46,7 +46,10 @@
       "entryFile": "travelbuddy/trips.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

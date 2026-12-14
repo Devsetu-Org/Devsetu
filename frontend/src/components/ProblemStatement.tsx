@@ -1,5 +1,7 @@
 import React from 'react';
+import CodeCopyButton from './CodeCopyButton';
 import MarkdownProse from './MarkdownProse';
+import ReadOnlyCodePane from './ReadOnlyCodePane';
 import { ShowspotErmDiagram } from './ShowspotErmDiagram';
 import { blogReferencesForLab } from '../constants/labBlogReferences';
 import type { ChallengePublic, ChallengeFull } from '../types/domain';
@@ -175,17 +177,54 @@ function getPs(challenge: ChallengePublic | ChallengeFull): ProblemStatementData
     : {}) as ProblemStatementData;
 }
 
+function isSolutionReadme(path: string): boolean {
+  return /(^|\/)readme\.md$/i.test(path.replace(/^\/+/, ''));
+}
+
+function isSolutionSource(path: string): boolean {
+  return /\.(py|go|ts|tsx|js|jsx|java|rs|sql|sh|yaml|yml)$/i.test(path);
+}
+
 function sortSolutionPaths(paths: string[], entrypoint?: string | null): string[] {
   const entry = (entrypoint || 'src/main.py').replace(/^\/+/, '');
-  const readme = paths.find((p) => /^readme\.md$/i.test(p.replace(/^\/+/, '')));
   return [...paths].sort((a, b) => {
-    if (readme && a === readme) return -1;
-    if (readme && b === readme) return 1;
+    const aReadme = isSolutionReadme(a);
+    const bReadme = isSolutionReadme(b);
+    if (aReadme && !bReadme) return -1;
+    if (bReadme && !aReadme) return 1;
     if (a === entry) return -1;
     if (b === entry) return 1;
     if (a.startsWith('src/') && !b.startsWith('src/')) return -1;
     if (b.startsWith('src/') && !a.startsWith('src/')) return 1;
     return a.localeCompare(b);
+  });
+}
+
+/** Pick what to show on the Solution tab. */
+function pickSolutionDisplayPaths(
+  paths: string[],
+  entrypoint?: string | null,
+): string[] {
+  const sorted = sortSolutionPaths(paths, entrypoint);
+  const rootReadme = sorted.find((p) => /^readme\.md$/i.test(p.replace(/^\/+/, '')));
+  const hasSource = sorted.some(isSolutionSource);
+  const hasPython = sorted.some((p) => /\.py$/i.test(p) || /(^|\/)python\//i.test(p));
+  const withoutGo = (p: string) => !(hasPython && /(^|\/)go(\/|$)/i.test(p));
+
+  // README-only packs: prefer language write-ups (e.g. python/README.md). A stub
+  // root README alone used to hide the real HTTP code-lab solution.
+  if (rootReadme && !hasSource) {
+    const nested = sorted.filter(
+      (p) => isSolutionReadme(p) && p.includes('/') && withoutGo(p),
+    );
+    if (nested.length) return nested;
+    return [rootReadme];
+  }
+
+  // Code-lab packs: show README writeups + source. If Python is present, hide Go extras.
+  return sorted.filter((p) => {
+    if (!withoutGo(p)) return false;
+    return isSolutionReadme(p) || isSolutionSource(p);
   });
 }
 
@@ -401,13 +440,8 @@ export default function ProblemStatement({
   }
 
   if (tab === 'solution') {
-    const filePaths = solutionFiles
-      ? sortSolutionPaths(Object.keys(solutionFiles), solutionEntrypoint)
-      : [];
-    // Prefer README when present — it already embeds YAML + apply steps. Listing
-    // sibling .yaml files again duplicates content and loads extra Monaco panes.
-    const readmePath = filePaths.find((p) => /^readme\.md$/i.test(p.replace(/^\/+/, '')));
-    const displayPaths = readmePath ? [readmePath] : filePaths;
+    const filePaths = solutionFiles ? Object.keys(solutionFiles) : [];
+    const displayPaths = pickSolutionDisplayPaths(filePaths, solutionEntrypoint);
     const showFiles = displayPaths.length > 0;
     const solutionBody = stripSolutionBanner(solutionText);
     const showWriteup = Boolean(solutionBody) && !showFiles;
@@ -433,12 +467,20 @@ export default function ProblemStatement({
                     <MarkdownProse
                       text={body}
                       className="markdown-prose statement-solution"
-                      plainCode
                     />
                   ) : (
-                    <pre className="markdown-pre statement-solution-pre">
-                      <code>{body}</code>
-                    </pre>
+                    <>
+                      <div className="statement-solution-file-toolbar">
+                        <h4>{path}</h4>
+                        <CodeCopyButton text={body} />
+                      </div>
+                      <ReadOnlyCodePane
+                        path={path}
+                        content={body}
+                        className="statement-solution-code-pane"
+                        expand
+                      />
+                    </>
                   )}
                 </section>
               );
@@ -448,7 +490,6 @@ export default function ProblemStatement({
           <MarkdownProse
             text={solutionBody}
             className="markdown-prose statement-solution"
-            plainCode
           />
         ) : (
           <div className="statement-empty">
@@ -807,7 +848,7 @@ export default function ProblemStatement({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {ref.href}
+                  {ref.title}
                 </a>
               </li>
             ))}

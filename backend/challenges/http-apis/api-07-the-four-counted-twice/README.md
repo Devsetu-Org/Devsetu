@@ -1,3 +1,4 @@
-# Stop Flaky Retries From Doubling Stops
+# Make Stop Writes Safe to Retry
 
-Require `Idempotency-Key` on stop create, make mark-visited set `visited` (not toggle), and give a repeated DELETE a **404** — not a crash.
+Cursor paging is done. Make stop create / visited / delete safe under
+retries: `Idempotency-Key`, set-state `visited`, defined second **404**.

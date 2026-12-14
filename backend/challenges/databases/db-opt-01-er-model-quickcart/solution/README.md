@@ -1,20 +1,19 @@
-# Solution — Optional: ER-model Maple Library
+# Solution — Investigate Maple Library's Paper Ledgers
 
-## Investigation
+## Entities
 
-**Entities:** `members`, `authors`, `books`, `loans`.
+`members`, `authors`, `books`, `loans` (comma-separated; case-insensitive).
 
-**Author:** separate `authors` table. `books.author_id` → `authors.id` (1:N).
+## Modelling choices
 
-**Loan:** separate `loans` table with `member_id`, `book_id`, and `due_on`.
+- **Author:** separate `authors` table; each book points at one author.
+- **Loan:** a `loans` table (member, book, due date).
+- **Email:** column on `members`.
 
-**Email:** column on `members`. Not its own entity.
+## Relationships
 
-## Relationship notes (example)
+- One author → many books (`books.author_id` → `authors`)
+- One member → many loans (`loans.member_id` → `members`)
+- One book → many loans (`loans.book_id` → `books`)
 
-- Primary keys: `members.id`, `authors.id`, `books.id`, `loans.id`
-- authors 1—N books (`books.author_id`)
-- members 1—N loans (`loans.member_id`)
-- books 1—N loans (`loans.book_id`)
-
-Next optional lab: turn this into `CREATE TABLE` DDL.
+Next optional lab: open-ended practice — build that schema in Postgres (no Submit).

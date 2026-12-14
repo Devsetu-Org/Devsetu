@@ -3,7 +3,7 @@
   "number": 650,
   "finalized": false,
   "title": "Keep the Trip Notes Call Fast",
-  "description": "**SITUATION:**\n\nWhen `notes/` slows down, every trip screen that loads notes hangs until something upstream times out. Add a client **deadline** on `GetNotes` and retry **only** retryable failures. Do not retry a clean `NOT_FOUND`.\n\n**YOUR TASK:**\n\n1. Put a short deadline budget on `GetNotes` from `travelbuddy/`.\n2. On deadline exceeded, fail fast on the HTTP path that loads notes — do not hang.\n3. Retry `UNAVAILABLE` / `DEADLINE_EXCEEDED` with a capped attempt count; never retry `NOT_FOUND`.\n",
+  "description": "**SITUATION:**\n\nWhen `notes/` slows down, every trip screen that loads notes hangs until something upstream times out. Add a client **deadline** on `GetNotes` and retry **only** retryable failures. Do not retry a clean `NOT_FOUND`.\n\n**YOUR TASK:**\n\n1. Put a short deadline budget on `GetNotes` from `travelbuddy/`.\n2. On deadline exceeded, fail fast on the HTTP path that loads notes \u2014 do not hang.\n3. Retry `UNAVAILABLE` / `DEADLINE_EXCEEDED` with a capped attempt count; never retry `NOT_FOUND`.\n",
   "difficulty": "L2",
   "tags": [
     "http-apis",
@@ -25,12 +25,12 @@
   "problemStatement": {
     "hints": [
       "A deadline is a budget the client sets; without one, a slow notes/ owns your trip page.",
-      "NOT_FOUND is a final answer — retrying it just wastes attempts.",
+      "NOT_FOUND is a final answer \u2014 retrying it just wastes attempts.",
       "Submit runs slow-once, not-found, and unavailable-then-ok scenarios."
     ],
-    "overview": "Slow notes/ hangs every trip screen — client deadlines and retry only what is safe.",
+    "overview": "Slow notes/ hangs every trip screen \u2014 client deadlines and retry only what is safe.",
     "brief": "Deadline on GetNotes; fail fast; retry UNAVAILABLE only; never NOT_FOUND.",
-    "solution": "# Solution — Keep the Trip Notes Call Fast\n\n- Set a short deadline (e.g. 200–500ms) on the gRPC call.\n- Map deadline exceeded to a clear HTTP 503/504 on the notes path.\n- Retry policy: UNAVAILABLE / DEADLINE_EXCEEDED only, capped attempts; NOT_FOUND → one attempt.\n",
+    "solution": "# Solution \u2014 Keep the Trip Notes Call Fast\n\n- Set a short deadline (e.g. 200\u2013500ms) on the gRPC call.\n- Map deadline exceeded to a clear HTTP 503/504 on the notes path.\n- Retry policy: UNAVAILABLE / DEADLINE_EXCEEDED only, capped attempts; NOT_FOUND \u2192 one attempt.\n",
     "idLabel": "11",
     "theory": ""
   },
@@ -46,7 +46,10 @@
       "entryFile": "travelbuddy/main.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

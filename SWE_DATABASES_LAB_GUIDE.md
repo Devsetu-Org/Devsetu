@@ -579,7 +579,7 @@ Cancel is a transactional write under concurrency. Scope locks to the rows you n
 
 **Shelf.** Chapter kicker **Optional** · title **Design a Data Model (Maple Library)** · packs `db-opt-01-er-model-quickcart`, `db-opt-02-ddl-quickcart`. Pointed from B0; **not** on the main ShowSpot path and **not** a Chapter 4 prerequisite.
 
-**Story.** Maple Library is a one-room lending library with no schema yet. Cap is **5 entities**. The notebook needs four, and every link is one-to-many:
+**Story.** Maple Library is the institute’s **central library**. Librarians ran daily operations from **paper ledgers** (members, shelf titles/authors, loans). They want a small relational model. Cap is **5 entities**. The ledgers need four, and every link is one-to-many. No ShowSpot wording in these labs; database name is `maple`.
 
 | Entity | Role |
 | --- | --- |
@@ -590,10 +590,10 @@ Cancel is a transactional write under concurrency. Scope locks to the rows you n
 
 | Lab | Deliverable |
 | --- | --- |
-| `db-opt-01` | Investigation (≤5 entities, modelling choices, 1:N notes) |
-| `db-opt-02` | `~/answers/schema.sql` (those four tables, three foreign keys, ≤5 tables) |
+| `db-opt-01` | Investigation only (≤5 entities, modelling choices, relationship mappings) · 5 tokens |
+| `db-opt-02` | Open-ended practice — build Lab 1’s design on `maple` in the terminal and validate · practice (no Submit) |
 
-**Why separate.** Part A hands you an agreed ShowSpot model on purpose. These two labs are the first design practice, so the story stays smaller than ShowSpot.
+**Why separate.** Part A hands you an agreed ShowSpot model on purpose. These two labs are the first design practice on a smaller story.
 
 ---
 

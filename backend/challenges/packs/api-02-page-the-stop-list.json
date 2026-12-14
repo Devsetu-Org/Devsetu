@@ -1,0 +1,56 @@
+{
+  "id": "api-02-page-the-stop-list",
+  "number": 664,
+  "finalized": false,
+  "title": "Page the Place Catalog",
+  "description": "**SITUATION:**\n\nYou're building **TravelBuddy**. Travellers browse a city's **places** catalog and add ones they like to a trip. Goa already has dozens of places \u2014 the frontend cannot load them all in one request. You need `GET /cities/{city_id}/places` to return the catalog in **pages**, newest first, so the client can ask for the next chunk with **Next**.\n\n**Offset paging** uses a page number and a page size: `?page=1&limit=20` means \"skip 0, take 20,\" `?page=2&limit=20` means \"skip 20, take 20.\" The starter returns the whole catalog with no paging. The **API Spec** tab has the contract \u2014 implement it in `travelbuddy/places.py` (same Chapter 1 layout: `main.py`, `trips.py`, `stops.py`, `places.py`, `profile.py`, `db.py`).\n\n**YOUR TASK:**\n\n1. Implement `GET /cities/{city_id}/places` with `page` and `limit`: `{ \"items\": [...], \"page\": ..., \"limit\": ... }`.\n2. Keep newest-first order from `db.list_places`. Default `page` 1 and `limit` 20; cap `limit` at 100 (**422** `limit_too_large` above the cap).\n3. Reject a bad `page` or `limit` with a JSON error and a stable `code`.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "code-lab",
+    "chapter-local-chaos-while-developing",
+    "pagination",
+    "travelbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Open the **API Spec** tab for `GET /cities/{city_id}/places`. Edit `places.py` \u2014 trips, stops, and profile already work.",
+      "Parse `page` and `limit` from the query string. Defaults: page 1, limit 20.",
+      "Slice with `start = (page - 1) * limit`, then return items plus echoed `page` and `limit`.",
+      "A limit above 100 is `limit_too_large`. page < 1 is a 422 with a stable code.",
+      "Submit checks page shape, that consecutive pages cover the seeded catalog, defaults, and the limit cap."
+    ],
+    "overview": "Implement offset paging on GET /cities/{id}/places with page, limit, and a limit cap.",
+    "brief": "Build `GET /cities/{id}/places` with `page` and `limit` so the frontend can browse the catalog in chunks.",
+    "solution": "# Solution \u2014 Page the Place Catalog\n\nImplement offset paging in `places.py` on `GET /cities/{city_id}/places`.\n\n```python\ntry:\n    page = int(request.query_params.get(\"page\", \"1\"))\n    limit = int(request.query_params.get(\"limit\", \"20\"))\nexcept ValueError:\n    return _err(422, \"bad_query\", \"bad page/limit\")\nif page < 1:\n    return _err(422, \"bad_page\", \"page must be >= 1\")\nif limit > 100:\n    return _err(422, \"limit_too_large\", \"limit too large\")\nif limit < 1:\n    return _err(422, \"bad_limit\", \"bad limit\")\n\nstart = (page - 1) * limit\nslice_ = items[start : start + limit]\nreturn {\"items\": slice_, \"page\": page, \"limit\": limit}\n```\n\n`db.list_places` is already newest first. Echo `page` and `limit` in the\nbody. Full file: `travelbuddy/places.py`.\n",
+    "idLabel": "02",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 5
+}

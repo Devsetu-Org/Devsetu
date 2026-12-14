@@ -63,8 +63,10 @@ const STATEMENTS: string[] = [
   `UPDATE users SET role = 'admin' WHERE is_admin = true AND role = 'learner'`,
   // Keep is_admin in sync with role for older callers.
   `UPDATE users SET is_admin = (role = 'admin')`,
+  // Reviewer role is removed. Those accounts become learners; assign Pilot explicitly.
+  `UPDATE users SET role = 'learner', review_tracks = '[]'::jsonb WHERE role = 'reviewer'`,
 
-  // Challenge audience: admin | reviewers | users (default admin-only until opened up).
+  // Challenge audience: admin | pilots | users (default admin-only until opened up).
   `ALTER TABLE challenges ADD COLUMN IF NOT EXISTS visible_to TEXT NOT NULL DEFAULT 'admin'`,
   `ALTER TABLE challenges ALTER COLUMN visible_to SET DEFAULT 'admin'`,
   `ALTER TABLE challenges ADD COLUMN IF NOT EXISTS visibility_notes TEXT NOT NULL DEFAULT ''`,
@@ -73,6 +75,7 @@ const STATEMENTS: string[] = [
   // Prefer tokens; copy any legacy bounty values once.
   `UPDATE challenges SET tokens = bounty WHERE tokens = 10 AND bounty IS DISTINCT FROM 10`,
   `CREATE INDEX IF NOT EXISTS idx_challenges_visible_to ON challenges (visible_to)`,
+  `UPDATE challenges SET visible_to = 'pilots' WHERE visible_to = 'reviewers'`,
 
   `CREATE TABLE IF NOT EXISTS challenge_reviews (
      id            TEXT PRIMARY KEY,
@@ -90,6 +93,30 @@ const STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS app_meta (
      key   TEXT PRIMARY KEY,
      value TEXT NOT NULL
+   )`,
+
+  // One row: which lab tracks and minors the pilot role may open.
+  // ON CONFLICT DO NOTHING so a later edit survives the next boot.
+  `CREATE TABLE IF NOT EXISTS pilot_access (
+     id              TEXT PRIMARY KEY,
+     lab_categories  JSONB NOT NULL,
+     minor_ids       JSONB NOT NULL,
+     updated_at      BIGINT NOT NULL
+   )`,
+  `INSERT INTO pilot_access (id, lab_categories, minor_ids, updated_at)
+   VALUES (
+     'current',
+     '["linux","docker","git","http-apis","databases"]'::jsonb,
+     '["lsm-tree"]'::jsonb,
+     (extract(epoch from now()) * 1000)::bigint
+   )
+   ON CONFLICT (id) DO NOTHING`,
+
+  // Emails invited to the pilot. Existing accounts are promoted when added;
+  // addresses with no account receive the pilot role when they sign up.
+  `CREATE TABLE IF NOT EXISTS pilot_members (
+     email     TEXT PRIMARY KEY,
+     added_at  BIGINT NOT NULL
    )`,
 
   // Play sessions: drop automated scoring artifacts (interviewer evaluates manually).

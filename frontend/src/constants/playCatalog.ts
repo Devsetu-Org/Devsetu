@@ -16,6 +16,11 @@ export type PlayPanelId = string;
 export type PlayChapterLab =
   | {
       challengeId: string;
+      /**
+       * Shelf label when the pack is not in the public catalog
+       * (admin-only / logged out). Prefer the pack `title` when loaded.
+       */
+      title?: string;
     }
   | {
       title: string;
@@ -180,19 +185,18 @@ export const PLAY_DOMAINS: PlayDomain[] = [
         label: 'HTTP & APIs',
         subtitle: '',
         tileBlurb:
-          'Build TravelBuddy\'s REST API, keep it honest under local chaos, add live tabs and auth, then ship a friend-app checklist.',
+          'Build TravelBuddy\'s REST API, harden it under local chaos, add live tabs and auth, then ship a friend-app checklist.',
         blurb:
-          'Build TravelBuddy\'s backend — raw HTTP, OpenAPI contract, trips and stops, honest responses — then chaos, live tabs, auth, and a friend-app checklist.',
+          'Build TravelBuddy\'s backend — raw HTTP, listen, trips and stops — then timeline chaos, live tabs, auth, and a friend-app checklist.',
         challengeIds: [
           'api-00-say-it-in-http',
           'api-f1-is-anyone-listening',
-          'api-f1-design-the-contract',
           'api-f2-read-the-request',
           'api-f3-check-ins-and-profile',
-          'api-01-saved-but-the-ball-is-gone',
-          'api-04-problem-details-everywhere',
+          'api-02-page-the-stop-list',
           'api-06-paging-fixtures-that-keep-changing',
           'api-07-the-four-counted-twice',
+          'api-05-too-many-stops',
           'api-08-two-organisers-one-fixture',
           'api-09-overs-is-not-a-number',
           'api-13-live-score-without-refresh',
@@ -206,13 +210,10 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'From HTTP to REST APIs',
             readingSlug: 'core-http-end-to-end',
             labs: [
-              { challengeId: 'api-00-say-it-in-http' },
-              { challengeId: 'api-f1-is-anyone-listening' },
-              { challengeId: 'api-f1-design-the-contract' },
-              { challengeId: 'api-f2-read-the-request' },
-              { challengeId: 'api-f3-check-ins-and-profile' },
-              { challengeId: 'api-01-saved-but-the-ball-is-gone' },
-              { challengeId: 'api-04-problem-details-everywhere' },
+              { challengeId: 'api-00-say-it-in-http', title: 'Talk to a Server by Hand' },
+              { challengeId: 'api-f1-is-anyone-listening', title: 'Start the TravelBuddy Server' },
+              { challengeId: 'api-f2-read-the-request', title: 'Build the Trips API' },
+              { challengeId: 'api-f3-check-ins-and-profile', title: 'Add Stops and Profile' },
             ],
           },
           {
@@ -221,11 +222,12 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Local Chaos While Developing',
             readingSlug: 'data-that-keeps-moving',
             labs: [
-              { challengeId: 'api-06-paging-fixtures-that-keep-changing' },
-              { challengeId: 'api-07-the-four-counted-twice' },
-              { title: 'Slow Down the Hammering Client', placeholder: true },
-              { challengeId: 'api-08-two-organisers-one-fixture' },
-              { challengeId: 'api-09-overs-is-not-a-number' },
+              { challengeId: 'api-02-page-the-stop-list', title: 'Page the Place Catalog' },
+              { challengeId: 'api-06-paging-fixtures-that-keep-changing', title: 'Keep Place Paging Stable When Places Change' },
+              { challengeId: 'api-07-the-four-counted-twice', title: 'Make Stop Writes Safe to Retry' },
+              { challengeId: 'api-05-too-many-stops', title: 'Slow Down the Hammering Client' },
+              { challengeId: 'api-08-two-organisers-one-fixture', title: 'Add ETags for Concurrent Edits' },
+              { challengeId: 'api-09-overs-is-not-a-number', title: 'Ship v2 Without Breaking Old Tabs' },
             ],
           },
           {
@@ -234,8 +236,8 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             title: 'Live Tabs Without Refresh',
             readingSlug: 'sse-live-updates',
             labs: [
-              { challengeId: 'api-13-live-score-without-refresh' },
-              { challengeId: 'api-14-fans-on-the-metro' },
+              { challengeId: 'api-13-live-score-without-refresh', title: 'Update the Other Tab Without Refresh' },
+              { challengeId: 'api-14-fans-on-the-metro', title: 'Resume the Stream After a Drop' },
             ],
           },
           {
@@ -255,7 +257,7 @@ export const PLAY_DOMAINS: PlayDomain[] = [
             kicker: 'Chapter 5',
             title: 'Friend App Checklist',
             labs: [
-              { challengeId: 'api-15-fantasyxi-api-review' },
+              { challengeId: 'api-15-fantasyxi-api-review', title: 'Capstone: Pass the Friend App Checklist' },
             ],
           },
         ],
@@ -1678,6 +1680,18 @@ export const PLAY_DOMAINS: PlayDomain[] = [
     ],
   },
 ];
+
+/** Tracks whose shelves, labs, and readings are open. Edit this list to publish another track. */
+export const PUBLISHED_PLAY_DOMAINS: readonly PlayDomainId[] = [
+  'software-engineer',
+  'devops-engineer',
+];
+
+const PUBLISHED_PLAY_DOMAIN_SET = new Set<string>(PUBLISHED_PLAY_DOMAINS);
+
+export function isPublishedPlayDomain(id: string | null | undefined): boolean {
+  return PUBLISHED_PLAY_DOMAIN_SET.has(String(id || ''));
+}
 
 const DOMAIN_IDS = new Set<string>(PLAY_DOMAINS.map((d) => d.id));
 

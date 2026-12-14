@@ -19,7 +19,7 @@ Same voice and shape as HTTP labs (`.cursor/rules/http-lab-situations.mdc`). Aud
 
 **Engine.** ShowSpot only on this shelf (Part A lab DB + Part B `booking-service`). No second product story / orders-schema seed in Situation copy.
 
-**Optional chapter.** The two `db-opt-*` labs are the exception, and they stay a first lesson: **Maple Library**, at most **5 entities**, **one-to-many** links only (`members`, `authors`, `books`, `loans`). Do not grow it into a commerce catalog. Pack file ids stay `db-opt-01-er-model-quickcart` and `db-opt-02-ddl-quickcart`.
+**Optional chapter.** The two `db-opt-*` labs are the exception, and they stay a first lesson: **Maple Library** (institute central library; paper ledgers → relational model), at most **5 entities**, **one-to-many** links only (`members`, `authors`, `books`, `loans`). Do not grow it into a commerce catalog. **Do not mention ShowSpot** in optional lab copy. Pack ids: `db-opt-01-er-model-quickcart` (Investigation, 5 tokens), `db-opt-02-ddl-quickcart` (open-ended schema practice on `maple`, `platformSpec.practice: true`, no Submit).
 
 ## World
 

@@ -325,6 +325,8 @@ export function isSqlFluencyLab(
   if (String(challenge.category || '').toLowerCase() !== 'databases') return false;
   const id = String(challenge.id || '');
   if (id === 'db-opt-01-er-model-quickcart') return false;
+  // Open-ended Maple DDL practice — create/validate in the terminal, not the SQL tab.
+  if (id === 'db-opt-02-ddl-quickcart') return false;
   // Orientation is Investigation-only — explore in psql, no SQL answer file.
   if (id === 'db-00-orient-in-the-booking-data') return false;
   return id.startsWith('db-');
@@ -332,7 +334,6 @@ export function isSqlFluencyLab(
 
 /** Logical primary answer name for the SQL tab (DDL / write labs use other files). */
 export function sqlAnswerPrimaryPath(challengeId: string): string {
-  if (challengeId === 'db-opt-02-ddl-quickcart') return 'answers/schema.sql';
   if (challengeId === 'db-10-cte-readable-complex-query') return 'answers/writes.sql';
   return DEFAULT_ANSWER_PATH;
 }

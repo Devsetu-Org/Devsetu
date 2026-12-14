@@ -1,10 +1,10 @@
 # Software Engineering — Subtrack 2: HTTP & APIs
 ## TravelBuddy lab design specs
 
-**Parent map.** [`SWE_CURRICULUM.md`](./SWE_CURRICULUM.md)  
-**Lab guide (problem statements + learning intentions).** [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md)  
-**Shelf.** Software Engineer → HTTP & APIs (`api-`)  
-**Story.** **TravelBuddy** — a travel companion the learner builds (trips, day stops, a light profile). The **frontend** talks to a **backend** (the main service for the project). Trips and stops live on that server so the frontend can use them. Git labs stay on TaskBuddy / the squad; this module starts a fresh product. Tell every lab from **your** seat — no remote teammate cast. Do **not** narrate "only on your machine" or "unpublished". (Later partner / capstone copy may still say CampusHub until Chapter 4 is reskinned.)
+**Parent map.** [`SWE_CURRICULUM.md`](./SWE_CURRICULUM.md) 
+**Lab guide (problem statements + learning intentions).** [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md) 
+**Shelf.** Software Engineer → HTTP & APIs (`api-`) 
+**Story.** **TravelBuddy** — a travel companion the learner builds (trips, day stops, a light profile). The **frontend** talks to a **backend** (the main service for the project). Trips and stops live on that server so the frontend can use them. Git labs stay on TaskBuddy / the squad; this module starts a fresh product. Chapter 1 is **your** first cut of the API. Chapter 2 continues from **your** seat: implement new behaviours with clear rules (prefer stubs over UI bug hunts). Do **not** narrate "only on your machine" or "unpublished". (Later partner / capstone copy may still say CampusHub until Chapter 4 is reskinned.)
 
 **Job.** Own the HTTP APIs the frontend (and later partners) call. Start on **one backend**. A second process appears only when the track teaches service-to-service RPC.
 
@@ -16,7 +16,7 @@ Workspace tree (synced into the coding IDE; contents depend on `LAB_LANGUAGE`):
 - `travelbuddy/` — **the only service** for Chapters 1–4 (REST + SSE + capstone)
 - `notes/` — reserved for a later Explore slice (gRPC/GraphQL); **not on the shelf for now**.
 
-Helpers: `backend/challenges/http-apis/_lib/`. Lab numbers **658** (`api-00`), **659–662** (`api-f1`…contract…`api-f3`), then **640+** (`api-01`, `api-04`, `api-06`…). Shelf Ch1: `api-00` → listen → OpenAPI contract → trips → stops → honesty → Problem Details. CORS (`api-03`) moves to Auth (Ch4). Explore gRPC/GraphQL dropped from the shelf for now.
+Helpers: `backend/challenges/http-apis/_lib/`. Lab numbers **658** (`api-00`), **659–661** (`api-f1`…`api-f3`), then **640+** (`api-06`…). Shelf Ch1 (four labs): `api-00` → listen → trips → stops + profile. CORS (`api-03`) moves to Auth (Ch4). Explore gRPC/GraphQL dropped from the shelf for now. `api-01` (honesty) and `api-04` (Problem Details) are off the shelf.
 
 **Grading style.** Black-box HTTP/gRPC probes + store state. Language-agnostic. Capstone runs a partner checklist script.
 
@@ -59,7 +59,7 @@ Target sandbox is **not** long-lived `linux` terminal (Git). Prefer a coding run
 
 **Runtime:** `sandboxType: code-lab` — `CodeLabWorkspace` (Spark DE chrome) + `/api/session/code-lab/*` jobs on the Linux-pool ephemeral runner (`projects-lab` image). Shelf `play.panelId: http-apis` unchanged.
 
-`api-01` is on `code-lab` (admin / not finalized).
+Shipped Ch1–3 packs are on `code-lab` (admin / not finalized).
 
 ---
 
@@ -69,7 +69,7 @@ Target sandbox is **not** long-lived `linux` terminal (Git). Prefer a coding run
 | --- | --- |
 | Languages | Multi-language starters via `LAB_LANGUAGE` (set is not fixed in product copy) |
 | Realtime (api-13/14) | **SSE** (WebSocket optional later; grade SSE) |
-| Datastore before Databases subtrack | **In-memory** (`travelbuddy/db.py` in Ch1; `travelbuddy/store.py` in Ch2). Databases subtrack adds Postgres later. |
+| Datastore before Databases subtrack | **In-memory** (`travelbuddy/db.py`). Databases subtrack adds Postgres later. |
 | API versioning (api-09) | **Path prefix** `/v1/…`, `/v2/…` |
 | Panel id | `http-apis` |
 | Lab numbers | 659–661 (foundations), 640–654 |
@@ -80,10 +80,10 @@ Target sandbox is **not** long-lived `linux` terminal (Git). Prefer a coding run
 
 ```text
 backend/challenges/http-apis/<lab-id>/
-  setup.sh                 # plants variants/$LAB_LANGUAGE → ~/travelbuddy/…
-  grade.sh                 # HTTP probes only (no language branch required)
-  variants/python/…        # broken / incomplete starter
-  solution/python/README.md
+ setup.sh # plants variants/$LAB_LANGUAGE → ~/travelbuddy/…
+ grade.sh # HTTP probes only (no language branch required)
+ variants/python/… # broken / incomplete starter
+ solution/python/README.md
 ```
 
 Pack `platformSpec`:
@@ -104,7 +104,7 @@ Setup writes `/root/.lab/language` (and a runner-only `LANGUAGE` marker for Subm
 | Workspace `travelbuddy/` | The one HTTP backend (language variant) for almost every lab |
 | Workspace `notes/` | Later Explore only (not on shelf yet) |
 | Probe clients | Language-agnostic checks run on the runner after Start |
-| In-memory store | `travelbuddy/db.py` / `store.py` in the same process — planted seed trips; lost on restart |
+| In-memory store | `travelbuddy/db.py` in the same process — planted seed trips; lost on restart |
 | `grpcurl` / planted stub | gRPC chapter |
 
 Runner starts (or restarts) the process under edit, then hits `http://127.0.0.1:<port>/…` for grade probes. Through Chapter 2 there is nothing else to start.
@@ -115,24 +115,24 @@ Runner starts (or restarts) the process under edit, then hits `http://127.0.0.1:
 
 | Ch | Theme | Labs |
 | --- | --- | --- |
-| 1 | From HTTP to REST APIs | api-00, api-f1, api-f1-design-the-contract, api-f2, api-f3, api-01, api-04 |
-| 2 | Local Chaos While Developing | api-06, api-07, api-05 (rate limit, pack planned), api-08, api-09 |
+| 1 | From HTTP to REST APIs | api-00, api-f1, api-f2, api-f3 |
+| 2 | Local Chaos While Developing | api-02, api-06, api-07, api-05, api-08, api-09 |
 | 3 | Live Tabs Without Refresh | api-13, api-14 |
 | 4 | Who Is Asking | api-16, api-03, api-17, api-19, api-18 (most packs planned) |
 | 5 | Friend App Checklist | api-15 |
 
-Explore gRPC/GraphQL (`api-10`…`api-12`) stays **off the shelf**.
+Explore gRPC/GraphQL (`api-10`…`api-12`) stays **off the shelf**. `api-01` (honesty) and the standalone contract-writing pack stay **off the shelf**.
 
 ```text
-api-00 → api-f1 → contract → api-f2 → api-f3 → api-01 → api-04
-                              ↓
-api-06 → api-07 → api-05 → api-08 → api-09   (Ch2: chaos + rate limit)
-                              ↓
-api-13 → api-14                              (Ch3: SSE)
-                              ↓
-api-16 → api-03 → api-17 → api-19 → api-18   (Ch4: Auth)
-                              ↓
-api-15                                       (Ch5: friend-app checklist)
+api-00 → api-f1 → api-f2 → api-f3
+ ↓
+api-02 → api-06 → api-07 → api-05 → api-08 → api-09 (Ch2: paging → chaos + rate limit)
+ ↓
+api-13 → api-14 (Ch3: SSE)
+ ↓
+api-16 → api-03 → api-17 → api-19 → api-18 (Ch4: Auth)
+ ↓
+api-15 (Ch5: friend-app checklist)
 ```
 
 **Stack note.** Labs use **FastAPI + uvicorn** (`uvicorn.run(app, host="127.0.0.1", port=PORT)`). `api-00` is a linux-box curl investigation (no TravelBuddy code yet).
@@ -142,25 +142,24 @@ api-15                                       (Ch5: friend-app checklist)
 ### Design rules for Chapters 1–2 (REST)
 
 - **Raw HTTP first (`api-00`).** Curl a black-box server; Investigation tab. No REST yet.
-- **Contract before implement.** `api-f1-design-the-contract` writes `travelbuddy/openapi.yaml`. api-f2 / api-f3 implement against that file.
+- **Contract planted, then implement.** api-f2 / api-f3 implement against a planted `travelbuddy/openapi.yaml` (API Spec tab). No separate honesty lab on the shelf.
 - **REST is named lightly in api-f2.** Listen lab is process + health only. api-f2 gets one or two plain lines: backend is a REST API; `GET` / `POST` / `PATCH` / `DELETE` do different operations.
-- **Routes are built in two steps.** api-f2 builds **trips** only. api-f3 adds **stops** and **profile**.
-- **Honesty uses Investigation + fixes.** api-01 records simulator findings, then patches lying handlers.
-- **Problem Details in api-04.** CORS stays on `api-03` but ships in the Auth chapter after login — not in Ch1.
-- **Every lab after api-f3 is an incident with several connected faults.** Planted clients in `travelbuddy/clients/`.
+- **Routes are built in two steps.** api-f2 builds **trips** only. api-f3 adds **stops** and **profile**. **Ch1 ends at api-f3.**
+- **CORS stays on `api-03`** but ships in the Auth chapter after login — not in Ch1.
+- **Chapter 2 is implement-with-rules.** Prefer stubs and contract rules over UI bug hunts; Submit probes the behaviour under test.
 
 ---
 
 ## Chapter 1 — From HTTP to REST APIs
 
-**Shelf blurb.** Raw HTTP → listen → OpenAPI contract → trips + stops → honesty → Problem Details.
+**Shelf blurb.** Raw HTTP → listen → trips → stops + profile (four labs).
 
-See [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md) for full problem statements. Pack ids: `api-00-say-it-in-http`, `api-f1-is-anyone-listening`, `api-f1-design-the-contract`, `api-f2-read-the-request`, `api-f3-check-ins-and-profile`, `api-01-saved-but-the-ball-is-gone`, `api-04-problem-details-everywhere`.
+See [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md) for full problem statements. Pack ids: `api-00-say-it-in-http`, `api-f1-is-anyone-listening`, `api-f2-read-the-request`, `api-f3-check-ins-and-profile`.
 
 ### Lab api-f1
-**Difficulty:** L0  
-**Title:** Start the TravelBuddy Server  
-**Pack id:** `api-f1-is-anyone-listening`  
+**Difficulty:** L0 
+**Title:** Start the TravelBuddy Server 
+**Pack id:** `api-f1-is-anyone-listening` 
 **Focus:** A server is a process bound to a host and port
 
 #### SITUATION
@@ -181,9 +180,9 @@ You're building **TravelBuddy**. The frontend will talk to a backend — and thi
 ---
 
 ### Lab api-f2
-**Difficulty:** L1  
-**Title:** Build the Trips API  
-**Pack id:** `api-f2-read-the-request`  
+**Difficulty:** L1 
+**Title:** Build the Trips API 
+**Pack id:** `api-f2-read-the-request` 
 **Focus:** First REST piece — trips only, small codebase
 
 #### SITUATION
@@ -213,9 +212,9 @@ The server is up. Now the frontend needs something to call — start with **trip
 ---
 
 ### Lab api-f3
-**Difficulty:** L1  
-**Title:** Add Stops and Profile  
-**Pack id:** `api-f3-check-ins-and-profile`  
+**Difficulty:** L1 
+**Title:** Add Stops and Profile 
+**Pack id:** `api-f3-check-ins-and-profile` 
 **Focus:** Second REST piece — stops + profile
 
 #### SITUATION
@@ -243,218 +242,169 @@ Trips already work. Add **stops** (one place per trip per date) and a small **pr
 
 ---
 
-### Lab api-01
-**Difficulty:** L1  
-**Title:** Find Why Saved Stops Disappear  
-**Pack id:** `api-01-saved-but-the-ball-is-gone` (repurposed; folds in old api-02)  
-**Focus:** Debugging an API that lies — status codes, headers, content types
-
-#### SITUATION
-You tried the frontend against your API. It said **Saved** five times; two stops never existed. A new trip opened a blank page — no `Location` header. And a shortcut create path let a stop land in a way the route table never allowed.
-
-Every route from the table exists, but a few "quick fixes" left some routes lying. `travelbuddy/clients/website_sim.py` replays that session and prints what the frontend showed next to what the server actually stored.
-
-Define **Content-Type** once: the header saying what format the body is in. The frontend only sends and accepts `application/json`.
-
-#### PLANTED SETUP
-Reference trips+stops API with five planted faults (each independent):
-1. `POST /trips/{id}/stops` swallows a store write error and answers **200** `{"saved": true}`.
-2. An oversized date string crashes the handler → plain-text `Internal Server Error` instead of JSON (should be **422**).
-3. `POST /trips` answers **200** with no `Location`, so the frontend opens `/trips/undefined`.
-4. A `text/plain` body on `POST /trips` is stored as a trip name (should be **415**).
-5. A second create path, `POST /stops` with `trip_id` in the body, isn't in the route table.
-
-#### TASKS
-1. Reproduce the session with the simulator and match each symptom to its route.
-2. Make every failure answer with an honest status code and a JSON body — no **2xx** for work that didn't happen.
-3. Restore the `Location` the frontend needs after creating a trip, and refuse bodies that aren't JSON.
-4. Remove the path that isn't in the route table.
-
-#### GRADING
-- Each fault probed separately (five test cases), plus the trips/stops contract regression.
-- `POST /stops` → **404** or **405** (not a working create).
-- Simulator run ends with stored state == what the frontend showed.
-
-#### LEARNING OBJECTIVES
-- Clients trust the status line; a **200** that didn't save is data loss.
-- Off-contract routes are how invariants get bypassed.
-
----
-
-### Lab api-04
-**Difficulty:** L1  
-**Title:** Give Every Error a Consistent Shape  
-**Pack id:** `api-04-problem-details-everywhere`  
-**Focus:** Problem Details — the Chapter 1 checkpoint
-
-#### SITUATION
-Every failure looks different: ad-hoc `{"error": ...}`, framework validation dumps, plain-text **404**. The frontend cannot parse one shape.
-
-#### PLANTED SETUP
-- Domain and framework errors in several shapes. `clients/error_sim.py` exercises them.
-
-#### TASKS
-1. One Problem Details format: `application/problem+json` with `type`, `title`, `status`, `detail`, `code`.
-2. Convert application errors (stable codes such as `name_empty`, `trip_not_found`).
-3. Convert framework validation / **404** / **405** to the same format.
-4. Keep the HTTP status line aligned with `status` in the body.
-
-#### GRADING
-- Each error class → `problem+json` with expected `code`; success paths unchanged.
-
-#### LEARNING OBJECTIVES
-- Failures should be as predictable as successes. CORS moves to Auth (`api-03`) after login.
-
-Full problem statement: [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md).
-
----
-
 ## Chapter 2 — Local Chaos While Developing
 
-**Shelf blurb.** Same TravelBuddy REST API under development pressure: a seed importer while you scroll, flaky retries, a hammering client (rate limit), two tabs on one trip, and shipping typed fields without breaking old tabs.
+**Shelf blurb.** Extend the TravelBuddy API under real pressure: page a city place catalog, then keep paging stable under change, safe retries, a hammering client (rate limit), concurrent edits, and typed `date_at` without breaking old builds.
 
-Same `travelbuddy/` service and contract as Chapter 1. Every lab plants a client in `travelbuddy/clients/` that reproduces the traffic. Full problem statements: [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md).
+Same `travelbuddy/` service as Chapter 1. Full problem statements: [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md).
 
-### Lab api-06
-**Difficulty:** L2  
-**Title:** Fix the Trip Timeline  
-**Focus:** Cursor pagination, filtering, limits on a stop list that keeps changing
+### Lab api-02
+**Difficulty:** L1
+**Title:** Page the Place Catalog
+**Pack id:** `api-02-page-the-stop-list`
+**Focus:** Offset pagination (`page` + `limit`) on a quiet city place catalog
 
 #### SITUATION
-The trip timeline view shows stops on `trip_timeline`, 20 at a time. While you scroll, a seed importer keeps adding stops: you see some twice and never see others. "Hide visited" shows visited stops anyway. And `?limit=100000` made the server answer with all of it and stall.
+City place catalogs need paging. Implement `GET /cities/{id}/places` with `?page=` and `?limit=` (newest first). The starter returns the whole catalog.
 
 #### PLANTED SETUP
-- `GET /trips/{id}/stops?page=&limit=` uses offset paging, sorted by `created_at` only.
-- `?visited=false` parsed as a truthy string → filter does nothing. `date_before` ignored.
-- No limit cap. `clients/timeline_view.py` scrolls while `clients/seed_importer.py` inserts.
+- Same Chapter 1 tree plus `places.py`: `main.py`, `trips.py`, `stops.py`, `places.py`, `profile.py`, `db.py`, plus `openapi.yaml`.
+- Seed city `city_goa` with many places.
+- `GET /cities/{id}/places` returns `{ "items": [...] }` with no paging.
 
 #### TASKS
-1. Page with an opaque cursor: `{ "items": [...], "next_cursor": ... }`, no `next_cursor` on the last page.
-2. Keep a stable order so inserts during scrolling cause no duplicates and no skips.
-3. Make `visited` and `date_before` filters work together with paging.
-4. Default and cap `limit`; reject bad cursors, bad filters, and a cursor reused with different filters (Problem Details).
+1. Offset paging: `{ "items": [...], "page": ..., "limit": ... }`.
+2. Defaults page 1 / limit 20; cap limit at 100 → **422** `limit_too_large`.
+3. Reject bad page/limit with a JSON error and stable `code`.
 
 #### GRADING
-- Walk all pages under concurrent inserts: union == expected set, no duplicates, no skips. Offset-only solutions fail.
-- Filters correct across page boundaries; combined filters.
-- `limit` above the cap → **422** (`limit_too_large`); garbage cursor → **400** (`cursor_invalid`); cursor from another filter → **400** (`cursor_filter_mismatch`).
+- Page shape; consecutive pages cover the seed without overlap; defaults; limit cap.
+
+#### LEARNING OBJECTIVES
+- Page + limit is skip-*N* / take-window paging — the first cut before cursors.
+
+### Lab api-06
+**Difficulty:** L2 
+**Title:** Keep Place Paging Stable When Places Change 
+**Focus:** Cursor pagination on a place catalog that can change mid-walk (create/delete drift)
+
+#### SITUATION
+Offset `?page=` / `?limit=` from api-02 already works on a quiet catalog; under creates/deletes mid-walk it duplicates or skips. Replace with cursor paging. Wire format: `{created_at}|{id}`.
+
+#### PLANTED SETUP
+- Same Chapter 1 tree plus `places.py`; offset `?page=` / `?limit=` already planted in `places.py`.
+- Seed city `city_goa` with many places.
+- Submit walks pages while creating one place (after page 1) and deleting one (after page 3).
+
+#### TASKS
+1. Cursor paging: `{ "items": [...], "next_cursor": ... }`; omit `next_cursor` on the last page.
+2. Encode `next_cursor` as `{created_at}|{id}`; parse `?cursor=` by splitting on the first `|`.
+3. Keep place — no repeats or gaps when places are created or deleted mid-walk.
+4. Default and cap `limit`; reject a bad cursor with a JSON error and stable `code`.
+
+#### GRADING
+- Walk all pages with a create and a delete mid-walk: every remaining seed place exactly once. Offset-only solutions fail.
+- `limit` above the cap → **422** (`limit_too_large`); garbage cursor → **400** (`cursor_invalid`).
 
 #### LEARNING OBJECTIVES
 - Offset pages drift under writes; a cursor is a sort position, not a row number.
-- Query parameters are part of the contract and need validating like bodies.
-
----
 
 ### Lab api-07
-**Difficulty:** L2  
-**Title:** Stop Flaky Retries From Doubling Stops  
+**Difficulty:** L2 
+**Title:** Make Stop Writes Safe to Retry 
 **Focus:** Safe vs idempotent methods; `Idempotency-Key` on create
 
 #### SITUATION
-On flaky Wi-Fi the frontend retries any request that's slow to answer. Three things went wrong in one afternoon: a stop was created twice; marking a stop visited came back unvisited; deleting a stop showed an error page even though the stop was gone.
-
-Define **safe** (reading changes nothing: `GET`) and **idempotent** (doing it twice ends the same as once: `PUT`, `DELETE`, a `PATCH` that sets a value) once. `POST` is neither — that's why it needs help.
+After cursor paging on the place catalog: stop writes must survive client retries. `GET` is safe; set-state `PATCH` / `DELETE` are idempotent; `POST` create needs `Idempotency-Key` or a retry doubles the stop. Starter: create always inserts, toggle visited flips on retry, second DELETE crashes.
 
 #### PLANTED SETUP
-- `POST /trips/{id}/stops` always inserts.
-- The frontend marks visited with `PATCH /stops/{id}` `{"toggle_visited": true}` — a retry flips it back.
-- `DELETE /stops/{id}` crashes (**500**) when the stop is already gone.
-- `clients/flaky_wifi.py` drops responses and retries; it also fires two identical creates at the same moment.
+- Same tree as api-06: `main.py`, `trips.py`, `stops.py`, `profile.py`, `db.py`, `openapi.yaml`.
+- Create always inserts; PATCH accepts `toggle_visited`; second DELETE crashes.
+- `db.idem_*` helpers available for stored create responses.
 
 #### TASKS
-1. Require an `Idempotency-Key` on stop create; a retry with the same key and body replays the first response without creating anything.
-2. Same key with a different body is a conflict; a request whose twin is still running must not create a second stop.
-3. Make marking visited idempotent — the frontend sends the value it wants, not "flip it".
-4. Give a repeated `DELETE` a defined, non-crashing answer.
+1. `POST /trips/{trip_id}/stops`: require `Idempotency-Key`; same key + body replays first **201**; missing key → **400** `idempotency_key_required`.
+2. `PATCH /stops/{stop_id}`: set-state `visited` (not toggle); reject `toggle_visited` with **422**.
+3. `DELETE /stops/{stop_id}`: second delete when gone → **404**, never 5xx.
 
 #### GRADING
-- Retry storm → exactly one stop row; identical status + body on replay (incl. `Location`).
-- Same key, different body → **409** (`idempotency_key_reused`). Missing key → **400** (`idempotency_key_required`).
-- Two concurrent identical creates → one row; the other replays or gets **409** (`request_in_progress`).
+- Retry → exactly one stop row; identical **201** body on replay (incl. `Location`).
+- Missing key → **400** (`idempotency_key_required`).
 - `PATCH` with `{"visited": true}` twice → visited; `toggle_visited` → **422**.
-- Second `DELETE` → **404** (Problem Details), never 5xx.
-- CORS preflight allows `Idempotency-Key` from the app origin.
+- Second `DELETE` → **404**, never 5xx.
 
 #### LEARNING OBJECTIVES
 - At-least-once clients need idempotent operations; design `PATCH` bodies to set state, not apply a delta.
 - Stored-response replay beats "check if the place exists".
 
-#### THREAD
-Returns in `async-06`, `event-07`.
-
----
-
-### Lab api-05 (pack planned)
-**Difficulty:** L1  
-**Title:** Slow Down the Hammering Client  
-**Pack id:** `api-05-too-many-stops` (not shipped yet)  
+### Lab api-05
+**Difficulty:** L1 
+**Title:** Slow Down the Hammering Client 
+**Pack id:** `api-05-too-many-stops` 
 **Focus:** Rate-limit stop create with **429** + `Retry-After`
 
-See [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md) Chapter 2 for the full problem statement. Shelf shows a placeholder until the pack exists.
+#### SITUATION
+After idempotent creates: many *different* creates can still flood the timeline. Cap POST creates per window; over budget → **429** + `Retry-After`; create nothing; GET unlimited.
 
----
+#### PLANTED SETUP
+- Same tree as api-07; paging + idempotent create already work.
+- `db.rate_check` helpers present; create path does not call them yet.
+
+#### TASKS
+1. `POST /trips/{trip_id}/stops`: after replay, enforce **10** / **60s** via `db.rate_check`.
+2. Over budget → **429** `rate_limited` + `Retry-After`; create nothing.
+3. Do not rate-limit `GET /trips/{trip_id}/stops`.
+
+#### GRADING
+- 10 creates succeed; 11th → **429** with `Retry-After` and `code` `rate_limited`.
+- Stop count matches 10 new rows.
+- Burst of GET stays **200**.
+
+#### LEARNING OBJECTIVES
+- **429** + `Retry-After` is actionable; rate limits protect write paths without blocking reads.
 
 ### Lab api-08
-**Difficulty:** L2  
-**Title:** Two Tabs Editing One Trip  
+**Difficulty:** L2 
+**Title:** Add ETags for Concurrent Edits 
 **Focus:** ETags for lost updates (`If-Match` → 412) and cheap polling (`If-None-Match` → 304)
 
 #### SITUATION
-Two tabs both opened "Goa week". One renamed it; the other changed the description a minute later from a stale tab — the rename vanished. Meanwhile, every open tab re-downloads the whole stop list every 5 seconds, even when nothing changed, and the server is mostly busy sending the same bytes.
-
-Define **ETag** once: a version tag for one representation of a resource; the client sends it back to say "only if it's still this version".
+After rate limits: two tabs on the same trip. Without ETag, a stale rename overwrites a newer one; with ETag, the stale write gets **412**. Unchanged stop-list polls return **304**.
 
 #### PLANTED SETUP
-- No ETags. `PATCH /trips/{id}` and `PATCH /stops/{id}` always overwrite.
-- `clients/two_tabs.py` (stale writer) and `clients/poller.py` (5-second polling, counts bytes).
+- Modular `db.py` / `trips.py` / `stops.py` / `profile.py` (no `store.py`).
+- Rows carry `version`; stop writes bump the parent trip version. No ETag headers yet.
 
 #### TASKS
-1. Send an `ETag` on trip and stop reads and on successful writes.
-2. Refuse writes that don't say which version they're based on, and writes based on an old version, without changing anything.
-3. Answer a poll for an unchanged stop list with no body; any change to a stop on the trip must change the trip's tag.
-4. Let the frontend's JavaScript read the tag.
+1. `GET /trips/{trip_id}` → `ETag` from trip version.
+2. `PATCH /trips/{trip_id}`: missing `If-Match` → **428**; stale → **412** `version_mismatch`; success → new `ETag`.
+3. `GET /trips/{trip_id}/stops`: `If-None-Match` same as trip tag → **304**; else **200** + `ETag`.
 
 #### GRADING
-- Two-writer probe: exactly one write lands; the stale one gets **412** (`version_mismatch`), stored state unchanged.
-- Missing `If-Match` on `PATCH`/`DELETE` → **428**.
-- `If-None-Match` with current tag on `GET /trips/{id}/stops` → **304** empty body; after a stop edit → **200** with a new tag.
-- `Access-Control-Expose-Headers` includes `ETag`; preflight allows `If-Match` / `If-None-Match`.
+- GET trip returns an `ETag`.
+- Stale `If-Match` → **412**; missing → **428**.
+- `If-None-Match` with current stop-list tag → **304**.
 
 #### LEARNING OBJECTIVES
 - Optimistic concurrency over HTTP; one ETag idea solves lost updates and polling cost.
 - A collection's version depends on its members.
 
-#### THREAD
-Returns in Databases concurrency labs (row locks / version column).
-
 ---
 
 ### Lab api-09
-**Difficulty:** L2–L3  
-**Title:** Ship v2 Without Breaking Old Tabs  
+**Difficulty:** L2–L3 
+**Title:** Ship v2 Without Breaking Old Tabs 
 **Focus:** Versioning + deprecation — the chapter checkpoint
 
 #### SITUATION
-Stops store `when` as free text (`"tomorrow morning"`), so the timeline can't sort or compare them. The new frontend wants `date_at` as an ISO-8601 timestamp. But old builds keep calling the unversioned routes and keep sending `"tomorrow morning"`.
-
-Plan: `/v2/...` speaks `date_at`; `/v1/...` and the old unversioned routes keep speaking `when`, warn that they're going away, and read and write the **same** stops.
+Old tab writes `"when": "tomorrow 5pm"`; new `/v2` tab must see the same stop as typed `date_at`. Ship `/v2` with `date_at`; keep `/v1` and unversioned on `when` with deprecation headers; one store; keep paging, idempotent create, and ETags.
 
 #### PLANTED SETUP
-- Unversioned routes only, string `when` column.
-- A planted phrase parser in `travelbuddy/when.py` (`"tomorrow morning"` → timestamp).
-- `clients/old_tab.py` and `clients/new_site.py` work the same trip at the same time.
+- Chapter 1 tree (`main` / `trips` / `stops` / `profile` / `db`) with paging, idempotent create, and ETags already working on unversioned routes.
+- Free-text `when` via `travelbuddy/when.py`; no `/v1` or `/v2` yet.
+- Submit hits the same trip with old and new clients together.
 
 #### TASKS
-1. Serve `/v2/...` with `date_at` (ISO-8601 with offset) and no free-text when field.
-2. Keep `/v1/...` and the unversioned routes working with `when`, marked deprecated with a sunset date and a link to the migration note.
-3. Store one value: a v1 write shows up correctly in v2 and the other way round; an unparseable v1 `when` is a field error.
-4. Keep paging, idempotency, ETags, CORS, and Problem Details working on both versions; unknown versions are not found.
+1. `/v2/...` with `date_at` (ISO-8601 with offset); no free-text `when`.
+2. `/v1/...` and unversioned keep `when`, with deprecation headers and a migration link.
+3. One stored value; cross-version round trip; unparseable v1 `when` → field error.
+4. Cursor paging, idempotent create, and ETags still work on both versions; unknown versions are not found.
 
 #### GRADING
 - v1/unversioned responses carry `Deprecation`, `Sunset`, `Link`; v2 doesn't.
-- Cross-version round trip in both directions on the same stop.
-- `"next blue moon"` in v1 → **422** (`when_unparseable`). `/v3/trips` → **404** Problem Details.
-- Chapter regression on `/v2`: cursor walk, idempotent create replay, stale `If-Match` → **412**, preflight from app origin. ETags are per representation (v1 and v2 tags may differ).
+- Cross-version round trip both ways on the same stop.
+- `"next blue moon"` in v1 → **422** (`when_unparseable`). `/v3/trips` → **404**.
+- Chapter regression on `/v2`: cursor walk, idempotent create replay, stale `If-Match` → **412**. ETags are per representation.
 
 #### LEARNING OBJECTIVES
 - Additive versioning and honest deprecation; old clients are a fact, not a bug.
@@ -469,17 +419,17 @@ Plan: `/v2/...` speaks `date_at`; `/v1/...` and the old unversioned routes keep 
 Still one `travelbuddy/` process. **SSE** only (not WebSocket for the grade path).
 
 ### Lab api-13
-**Difficulty:** L1  
-**Title:** Update the Other Tab Without Refresh  
-**Pack id:** `api-13-live-score-without-refresh`  
+**Difficulty:** L1 
+**Title:** Update the Other Tab Without Refresh 
+**Pack id:** `api-13-live-score-without-refresh` 
 **Focus:** SSE push per trip
 
 #### SITUATION
-Two tabs on the same trip. You add a stop in one; the other stays stale until refresh. Polling `GET /trips/{id}/stops` every second is getting loud. Push changes over **SSE** instead.
+After Chapter 2 chaos hardening, the other tab still polls. Tab A adds Calangute; Tab B stays stale until refresh. Push over **SSE** instead.
 
 #### PLANTED SETUP
-- Stub stream route. `clients/trip_simulator.py` creates/updates stops.
-- Polling may still exist; grade path uses the stream.
+- Chapter 1 tree with paging / idempotent create / ETags. `stream.py` accepts subscribers; create/update do not publish yet.
+- Submit creates/updates stops while a subscriber listens.
 
 #### TASKS
 1. Connect a stream scoped to one trip.
@@ -488,22 +438,22 @@ Two tabs on the same trip. You add a stop in one; the other stays stale until re
 4. Stream works without polling.
 
 #### GRADING
-- Subscriber receives events as the simulator writes.
+- Subscriber receives events as Submit writes.
 - Wrong trip id fails cleanly.
 
 ---
 
 ### Lab api-14
-**Difficulty:** L2  
-**Title:** Resume the Stream After a Drop  
-**Pack id:** `api-14-fans-on-the-metro`  
+**Difficulty:** L2 
+**Title:** Resume the Stream After a Drop 
+**Pack id:** `api-14-fans-on-the-metro` 
 **Focus:** Heartbeats, reconnect, resume
 
 #### SITUATION
-The stream works until the tab drops. On reconnect it either shows nothing or replays the whole trip. Resume **forward only** from the last event id; send heartbeats so half-dead tabs notice.
+Stream works until the tab drops. Example: last seen id `7`, then Anjuna and Vagator were added offline — resume after `7` only. Heartbeats + forward-only resume; no full-trip replay.
 
 #### PLANTED SETUP
-- Stream from api-13. `clients/metro_tab.py` drops, then reconnects with `Last-Event-ID` / `?after=`.
+- Working SSE publish from api-13 on the Chapter 1 tree. Missing: event ids, heartbeats, `Last-Event-ID` / `?after=` catch-up.
 
 #### TASKS
 1. Periodic heartbeats.
@@ -538,9 +488,9 @@ Packs: `api-16`…`api-19` planned; `api-03` (CORS after login) is on the shelf.
 **Shelf blurb.** A friend is wiring a small mobile client to your API. Their checklist is the grade.
 
 ### Lab api-15
-**Difficulty:** L2  
-**Title:** Capstone: Pass the Friend App Checklist  
-**Pack id:** `api-15-fantasyxi-api-review`  
+**Difficulty:** L2 
+**Title:** Capstone: Pass the Friend App Checklist 
+**Pack id:** `api-15-fantasyxi-api-review` 
 **Focus:** Integration checklist across Ch1–3 (Auth when shipped)
 
 #### SITUATION
@@ -564,9 +514,9 @@ Checklist covering Ch1–2 REST contracts + light SSE smoke. Regressions planted
 Optional shapes on a **toy slice** beside REST — not a rewrite of TravelBuddy. Kept off the shelf until Auth + main REST path are solid.
 
 ### Lab api-10
-**Difficulty:** L1  
-**Title:** Try gRPC for Trip Notes  
-**Pack id:** `api-10-grpc-playing-xi`  
+**Difficulty:** L1 
+**Title:** Try gRPC for Trip Notes 
+**Pack id:** `api-10-grpc-playing-xi` 
 **Focus:** Proto + unary RPC on a toy notes service
 
 #### SITUATION
@@ -586,9 +536,9 @@ Trip **notes** are a chatty toy slice. Split them into `notes/` and call `GetNot
 ---
 
 ### Lab api-11
-**Difficulty:** L2  
-**Title:** Keep the Trip Notes Call Fast  
-**Pack id:** `api-11-slow-service-hangs-scorecard`  
+**Difficulty:** L2 
+**Title:** Keep the Trip Notes Call Fast 
+**Pack id:** `api-11-slow-service-hangs-scorecard` 
 **Focus:** Deadlines and safe retries
 
 #### SITUATION
@@ -605,9 +555,9 @@ Slow `notes/` hangs every trip screen that loads notes. Add a client deadline; r
 ---
 
 ### Lab api-12
-**Difficulty:** L2  
-**Title:** Query Trips with GraphQL  
-**Pack id:** `api-12-evolve-the-proto-safely`  
+**Difficulty:** L2 
+**Title:** Query Trips with GraphQL 
+**Pack id:** `api-12-evolve-the-proto-safely` 
 **Focus:** Toy GraphQL nested query beside REST
 
 #### SITUATION
@@ -633,7 +583,7 @@ Same data, different shape: `POST /graphql` answers `trip(id) { name stops { pla
 Mirror Git lab voice (see `.cursor/rules/git-lab-situations.mdc` and `.cursor/rules/http-lab-situations.mdc`), adapted for TravelBuddy:
 
 - **SITUATION** then **YOUR TASK** — no command spoilers in tasks.
-- No roommate/classmate cast — tell from **your** seat. Client is the **frontend**. Capstone may name a **friend app** / **mobile client** as the integrating party.
+- Tell from **your** seat. Chapter 2: implement-with-rules (stubs), not UI bug hunts. Client is the **frontend**. Capstone may name a **friend app** / **mobile client**.
 - Backtick paths, headers, trip/stop ids; bold sparingly for product emphasis.
 - Overview/brief align with Situation in one or two sentences.
 - Hints may name tools (`curl`, `grpcurl`, header names); tasks state outcomes.
@@ -641,21 +591,19 @@ Mirror Git lab voice (see `.cursor/rules/git-lab-situations.mdc` and `.cursor/ru
 
 ### Suggested pack ids
 
-Existing file ids are reused; only titles and content change. `api-02` was folded into honesty. `api-04` is Problem Details (Ch1). `api-05` (rate limit) is planned for Ch2. `api-f3` is stops + profile.
+Existing file ids are reused; only titles and content change. `api-01` (honesty) and `api-04` (Problem Details) are off the shelf. `api-05` (rate limit) ships in Ch2 after retries. `api-f3` closes Chapter 1 (stops + profile).
 
 | Ch | Lab | Pack id slug (current file) | Target title |
 | --- | --- | --- | --- |
 | 1 | api-00 | `api-00-say-it-in-http` | Talk to a Server by Hand |
 | 1 | api-f1 | `api-f1-is-anyone-listening` | Start the TravelBuddy Server |
-| 1 | contract | `api-f1-design-the-contract` | Design the TravelBuddy API Contract |
 | 1 | api-f2 | `api-f2-read-the-request` | Build the Trips API |
 | 1 | api-f3 | `api-f3-check-ins-and-profile` | Add Stops and Profile |
-| 1 | api-01 | `api-01-saved-but-the-ball-is-gone` | Find Why Saved Stops Disappear |
-| 1 | api-04 | `api-04-problem-details-everywhere` | Give Every Error a Consistent Shape |
-| 2 | api-06 | `api-06-paging-fixtures-that-keep-changing` | Fix the Trip Timeline |
-| 2 | api-07 | `api-07-the-four-counted-twice` | Stop Flaky Retries From Doubling Stops |
-| 2 | api-05 | `api-05-too-many-stops` (planned) | Slow Down the Hammering Client |
-| 2 | api-08 | `api-08-two-organisers-one-fixture` | Two Tabs Editing One Trip |
+| 2 | api-02 | `api-02-page-the-stop-list` | Page the Place Catalog |
+| 2 | api-06 | `api-06-paging-fixtures-that-keep-changing` | Keep Place Paging Stable When Places Change |
+| 2 | api-07 | `api-07-the-four-counted-twice` | Make Stop Writes Safe to Retry |
+| 2 | api-05 | `api-05-too-many-stops` | Slow Down the Hammering Client |
+| 2 | api-08 | `api-08-two-organisers-one-fixture` | Add ETags for Concurrent Edits |
 | 2 | api-09 | `api-09-overs-is-not-a-number` | Ship v2 Without Breaking Old Tabs |
 | 3 | api-13 | `api-13-live-score-without-refresh` | Update the Other Tab Without Refresh |
 | 3 | api-14 | `api-14-fans-on-the-metro` | Resume the Stream After a Drop |
@@ -678,6 +626,7 @@ Existing file ids are reused; only titles and content change. `api-02` was folde
 - [x] Chapter map: HTTP→REST → chaos → SSE → Auth → friend-app checklist (Explore off shelf)
 - [x] Pack titles + descriptions rewritten for shipped Ch1–3 + capstone + `api-03` Auth wording
 - [x] Multi-fault starters + planted clients for shipped chaos / SSE labs (`travelbuddy/` in-memory store)
-- [ ] `api-05` rate-limit pack + Auth packs (`api-16`…`api-19`) built
+- [x] `api-05` rate-limit pack built
+- [ ] Auth packs (`api-16`…`api-19`) built
 - [ ] Graders tightened beyond smoke/contract checks (esp. api-08 ETag, api-09 versioning, api-13…15 full probes)
 - [ ] Optional blogs (HTTP status, idempotency, cursors, realtime)

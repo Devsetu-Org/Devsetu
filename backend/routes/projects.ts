@@ -14,6 +14,28 @@ function ownerId(req: ExpressRequest): string {
   return sanitizeOwner(user?.sub || user?.userId || user?.id || '');
 }
 
+async function assertProjectRun(req: ExpressRequest, persistId: string): Promise<void> {
+  const { PILOT_LABS_ADMIN_ONLY, PILOT_LABS_MESSAGE, viewerIsAdmin, isPilot } = require('../billing/labAccess');
+  const { isPilotMinor, loadPilotAccess } = require('../billing/pilotAccess');
+  await loadPilotAccess();
+  if (viewerIsAdmin(req.user)) return;
+  const pilot = await isPilot(req.user);
+  const minorId = persistId.startsWith('minor.') ? persistId.split('.')[1] : '';
+  if (pilot) {
+    if (isPilotMinor(minorId)) return;
+    const err = new Error('This project is not open for the pilot.') as Error & { status?: number; code?: string };
+    err.status = 403;
+    err.code = 'ACCESS_LOCKED';
+    throw err;
+  }
+  if (PILOT_LABS_ADMIN_ONLY) {
+    const err = new Error(PILOT_LABS_MESSAGE) as Error & { status?: number; code?: string };
+    err.status = 403;
+    err.code = 'ACCESS_LOCKED';
+    throw err;
+  }
+}
+
 function sendErr(res: ExpressResponse, err: unknown): void {
   const e = err as { status?: number; code?: string; message?: string };
   res.status(e.status || 500).json({
@@ -44,6 +66,7 @@ router.post(
       const commands = Array.isArray(body.commands)
         ? body.commands.map((c) => String(c))
         : [];
+      await assertProjectRun(req, String(body.persistId || ''));
       const result = projectsRun.startRun({
         userId: ownerId(req),
         persistId: String(body.persistId || ''),

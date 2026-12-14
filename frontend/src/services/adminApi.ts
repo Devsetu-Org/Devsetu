@@ -3,12 +3,6 @@ import { getAuthHeader } from './authApi';
 import type { UserRecord } from '../types/domain';
 import type { UserRole } from '../constants/roles';
 
-export interface AdminSettings {
-  sparkJobWatcherEnabled: boolean;
-  clusterSynced: boolean;
-  registrationOpen: boolean;
-}
-
 export type AdminUserStatus = 'pending' | 'active' | 'rejected';
 
 export interface AdminUser extends UserRecord {
@@ -50,19 +44,64 @@ export interface ApproveUserInput {
   reviewTracks?: string[];
 }
 
-export async function fetchAdminSettings(): Promise<AdminSettings> {
-  const { data } = await axios.get('/api/admin/settings', { headers: getAuthHeader() });
-  return data as AdminSettings;
+export interface PilotAccessConfig {
+  labCategories: string[];
+  minorIds: string[];
+  updatedAt: number;
 }
 
-export async function saveAdminSettings(patch: {
-  sparkJobWatcherEnabled?: boolean;
-  registrationOpen?: boolean;
-}): Promise<AdminSettings> {
-  const { data } = await axios.put('/api/admin/settings', patch, {
+export async function fetchPilotAccess(): Promise<PilotAccessConfig> {
+  const { data } = await axios.get('/api/admin/pilot-access', { headers: getAuthHeader() });
+  return data as PilotAccessConfig;
+}
+
+export async function savePilotAccess(body: {
+  labCategories: string[];
+  minorIds: string[];
+}): Promise<PilotAccessConfig> {
+  const { data } = await axios.put('/api/admin/pilot-access', body, {
     headers: getAuthHeader(),
   });
-  return data as AdminSettings;
+  return data as PilotAccessConfig;
+}
+
+export interface PilotMember {
+  email: string;
+  addedAt: number;
+  userId: string | null;
+  name: string | null;
+  status: string | null;
+  role: string | null;
+}
+
+export interface PilotMemberAddResult {
+  added: string[];
+  already: string[];
+  invalid: string[];
+  promoted: string[];
+  members: PilotMember[];
+}
+
+export async function fetchPilotMembers(): Promise<PilotMember[]> {
+  const { data } = await axios.get('/api/admin/pilot-members', { headers: getAuthHeader() });
+  return (data as { members: PilotMember[] }).members;
+}
+
+export async function addPilotMembers(emails: string): Promise<PilotMemberAddResult> {
+  const { data } = await axios.post(
+    '/api/admin/pilot-members',
+    { emails },
+    { headers: getAuthHeader() },
+  );
+  return data as PilotMemberAddResult;
+}
+
+export async function removePilotMember(email: string): Promise<PilotMember[]> {
+  const { data } = await axios.delete('/api/admin/pilot-members', {
+    headers: getAuthHeader(),
+    data: { email },
+  });
+  return (data as { members: PilotMember[] }).members;
 }
 
 export async function fetchAdminOverview(tzOffsetMin: number): Promise<AdminOverview> {

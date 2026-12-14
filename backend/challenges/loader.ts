@@ -252,7 +252,7 @@ function normalizeTokens(raw: unknown, fallback = 10): number {
 
 async function setVisibleTo(
   challengeId: string,
-  visibleTo: 'admin' | 'users' | 'reviewers',
+  visibleTo: 'admin' | 'users' | 'pilots',
   visibilityNotes?: string | null,
   tokens?: number | null,
 ): Promise<ChallengeFull | null> {

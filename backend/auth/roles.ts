@@ -2,52 +2,25 @@
 
 /** Platform roles — assigned by admin on approval or later. */
 
-export type UserRole = 'admin' | 'reviewer' | 'learner';
+export type UserRole = 'admin' | 'pilot' | 'learner';
 
-export const USER_ROLES: UserRole[] = ['admin', 'reviewer', 'learner'];
-
-/**
- * Play hub tracks a reviewer may be scoped to (PLAY_DOMAINS ids).
- * Keep in sync with frontend `REVIEW_TRACKS` / `playCatalog.PLAY_DOMAINS`.
- */
-export const REVIEW_TRACK_IDS = [
-  'data-engineer',
-  'software-engineer',
-  'devops-engineer',
-  'platforms-engineer',
-  'distributed-systems-engineer',
-] as const;
-
-export type ReviewTrackId = (typeof REVIEW_TRACK_IDS)[number];
+export const USER_ROLES: UserRole[] = ['admin', 'pilot', 'learner'];
 
 const ROLE_SET = new Set<string>(USER_ROLES);
-const TRACK_SET = new Set<string>(REVIEW_TRACK_IDS);
 
 export function isUserRole(value: unknown): value is UserRole {
   return typeof value === 'string' && ROLE_SET.has(value);
 }
 
 export function parseUserRole(value: unknown, fallback: UserRole = 'learner'): UserRole {
+  // The reviewer role is gone. Old rows and tokens fall back to learner.
+  if (value === 'reviewer') return fallback;
   return isUserRole(value) ? value : fallback;
 }
 
-export function normalizeReviewTracks(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const item of raw) {
-    const id = String(item || '').trim();
-    if (!id || !TRACK_SET.has(id) || seen.has(id)) continue;
-    seen.add(id);
-    out.push(id);
-  }
-  return out;
-}
-
-/** Review tracks only apply to reviewers; other roles store []. */
-export function reviewTracksForRole(role: UserRole, tracks: unknown): string[] {
-  if (role !== 'reviewer') return [];
-  return normalizeReviewTracks(tracks);
+/** Track scoping belonged to the deleted reviewer role. Always store []. */
+export function reviewTracksForRole(_role: UserRole, _tracks: unknown): string[] {
+  return [];
 }
 
 export function roleImpliesAdmin(role: UserRole): boolean {
@@ -56,10 +29,8 @@ export function roleImpliesAdmin(role: UserRole): boolean {
 
 module.exports = {
   USER_ROLES,
-  REVIEW_TRACK_IDS,
   isUserRole,
   parseUserRole,
-  normalizeReviewTracks,
   reviewTracksForRole,
   roleImpliesAdmin,
 };

@@ -16,7 +16,7 @@ const {
 const BCRYPT_ROUNDS = 10;
 
 export type UserStatus = 'pending' | 'active' | 'rejected';
-export type UserRole = 'admin' | 'reviewer' | 'learner';
+export type UserRole = 'admin' | 'pilot' | 'learner';
 
 export interface AuthUser extends UserRecord {
   status: UserStatus;

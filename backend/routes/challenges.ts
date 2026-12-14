@@ -29,7 +29,7 @@ const {
   listSolutionViews,
 } = require('../challenges/solutionViews');
 const { canViewChallenge } = require('../challenges/access');
-const { unlockedTracks, isLabLocked, assertLabUnlocked, paidTrackOf } = require('../billing/labAccess');
+const { unlockedTracks, isLabLocked, assertLabUnlocked, paidTrackOf, isPilot } = require('../billing/labAccess');
 const { isClusterLabType } = require('../challenges/labTypes');
 const { catalogSettingsLocked, writePackSettings } = require('../challenges/catalogSettings');
 const reviewStore = require('../challenges/reviewStore');
@@ -38,6 +38,22 @@ const k8sGrade = require('../workspace/k8sGrade');
 const codeLabJobs = require('../workspace/codeLabJobs');
 
 const router = express.Router();
+const { loadPilotAccess } = require('../billing/pilotAccess');
+
+router.use(async (_req: ExpressRequest, _res: ExpressResponse, next: ExpressNextFunction) => {
+  try {
+    await loadPilotAccess();
+    next();
+  } catch (e) {
+    next(e);
+  }
+});
+
+async function asViewer(req: ExpressRequest) {
+  const pilot = await isPilot(req.user);
+  if (pilot && req.user) return { ...req.user, role: 'pilot' as const };
+  return req.user;
+}
 
 function tokensOf(c: { tokens?: unknown }): number {
   return typeof c.tokens === 'number' && Number.isFinite(c.tokens) ? c.tokens : 10;
@@ -75,21 +91,24 @@ router.get('/', optionalAuth, async (req: ExpressRequest, res: ExpressResponse, 
     const userId = (req.user as { sub?: string; id?: string } | undefined)?.sub
       || (req.user as { sub?: string; id?: string } | undefined)?.id
       || null;
-    const [solveTimes, solutionViews, submitterCounts, unlocked] = await Promise.all([
+    const [solveTimes, solutionViews, submitterCounts, unlocked, pilot] = await Promise.all([
       listFirstSolveTimes(userId),
       listSolutionViews(userId),
       countSubmittersByChallenge(),
       unlockedTracks(req.user),
+      isPilot(req.user),
     ]);
+    const viewer = pilot && req.user ? { ...req.user, role: 'pilot' as const } : req.user;
+    const admin = isAdminUser(req.user);
     const challenges = loader
       .listPublicChallenges()
-      .filter((c: { visibleTo?: string }) => canViewChallenge(req.user, c.visibleTo))
+      .filter((c: { visibleTo?: string; category?: string }) => canViewChallenge(viewer, c))
       .map((c: { id: string; category?: string; tokens?: number; problemStatement?: unknown }) => {
         const solvedAt = solveTimes.get(c.id) ?? null;
         const viewedAt = solutionViews.get(c.id) ?? null;
         return {
           ...c,
-          locked: isLabLocked(c, unlocked, isAdminUser(req.user)),
+          locked: isLabLocked(c, unlocked, { admin, pilot }),
           paidTrack: paidTrackOf(c),
           solved: solvedAt != null,
           earnedTokens: earnedTokens(tokensOf(c), solvedAt, viewedAt),
@@ -116,7 +135,7 @@ router.get('/:id', requireInterviewer, async (req: ExpressRequest, res: ExpressR
     // Existence / thin catalog from Postgres; open body from MinIO when contentSource=minio.
     const c = loader.getPublicChallenge(req.params.id);
     if (!c) return res.status(404).json({ error: 'challenge not found' });
-    if (!canViewChallenge(req.user, (c as { visibleTo?: string }).visibleTo)) {
+    if (!canViewChallenge(await asViewer(req), c)) {
       return res.status(403).json({ error: 'This lab is not available for your role' });
     }
     try {
@@ -158,9 +177,10 @@ router.put(
         tokens?: unknown;
         bounty?: unknown;
       }) || {};
-      const visibleTo = String(body.visibleTo || '').trim().toLowerCase();
-      if (visibleTo !== 'admin' && visibleTo !== 'users' && visibleTo !== 'reviewers') {
-        return res.status(400).json({ error: 'visibleTo must be admin, reviewers, or users' });
+      let visibleTo = String(body.visibleTo || '').trim().toLowerCase();
+      if (visibleTo === 'reviewers') visibleTo = 'pilots';
+      if (visibleTo !== 'admin' && visibleTo !== 'users' && visibleTo !== 'pilots') {
+        return res.status(400).json({ error: 'visibleTo must be admin, pilots, or users' });
       }
 
       const notes =
@@ -557,7 +577,7 @@ router.get(
 router.post('/:id/grade-investigation', requireInterviewer, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
   try {
     const c = loader.getChallenge(req.params.id);
-    if (!c || !canViewChallenge(req.user, (c as { visibleTo?: string }).visibleTo)) {
+    if (!c || !canViewChallenge(await asViewer(req), c)) {
       return res.status(404).json({ error: 'challenge not found' });
     }
     await assertLabUnlocked(req.user, c as { id: string; category?: string | null });
@@ -594,7 +614,7 @@ router.post('/:id/grade-investigation', requireInterviewer, async (req: ExpressR
 router.get('/:id/submissions', requireInterviewer, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
   try {
     const c = loader.getPublicChallenge(req.params.id);
-    if (!c || !canViewChallenge(req.user, (c as { visibleTo?: string }).visibleTo)) {
+    if (!c || !canViewChallenge(await asViewer(req), c)) {
       return res.status(404).json({ error: 'challenge not found' });
     }
     const userId = requestUserId(req);
@@ -612,7 +632,7 @@ router.get('/:id/submissions', requireInterviewer, async (req: ExpressRequest, r
 router.get('/:id/solution-status', requireInterviewer, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
   try {
     const c = loader.getPublicChallenge(req.params.id);
-    if (!c || !canViewChallenge(req.user, c.visibleTo)) return res.status(404).json({ error: 'challenge not found' });
+    if (!c || !canViewChallenge(await asViewer(req), c)) return res.status(404).json({ error: 'challenge not found' });
     res.json(await solutionStatus(req, c));
   } catch (e) {
     next(e);
@@ -623,7 +643,7 @@ router.get('/:id/solution-status', requireInterviewer, async (req: ExpressReques
 router.post('/:id/solution-view', requireInterviewer, async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
   try {
     const c = loader.getPublicChallenge(req.params.id);
-    if (!c || !canViewChallenge(req.user, c.visibleTo)) return res.status(404).json({ error: 'challenge not found' });
+    if (!c || !canViewChallenge(await asViewer(req), c)) return res.status(404).json({ error: 'challenge not found' });
     await recordSolutionView(requestUserId(req), c.id);
     res.json(await solutionStatus(req, c));
   } catch (e) {
