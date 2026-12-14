@@ -219,6 +219,7 @@ const CODE_LAB_BOOT_PHASES = [
   'Starting the language server',
   'Opening the editor',
 ] as const;
+const COLD_START_NOTE = 'Cold start of VMs might take 1–2 min';
 
 type CodeLabBootStepState = 'done' | 'current' | 'upcoming' | 'skipped' | 'failed';
 
@@ -281,6 +282,9 @@ function CodeLabBootLog({
               <span>
                 {step}
                 {state === 'skipped' ? <em className="k8s-lab-boot-skip">Skipped</em> : null}
+                {step === 'Starting the language server' && !skipped ? (
+                  <em className="k8s-lab-boot-aside">{COLD_START_NOTE}</em>
+                ) : null}
               </span>
             </li>
           );

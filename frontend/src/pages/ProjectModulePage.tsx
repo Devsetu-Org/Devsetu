@@ -33,6 +33,7 @@ import {
   upsertRunHistory,
   type ProjectRunHistoryEntry,
 } from '../utils/projectRunHistory';
+import { useRegisterPlayChrome } from '../context/PlayChromeContext';
 import { readMigrating, removeMigrating, writeMigrating } from '../utils/storageMigrate';
 import { countDone, readSavedFiles, taskDone, workspaceFilesKeys } from '../utils/workspaceFiles';
 
@@ -73,6 +74,7 @@ function clampBriefWidth(width: number, shellWidth: number): number {
 }
 
 const PROJECT_BOOT_STEPS = ['Starting the language server', 'Opening the editor'] as const;
+const COLD_START_NOTE = 'Cold start of VMs might take 1–2 min';
 
 type ProjectBootPhase = 'hold' | 'lsp' | 'editor' | 'ready' | 'failed';
 
@@ -143,7 +145,10 @@ function ProjectLanguageServerBoot({
                     return (
                       <li key={step} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
                         <ProjectBootMark state={state} />
-                        <span>{step}</span>
+                        <span>
+                          {step}
+                          {index === 0 ? <em className="k8s-lab-boot-aside">{COLD_START_NOTE}</em> : null}
+                        </span>
                       </li>
                     );
                   })}
@@ -802,7 +807,7 @@ interface ModuleWorkspaceProps {
   content: ProjectModuleContent;
   trail?: Array<{ to: string; label: string }>;
   title?: string;
-  /** Rendered at the right end of the breadcrumb row. */
+  /** Rendered after the path on the title bar. */
   crumbAction?: ReactNode;
   /** Chapters this one builds on, oldest first. Their files carry forward. */
   earlierChapters?: EarlierChapter[];
@@ -837,6 +842,32 @@ export function ModuleWorkspace({
   // Callers build this list on every render; only persistId and content key a reset.
   const earlierRef = useRef(earlierChapters);
   earlierRef.current = earlierChapters;
+  const trailKey = trail?.map((step) => `${step.to}\0${step.label}`).join('\n') ?? '';
+  const headerPath = useMemo(() => {
+    if (!trail || trail.length === 0) return null;
+    return (
+      <p className="play-papers-crumb topbar-path">
+        <span className="topbar-path-steps">
+          {trail.map((step, index) => (
+            <span key={step.to}>
+              {index > 0 && <span aria-hidden> / </span>}
+              <Link to={step.to}>{step.label}</Link>
+            </span>
+          ))}
+          {title && (
+            <>
+              <span aria-hidden> / </span>
+              <span>{title}</span>
+            </>
+          )}
+        </span>
+        {crumbAction ? <span className="topbar-path-action">{crumbAction}</span> : null}
+      </p>
+    );
+    // trailKey is the content of trail; the array identity changes every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trailKey, title, crumbAction]);
+  useRegisterPlayChrome({ leading: headerPath }, [headerPath]);
   const historyScope = runScopeId || persistId;
   const [boot] = useState(() => startState(persistId, content, earlierChapters));
   const [files, setFiles] = useState<Record<string, string>>(boot.files);
@@ -883,23 +914,42 @@ export function ModuleWorkspace({
   const filesRef = useRef(files);
   filesRef.current = files;
   const bootToken = useRef(0);
+  const bootInFlight = useRef(false);
+  const lspPodReadyRef = useRef(false);
+  const lspConnRef = useRef<'idle' | 'connecting' | 'ready' | 'error'>('idle');
+  const connWaiters = useRef<Array<(ok: boolean) => void>>([]);
   const lspSyncTimerRef = useRef<number | null>(null);
   const bootKey = `${persistId}:${languageServer ? 'lsp' : 'off'}`;
   const [bootKeySeen, setBootKeySeen] = useState(bootKey);
   if (bootKeySeen !== bootKey) {
     bootToken.current += 1;
+    bootInFlight.current = false;
     setBootKeySeen(bootKey);
     setWorkspaceBoot(languageServer ? 'hold' : 'ready');
     setLspPodReady(false);
     setBootError(null);
   }
 
-  const lspLive = languageServer && workspaceBoot === 'ready' && lspPodReady;
+  // Pod is up. The editor stays hidden until the client handshake finishes.
+  lspPodReadyRef.current = lspPodReady;
+  const lspClientOn = languageServer && lspPodReady;
   const { bindEditor, notifyFileChange } = useCodeLabZubanLsp({
     challengeId: persistId,
-    enabled: lspLive,
+    enabled: lspClientOn,
     files,
     activePath: activeEditorPath || focusFile,
+    onState: (state, detail) => {
+      lspConnRef.current = state;
+      if (state !== 'ready' && state !== 'error') return;
+      const ok = state === 'ready';
+      const waiters = connWaiters.current.splice(0);
+      waiters.forEach((resolve) => resolve(ok));
+      if (!ok && lspPodReadyRef.current) {
+        setLspPodReady(false);
+        setBootError(detail || 'Language server disconnected. Retry to open this chapter.');
+        setWorkspaceBoot('failed');
+      }
+    },
   });
 
   const viewingRun = runHistory.find((r) => r.id === viewingRunId) ?? runHistory[0] ?? null;
@@ -966,7 +1016,7 @@ export function ModuleWorkspace({
   }, [persistId, languageServer]);
 
   useEffect(() => {
-    if (!lspLive) return undefined;
+    if (!lspClientOn || workspaceBoot !== 'ready') return undefined;
     if (lspSyncTimerRef.current != null) window.clearTimeout(lspSyncTimerRef.current);
     lspSyncTimerRef.current = window.setTimeout(() => {
       void syncCodeLabLsp({ challengeId: persistId, files: filesRef.current }).catch(() => undefined);
@@ -974,12 +1024,15 @@ export function ModuleWorkspace({
     return () => {
       if (lspSyncTimerRef.current != null) window.clearTimeout(lspSyncTimerRef.current);
     };
-  }, [lspLive, persistId, files]);
+  }, [lspClientOn, workspaceBoot, persistId, files]);
 
   const startWorkspace = useCallback(async (): Promise<void> => {
-    if (!languageServer) return;
+    if (!languageServer || bootInFlight.current) return;
+    bootInFlight.current = true;
     const token = ++bootToken.current;
+    const stillCurrent = (): boolean => token === bootToken.current;
     setBootError(null);
+    lspPodReadyRef.current = false;
     setLspPodReady(false);
     setWorkspaceBoot('lsp');
     try {
@@ -988,28 +1041,39 @@ export function ModuleWorkspace({
         language: 'python',
         files: filesRef.current,
       });
-      if (token !== bootToken.current) {
-        void stopCodeLabLsp(persistId).catch(() => undefined);
-        return;
-      }
+      // A newer start owns the pod. Stopping here used to kill that server
+      // and still leave the editor open.
+      if (!stillCurrent()) return;
       if (lsp.status !== 'ready') {
         throw new Error(lsp.error || 'Language server did not start');
       }
-      setWorkspaceBoot('editor');
-      await new Promise((resolve) => {
-        window.setTimeout(resolve, 400);
-      });
-      if (token !== bootToken.current) {
-        void stopCodeLabLsp(persistId).catch(() => undefined);
-        return;
-      }
+      lspPodReadyRef.current = true;
       setLspPodReady(true);
+      setWorkspaceBoot('editor');
+      const connected = await new Promise<boolean>((resolve) => {
+        if (lspConnRef.current === 'ready') {
+          resolve(true);
+          return;
+        }
+        const timer = window.setTimeout(() => resolve(false), 60_000);
+        connWaiters.current.push((ok) => {
+          window.clearTimeout(timer);
+          resolve(ok);
+        });
+      });
+      if (!stillCurrent()) return;
+      if (!connected || lspConnRef.current !== 'ready') {
+        throw new Error('Language server did not connect. Retry to open this chapter.');
+      }
       setWorkspaceBoot('ready');
     } catch (err) {
-      if (token !== bootToken.current) return;
+      if (!stillCurrent()) return;
+      lspPodReadyRef.current = false;
       setLspPodReady(false);
       setBootError(err instanceof Error ? err.message : 'Could not start the language server');
       setWorkspaceBoot('failed');
+    } finally {
+      if (stillCurrent()) bootInFlight.current = false;
     }
   }, [languageServer, persistId]);
 
@@ -1220,25 +1284,6 @@ export function ModuleWorkspace({
 
   return (
     <div className="app-page project-module-page">
-      {trail && trail.length > 0 && (
-        <p className="play-papers-crumb project-module-crumb">
-          <span className="project-module-crumb-path">
-            {trail.map((step, index) => (
-              <span key={step.to}>
-                {index > 0 && <span aria-hidden> / </span>}
-                <Link to={step.to}>{step.label}</Link>
-              </span>
-            ))}
-            {title && (
-              <>
-                <span aria-hidden> / </span>
-                <span>{title}</span>
-              </>
-            )}
-          </span>
-          {crumbAction && <span className="project-module-crumb-action">{crumbAction}</span>}
-        </p>
-      )}
       <div
         ref={shellRef}
         className={`workspace sandbox-workspace spark-platform-workspace project-module-shell${
@@ -1343,7 +1388,7 @@ export function ModuleWorkspace({
                   </p>
                 </div>
               </div>
-            ) : languageServer && workspaceBoot !== 'ready' ? (
+            ) : languageServer && !(workspaceBoot === 'ready' && lspPodReady) ? (
               <ProjectLanguageServerBoot
                 phase={workspaceBoot}
                 error={bootError}

@@ -143,8 +143,13 @@ function validateFiles(files: Record<string, string>): void {
 /**
  * Import roots so `import db` resolves when the file lives in travelbuddy/db.py
  * (Submit runs with cwd=travelbuddy; the LSP workspace root is /workspace).
+ *
+ * Project chapters are one package under that root (`lsmkv/...`). Putting
+ * `lsmkv/` and `lsmkv/memtable/` on the path makes Zuban treat each file as a
+ * loose script, so `from .skiplist` does not resolve. Those labs keep `/workspace` only.
  */
-function pythonImportPath(files: Record<string, string>): string {
+function pythonImportPath(files: Record<string, string>, challengeId = ''): string {
+  if (projectPythonLspId(challengeId)) return WORK;
   const roots = new Set<string>([WORK]);
   for (const relRaw of Object.keys(files || {})) {
     const rel = String(relRaw || '').replace(/\\/g, '/').replace(/^\/+/, '');
@@ -373,9 +378,10 @@ async function syncFiles(
   ns: string,
   files: Record<string, string>,
   signal: AbortSignal,
+  challengeId: string,
 ): Promise<string> {
   validateFiles(files);
-  const pythonPath = pythonImportPath(files);
+  const pythonPath = pythonImportPath(files, challengeId);
   const workDir = writeWorkspaceTree(files);
   let tarPath = '';
   try {
@@ -437,7 +443,7 @@ async function startSession(opts: {
     const current = sessions.get(key);
     if (current?.status === 'ready') {
       try {
-        current.pythonPath = await syncFiles(current.ns, opts.files || {}, current.abort.signal);
+        current.pythonPath = await syncFiles(current.ns, opts.files || {}, current.abort.signal, challengeId);
       } catch {
         /* keep prior tree */
       }
@@ -457,7 +463,7 @@ async function startSession(opts: {
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
     abort: new AbortController(),
-    pythonPath: pythonImportPath(opts.files || {}),
+    pythonPath: pythonImportPath(opts.files || {}, challengeId),
   };
   sessions.set(key, session);
 
@@ -472,7 +478,7 @@ async function startSession(opts: {
     }
     await ensureNamespace(session.ns);
     await createPod(session.ns, challengeId, userId);
-    session.pythonPath = await syncFiles(session.ns, opts.files || {}, session.abort.signal);
+    session.pythonPath = await syncFiles(session.ns, opts.files || {}, session.abort.signal, challengeId);
     if (session.abort.signal.aborted) {
       throw runError(499, 'CANCELLED', 'LSP start cancelled.');
     }
@@ -518,7 +524,7 @@ async function syncSession(
   if (!session || session.status !== 'ready') {
     throw runError(409, 'LSP_NOT_READY', 'Language server is not running. Turn it on first.');
   }
-  session.pythonPath = await syncFiles(session.ns, files || {}, session.abort.signal);
+  session.pythonPath = await syncFiles(session.ns, files || {}, session.abort.signal, challengeId);
   touch(session);
   return publicSession(session);
 }

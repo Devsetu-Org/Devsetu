@@ -944,7 +944,12 @@ function BootLog({
           return (
             <li key={stage.key} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
               <BootMark state={state} />
-              <span>{step}</span>
+              <span>
+                {step}
+                {linuxMachine && stage.key === LINUX_MACHINE_PHASES[0] ? (
+                  <em className="k8s-lab-boot-aside">Cold start of VMs might take 1–2 min</em>
+                ) : null}
+              </span>
             </li>
           );
         })}

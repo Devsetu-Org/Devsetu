@@ -41,7 +41,7 @@ export const B_TREE_OVERVIEW: ChapterReading = {
         kind: 'idea',
         title: 'One question splits the field',
         body: [
-          'When a key changes, does the engine **rewrite it where it lives**, or **append the new version somewhere else** and clean up later? Nearly every engine answers one way or the other. Updating in place gives you the **B-tree**; appending and merging gives you the **LSM tree**. The sister minor, **LSM tree**, builds the second answer. This minor builds the first.',
+          'When a key changes, does the engine **rewrite it where it lives**, or **append the new version somewhere else** and clean up later? Nearly every engine answers one way or the other. Updating in place gives you the **B-tree**; appending and merging gives you the **LSM tree**. The sister minor, **LSM storage engine project**, builds the second answer. This minor builds the first.',
         ],
       },
     },
