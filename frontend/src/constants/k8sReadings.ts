@@ -577,12 +577,7 @@ kubectl delete -f web-pod.yaml  # whatever the file describes`,
       'Look around with `get` / `describe` / `explain`; debug with `logs` / `exec` / events.',
       'Imperative commands are quick; **declarative** `apply -f` is how the labs (and real teams) work. `--dry-run=client -o yaml` bridges the two.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-00-meet-kubectl',
-        label: 'Meet kubectl',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'containers-runtimes-pods',
@@ -772,12 +767,7 @@ spec:
       'Kubernetes schedules **Pods**, not bare containers; the **container** runs inside the Pod on a **Node**.',
       'Pod YAML is the form: `metadata` names the Pod; `spec.containers` names the image and how it runs.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'l1-namespace-and-pod',
-        label: 'Migrate Order-svc',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'controllers-replicasets-deployments',
@@ -1022,16 +1012,7 @@ spec:
       '**Labels + selectors** (e.g. *`app: catalog`*) define which Pods a controller owns.',
       'Day to day you declare a **Deployment**; it creates ReplicaSets and Pods for you — you rarely hand-make those layers.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-02-scale-out-with-a-replicaset',
-        label: 'Scale Out with a ReplicaSet',
-      },
-      {
-        challengeId: 'k8s-03-roll-forward-with-a-deployment',
-        label: 'Roll Forward with a Deployment',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'services',
@@ -1271,16 +1252,7 @@ spec:
       '**ClusterIP** = in-cluster only (default). **NodePort** = also `NodeIP:nodePort` on every node. **LoadBalancer** = cloud (or provider) external VIP on top of the same core.',
       'Deployments keep Pods running; Services make them **reachable**.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-04-stable-address-for-payment-handler',
-        label: 'Stable Address for Payment Handler',
-      },
-      {
-        challengeId: 'k8s-05-expose-order-processor-for-qa',
-        label: 'Expose Order-svc for QA',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'configmaps-secrets',
@@ -1516,16 +1488,7 @@ env:
       '**Opaque** is the generic Secret type; other types (`kubernetes.io/tls`, `dockerconfigjson`, …) are conventions for known key shapes.',
       'Pods consume either object as **env** or as **mounted files**.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-06-config-without-rebuilding-images',
-        label: 'Config Without Rebuilding Images',
-      },
-      {
-        challengeId: 'k8s-07-keep-credentials-in-a-secret',
-        label: 'Keep Credentials in a Secret',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'multi-container-pods',
@@ -1698,16 +1661,7 @@ env:
       '**Ephemeral containers** are temporary debug attach points — not your steady-state template.',
       'Unrelated apps that scale apart belong in **separate Pods**, not stuffed into one.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-08-audit-trail-with-a-sidecar',
-        label: 'Audit Trail with a Sidecar',
-      },
-      {
-        challengeId: 'k8s-09-migrate-schema-before-the-app-starts',
-        label: 'Migrate Schema Before the App Starts',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'pod-networking-and-policies',
@@ -1919,12 +1873,7 @@ spec:
       '**NetworkPolicy** restricts who may talk to (or from) labeled Pods — needs a CNI that enforces it.',
       '**Ingress** declares HTTP routes; an **Ingress controller** implements them. **Gateway API** is the newer, role-split successor for the same job.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-10-firewall-rules-between-order-and-payment',
-        label: 'Firewall Rules Between Order and Payment',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'requests-limits-quotas',
@@ -2070,12 +2019,7 @@ resources:
       'Requests/limits drive **QoS** (Guaranteed / Burstable / BestEffort) and eviction order.',
       '**ResourceQuota** budgets a namespace; **LimitRange** sets defaults and min/max per Pod.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-11-cap-order-processor-cpu-and-memory',
-        label: 'Cap Order-svc CPU and Memory',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'probes-liveness-readiness-startup',
@@ -2225,20 +2169,7 @@ resources:
       'Use httpGet / tcpSocket / exec / grpc; tune thresholds to real behavior.',
       'Do not use liveness as a blunt substitute for readiness.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-12-restart-dead-order-processor-pods',
-        label: 'Restart Dead Order-svc Pods',
-      },
-      {
-        challengeId: 'k8s-13-keep-broken-pods-out-of-the-service',
-        label: 'Keep Broken Pods Out of the Service',
-      },
-      {
-        challengeId: 'k8s-14-give-slow-starters-time-to-boot',
-        label: 'Give Slow Starters Time to Boot',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'security-context',
@@ -2422,12 +2353,7 @@ resources:
       'Give writable **volumes** (e.g. `/tmp`) for paths the app must write — do not relax the whole rootfs casually.',
       'Exceptions should be narrow and intentional — fix images and mounts before turning hardening off.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-15-lock-down-payment-handler-process',
-        label: 'Lock Down Payment Handler Process',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'serviceaccounts-rbac',
@@ -2641,12 +2567,7 @@ subjects:
       '**Role** / **ClusterRole** = permission rules; **RoleBinding** / **ClusterRoleBinding** attach them to subjects.',
       'Prefer dedicated SAs and **least privilege** over a shared **default** SA.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-16-identity-for-settlement-export',
-        label: 'Identity for Settlement Export',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'volumes-pvs-pvcs-storageclasses',
@@ -3024,16 +2945,7 @@ spec:
       '**StorageClass** enables **dynamic** PVs via a provisioner (often CSI).',
       'Know **RWO / ROX / RWX** and **Retain / Delete** before you scale writers on one disk.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-19-claim-disk-for-order-processor',
-        label: 'Claim Disk for Order-svc',
-      },
-      {
-        challengeId: 'k8s-22-dynamic-disks-via-storageclass',
-        label: 'Dynamic Disks via StorageClass',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'statefulsets',
@@ -3359,16 +3271,7 @@ spec:
       '`volumeClaimTemplates` give **one PVC per ordinal** — disk follows the member.',
       'Use StatefulSets for databases and similar sticky systems — not as a default for every app.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-20-stateful-orders-database',
-        label: 'Stateful Orders Database',
-      },
-      {
-        challengeId: 'k8s-21-discover-each-database-pod-by-name',
-        label: 'Discover Each Database Pod by Name',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'scheduling-affinity-taints',
@@ -3766,28 +3669,7 @@ spec:
       '**Taints** repel; **tolerations** opt in — tolerating does not attract; pair with selector/affinity when you must land on the protected pool.',
       'Default to **soft** when availability matters more than perfect placement; use **hard** when policy says never elsewhere.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-25-pin-payment-handler-to-payment-nodes',
-        label: 'Pin Payment Handler to Payment Nodes',
-      },
-      {
-        challengeId: 'k8s-26-prefer-notification-nodes-softly',
-        label: 'Prefer Notification Nodes Softly',
-      },
-      {
-        challengeId: 'k8s-27-colocate-notifications-near-orders',
-        label: 'Colocate Notifications Near Orders',
-      },
-      {
-        challengeId: 'k8s-28-spread-payment-replicas-across-nodes',
-        label: 'Spread Payment Replicas Across Nodes',
-      },
-      {
-        challengeId: 'k8s-29-only-payments-on-tainted-pci-nodes',
-        label: 'Only Payments on Tainted PCI Nodes',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'canary-blue-green',
@@ -4067,16 +3949,7 @@ spec:
       'Rolling updates on one Deployment are still the default — reach for canary / blue-green when the risk story needs them.',
       'Precise percentage routing is a later tool (Ingress / mesh); master the Pod + Service shape first.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-30-canary-the-notification-service',
-        label: 'Canary the Notification Service',
-      },
-      {
-        challengeId: 'k8s-31-blue-green-cutover-for-payment-handler',
-        label: 'Blue-Green Cutover for Payment Handler',
-      },
-    ],
+    relatedLabs: [],
   },
   {
     id: 'helm-charts',
@@ -4365,16 +4238,7 @@ appVersion: "1.0"`,
       'Helm still produces normal Deployments, Services, ConfigMaps — it does not replace those concepts.',
       'Use Helm when an app is a multi-manifest package across environments; keep plain YAML for tiny one-off experiments.',
     ],
-    relatedLabs: [
-      {
-        challengeId: 'k8s-32-package-notification-service-with-helm',
-        label: 'Package Notification Service with Helm',
-      },
-      {
-        challengeId: 'k8s-33-one-chart-staging-and-prod-values',
-        label: 'One Chart, Staging and Prod Values',
-      },
-    ],
+    relatedLabs: [],
   },
 ];
 
@@ -4389,6 +4253,52 @@ export function listK8sReadings(): K8sReading[] {
 
 /** Readings inserted at the start of the Kubernetes track (before L0). */
 const K8S_READINGS_BEFORE_LABS = ['kubectl-basics'] as const;
+
+const K8S_LAB_ORDER = [
+  'k8s-00-meet-kubectl',
+  'l1-namespace-and-pod',
+  'k8s-02-scale-out-with-a-replicaset',
+  'k8s-03-roll-forward-with-a-deployment',
+  'k8s-04-stable-address-for-payment-handler',
+  'k8s-05-expose-order-processor-for-qa',
+  'k8s-06-config-without-rebuilding-images',
+  'k8s-07-keep-credentials-in-a-secret',
+  'k8s-08-audit-trail-with-a-sidecar',
+  'k8s-09-migrate-schema-before-the-app-starts',
+  'k8s-10-firewall-rules-between-order-and-payment',
+  'k8s-11-cap-order-processor-cpu-and-memory',
+  'k8s-12-restart-dead-order-processor-pods',
+  'k8s-13-keep-broken-pods-out-of-the-service',
+  'k8s-14-give-slow-starters-time-to-boot',
+  'k8s-15-lock-down-payment-handler-process',
+  'k8s-16-identity-for-settlement-export',
+  'k8s-17-run-settlement-export-as-a-job',
+  'k8s-19-claim-disk-for-order-processor',
+  'k8s-20-stateful-orders-database',
+  'k8s-21-discover-each-database-pod-by-name',
+  'k8s-22-dynamic-disks-via-storageclass',
+  'k8s-23-local-disk-for-hot-payment-writes',
+  'k8s-24-snapshot-and-restore-order-archives',
+  'k8s-25-pin-payment-handler-to-payment-nodes',
+  'k8s-26-prefer-notification-nodes-softly',
+  'k8s-27-colocate-notifications-near-orders',
+  'k8s-28-spread-payment-replicas-across-nodes',
+  'k8s-29-only-payments-on-tainted-pci-nodes',
+  'k8s-30-canary-the-notification-service',
+  'k8s-31-blue-green-cutover-for-payment-handler',
+  'k8s-32-package-notification-service-with-helm',
+  'k8s-33-one-chart-staging-and-prod-values',
+  'k8s-34-nightly-order-reconciliation-job',
+  'k8s-35-encrypt-service-to-service-traffic',
+  'k8s-36-one-front-door-for-qa-and-partners',
+  'k8s-37-scale-notifications-with-load',
+  'k8s-38-right-size-payment-handler-resources',
+  'k8s-39-keep-enough-payments-during-node-drains',
+  'k8s-40-roll-forward-and-undo-order-processor',
+  'k8s-41-rescue-crashlooping-notifications',
+  'k8s-42-ship-notification-templates-as-files',
+  'k8s-43-drain-order-processor-without-dropping-inflight',
+] as const;
 
 /** Readings inserted immediately after a given challenge id. */
 const K8S_READINGS_AFTER_CHALLENGE: Record<string, string[]> = {
@@ -4425,8 +4335,11 @@ export function listK8sTrackItems(): K8sTrackItem[] {
     });
   }
 
-  for (const challengeId of challengeIds) {
-    items.push({ type: 'challenge', id: `challenge:${challengeId}`, challengeId });
+  const open = new Set(challengeIds);
+  for (const challengeId of K8S_LAB_ORDER) {
+    if (open.has(challengeId)) {
+      items.push({ type: 'challenge', id: `challenge:${challengeId}`, challengeId });
+    }
     for (const readingId of K8S_READINGS_AFTER_CHALLENGE[challengeId] ?? []) {
       items.push({
         type: 'reading',

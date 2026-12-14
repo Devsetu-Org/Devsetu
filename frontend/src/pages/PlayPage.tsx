@@ -162,7 +162,9 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   useEffect(() => {
     if (!panel) return;
     const readingsOnly =
-      panel.challengeIds.length === 0 && Boolean(readingTrackForPanel(domainId, panel.id));
+      panel.challengeIds.length === 0 &&
+      !panel.chapters?.length &&
+      Boolean(readingTrackForPanel(domainId, panel.id));
     setKindFilter(readingsOnly ? 'blog' : 'lab');
   }, [panel, domainId]);
 

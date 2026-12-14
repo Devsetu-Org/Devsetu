@@ -71,11 +71,14 @@ app.use('/api/papers', papersRoutes);
 // still blocks other tracks. Billing / admin / projects stay admin-only.
 app.use('/api/session', sessionRoutes);
 // Live spend / admin — admin-only while ACCESS_LOCKED (set ACCESS_LOCKED=0 to reopen).
+// Profile (picture, activity, badges) stays open to any signed-in account. The
+// routes themselves require a JWT. Pilots were getting 403 here, which the
+// picture picker reports as "Could not save your picture."
 app.use('/api/quizzes', requireAdminWhenAccessLocked, quizzesRoutes);
 app.use('/api/admin', requireAdminWhenAccessLocked, adminRoutes);
 app.use('/api/billing', requireAdminWhenAccessLocked, billingRoutes);
 app.use('/api/notify', requireAdminWhenAccessLocked, notifyRoutes);
-app.use('/api/profile', requireAdminWhenAccessLocked, profileRoutes);
+app.use('/api/profile', profileRoutes);
 app.use('/api/projects', requireAdminWhenAccessLocked, projectsRoutes);
 app.use('/api/pilot-access', pilotAccessRoutes);
 app.use('/api/dev/db', requireAdminWhenAccessLocked, devDbRoutes);
