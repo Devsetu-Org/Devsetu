@@ -241,4 +241,4 @@ The tests are strict about this. They run random inserts, overwrites, and delete
 > 3. The tree shrinks only at the root, so it stays balanced.
 > 4. A scan descends once and then follows leaf links.
 
-A storage engine with the same shape as the one inside Postgres, SQLite, and InnoDB: a pager with a freelist and checksums, a B+ tree of pages, a write-ahead log with crash recovery, and a buffer pool with clock eviction that never writes a page ahead of its log. The next chapter measures it against the LSM tree you built in the other minor, with the same workloads and the same API.
+A storage engine with the same shape as the one inside Postgres, SQLite, and InnoDB: a pager with a freelist and checksums, a B+ tree of pages, a write-ahead log with crash recovery, and a buffer pool with clock eviction that never writes a page ahead of its log. The next chapter measures it against the LSM storage engine you built in the other minor, with the same workloads and the same API.

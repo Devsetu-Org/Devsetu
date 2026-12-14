@@ -15,7 +15,7 @@ export const QUERY_ENGINE_OVERVIEW: ChapterReading = {
       title: 'What a query engine is',
       body: [
         'A database has more than a place to store bytes. Someone types `SELECT name FROM users WHERE id = 1` and expects rows back. The piece that understands that sentence is the **query engine**.',
-        'Storage engines (the LSM tree and B-tree minors) answer put, get, delete, and scan. A query engine sits above that. It turns a language into those operations, then stitches the results into the table the user asked for.',
+        'Storage engines (the LSM storage engine project and the B-tree minor) answer put, get, delete, and scan. A query engine sits above that. It turns a language into those operations, then stitches the results into the table the user asked for.',
       ],
       subsections: [
         {

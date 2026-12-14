@@ -1,8 +1,10 @@
 import type { ChapterReading } from './types';
+import btreeUpdateInPlaceImg from '../../assets/project-readings/lsm-tree/btree-update-in-place.jpg';
+import lsmAppendThenMergeImg from '../../assets/project-readings/lsm-tree/lsm-append-then-merge.jpg';
 
 /** LSM tree minor, chapter 00: what an LSM tree is, where it runs, and the plan. */
 export const LSM_TREE_OVERVIEW: ChapterReading = {
-  eyebrow: 'LSM tree · Chapter 00',
+  eyebrow: 'LSM storage engine project · Chapter 00',
   title: 'LSM trees: the engine behind write-heavy databases',
   lede:
     'Start here before writing any code. First, how storage engines work and the two designs nearly all of them use. Then the LSM tree in depth: how it is built, where it runs, the problems it causes in production, and what you will build across the five chapters of this minor.',
@@ -31,6 +33,7 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
           title: 'The constraint they all fight: random writes',
           body: [
             'Disks, both SSDs and spinning drives, handle **sequential** writes far better than **random** ones. A spinning disk pays a physical seek of several milliseconds for every random write. An SSD cannot overwrite a page directly; it erases and rewrites whole blocks, so scattered small writes cause extra internal copying and wear.',
+            'The gap is large. A spinning disk manages roughly 100 to 200 random writes a second, but streams well over 100 MB a second when writing sequentially.',
             'So the cheapest possible write is "append to the end of a file". The expensive one is "go find the right spot somewhere on disk and change it".',
           ],
         },
@@ -51,9 +54,9 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
         'Each page holds hundreds of pointers, so the tree is very wide and very shallow: three or four levels cover billions of keys. The top levels stay in memory, so a lookup usually costs one or two disk reads.',
       ],
       figure: {
-        animation: 'lsm-btree-in-place',
+        image: btreeUpdateInPlaceImg,
         imageAlt:
-          'B-tree: a root with separators g and p pointing to three sorted leaf pages. Get follows one root-to-leaf path. Put changes that same leaf in place.',
+          'Hand-drawn B-tree: a root with separators g and p pointing to three sorted leaf pages. Get follows one root-to-leaf path. Put changes that same leaf in place.',
         caption: 'One path, one place. A write finds the leaf and changes it.',
         flush: true,
       },
@@ -75,14 +78,14 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
         'That sounds like a small implementation detail. It is actually a different answer to the most basic question a database has to answer: *what happens when I change a key?* The rest of this reading, and the whole minor, follows that answer through.',
       ],
       figure: {
-        animation: 'lsm-append-merge',
+        image: lsmAppendThenMergeImg,
         imageAlt:
-          'LSM tree: put goes into an in-memory memtable, flush writes immutable SSTables newest on top, get checks the memtable then SSTables newest first, and compaction merges files in the background.',
+          'Hand-drawn LSM tree: put goes into an in-memory memtable, flush writes immutable SSTables newest on top, get checks the memtable then SSTables newest first, and compaction merges files in the background.',
         caption: 'Append to memory, flush sorted files, merge later. First answer on a read wins.',
         flush: true,
       },
       after: [
-        'Every write is cheap and sequential. The catch is that one key can exist in several places at once, so a read may have to look in several of them, and the merging never stops.',
+        '**Where is the tree?** Despite the name, there is no pointer tree to walk. The "tree" is the stack of files: small, recent files on top and larger, older ones below, usually grouped into numbered **levels** (L0, L1, L2, …). Compaction pushes data down through them.',
       ],
       callout: {
         kind: 'idea',
@@ -96,25 +99,18 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
       id: 'how-it-works',
       title: 'How the pieces fit together',
       body: [
-        'An LSM tree has a write path, a read path, and background work. Each box below is one chapter of this minor.',
+        'An LSM tree has a write path, a read path, and background work. Each one is walked from the top down.',
       ],
-      flows: [
-        {
-          title: 'Write path',
-          steps: ['`Put` / `Delete`', 'Append to the **write-ahead log**', 'Insert into the **memtable**', 'Memtable full → **flush** to an SSTable'],
-        },
-        {
-          title: 'Read path',
-          steps: ['`Get`', '**Memtable**', 'Newest **SSTable**', 'Older SSTables', 'First answer wins'],
-        },
-        {
-          title: 'Background',
-          steps: ['Many small SSTables', '**Compaction** merges them', 'Fewer, larger SSTables, dead data gone'],
-        },
-      ],
+      figure: {
+        animation: 'lsm-three-paths',
+        imageAlt:
+          'Three vertical paths. The write path falls from Put and Delete, through the write-ahead log and the memtable, to a flush. The read path falls from Get through the memtable, the newest SSTable, and older SSTables, and stops at the first answer. Background compaction falls from many small SSTables to fewer, larger files with dead data gone.',
+        caption:
+          'Each path runs top to bottom. The write ends in a new file, the read stops at the first answer, and compaction shrinks the pile.',
+      },
       after: [
         '**Write-ahead log (WAL).** Every write is first appended to a log file, so a crash cannot lose it. On startup the log is replayed.',
-        '**Memtable.** The write then goes into a sorted structure in memory. Reads check it first.',
+        '**Memtable.** The write then goes into a sorted structure in memory. Reads check it first. It is kept sorted so a flush can write it out in key order in one pass, with no sorting step on the way to disk.',
         '**Flush.** A full memtable is written to disk as an **SSTable** (Sorted String Table): key/value pairs in key order, never modified after they are written.',
         '**Read path.** A lookup checks the memtable, then SSTables from newest to oldest. Newer data shadows older data, so the first answer found wins. **Bloom filters** let it skip files that cannot hold the key.',
         '**Compaction.** SSTables are merged into fewer, larger ones, keeping only the newest version of each key and dropping deleted data.',
@@ -126,6 +122,27 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
           'An LSM tree cannot remove a key from a file it never modifies. So a delete writes a **tombstone**, a marker that says "this key is gone". The tombstone shadows the older value on every read until compaction removes both.',
         ],
       },
+    },
+    {
+      id: 'one-key',
+      title: 'One key, start to finish',
+      body: [
+        'Follow a single key, `user:42`, through every piece. Watch the last column: the key spreads across places, then compaction gathers it up again.',
+      ],
+      table: {
+        headers: ['Step', 'What the engine does', 'Where `user:42` lives now'],
+        rows: [
+          ['`put(user:42, alice)`', 'Appends to the WAL, inserts into the memtable', 'Memtable: `alice`'],
+          ['`put(user:42, bob)`', 'Appends to the WAL; the memtable replaces its entry in memory', 'Memtable: `bob`'],
+          ['Memtable fills', 'Flushed to disk as SSTable 1; a fresh, empty memtable takes over', 'SSTable 1: `bob`'],
+          ['`delete(user:42)`', 'Appends to the WAL, writes a tombstone into the memtable', 'Memtable: tombstone · SSTable 1: `bob`'],
+          ['`get(user:42)`', 'Finds the tombstone in the memtable and stops: not found. SSTable 1 is never read', 'Unchanged'],
+          ['Flush, then compaction', 'The tombstone is flushed as SSTable 2. Compaction merges 1 and 2; the tombstone is newer, so both are dropped once no older file can still hold the key', 'Nowhere'],
+        ],
+      },
+      after: [
+        'Two overwrites and a delete cost three cheap appends and never touched old data on disk. Compaction paid the bill later, in the background.',
+      ],
     },
     {
       id: 'side-by-side',
@@ -218,6 +235,7 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
           ['**Tombstone**', 'A marker recording that a key was deleted'],
           ['**Bloom filter**', 'A small summary that can say "this key is definitely not in this file" without reading the file'],
           ['**Compaction**', 'Merging SSTables into new ones, keeping only the newest version of each key'],
+          ['**Level**', 'A group of SSTables at the same depth; compaction moves data from one level to the next'],
           ['**Write / read / space amplification**', 'How much extra disk writing, file checking, and storage the design costs compared with the data itself'],
         ],
       },
@@ -226,7 +244,7 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
       id: 'what-you-build',
       title: 'What you will build in this minor',
       body: [
-        'Over five chapters you build **lsmkv**, a working LSM storage engine in Python, starting from an almost empty repository. Each chapter adds one box from the diagrams above, and each ends with tests that prove it works.',
+        'Over five chapters you build **lsmkv**, a working LSM storage engine in Go, Python, or C++, starting from an almost empty repository. Each chapter adds one box from the diagrams above, and each ends with tests that prove it works.',
       ],
       table: {
         headers: ['Chapter', 'You build', 'Done when'],
@@ -251,7 +269,7 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
         '**Your code carries forward.** Each chapter adds only the files it needs and starts from your own code for the earlier ones. Stuck on one? You can switch that chapter to our reference solution and keep going.',
       ],
       after: [
-        '**What you need:** comfortable in Python. No database or storage background; every idea is introduced when it is needed.',
+        '**What you need:** comfortable in the language you pick (Go, Python, or C++). No database or storage background; every idea is introduced when it is needed.',
       ],
       callout: {
         kind: 'scope',
@@ -269,6 +287,6 @@ export const LSM_TREE_OVERVIEW: ChapterReading = {
     'That makes writes cheap and sequential, at the cost of reads checking several places and background compaction work.',
     'A delete is a write: a tombstone shadows older values until compaction removes both.',
     'RocksDB, LevelDB, Cassandra, ScyllaDB, HBase, and CockroachDB’s Pebble are all built this way, and their classic production problems are LSM behaviour.',
-    'Across five chapters you build each piece in Python: memtable, write-ahead log, SSTable, read path, and compaction.',
+    'Across five chapters you build each piece in Go, Python, or C++: memtable, write-ahead log, SSTable, read path, and compaction.',
   ],
 };

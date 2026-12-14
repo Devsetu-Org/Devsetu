@@ -46,6 +46,15 @@ function relPathFromModel(model: { uri: { path: string; toString: () => string }
   return p || null;
 }
 
+/** Same file, allowing a workspace prefix. Empty paths never match. */
+function sameDocPath(a: string, b: string): boolean {
+  const norm = (p: string) => p.replace(/^\/+/, '').replace(/^workspace\//, '');
+  const x = norm(a);
+  const y = norm(b);
+  if (!x || !y) return false;
+  return x === y || x.endsWith(`/${y}`) || y.endsWith(`/${x}`);
+}
+
 function severityToMonaco(
   monaco: typeof Monaco,
   severity: number | undefined,
@@ -78,6 +87,8 @@ export function useCodeLabZubanLsp(opts: {
   }>());
   const openDocsRef = useRef(new Set<string>());
   const versionRef = useRef(new Map<string, number>());
+  /** Last text actually sent, so a hover or a second sync cannot re-check the same buffer. */
+  const lastTextRef = useRef(new Map<string, string>());
   const disposedRef = useRef(false);
   /** True only after LSP initialize → initialized. Blocks didOpen/didChange until then. */
   const handshakeDoneRef = useRef(false);
@@ -133,15 +144,20 @@ export function useCodeLabZubanLsp(opts: {
     if (!handshakeDoneRef.current) return;
     if (!path.endsWith('.py')) return;
     const uri = toUri(path);
-    const version = (versionRef.current.get(path) || 0) + 1;
-    versionRef.current.set(path, version);
     if (openDocsRef.current.has(path)) {
+      if (lastTextRef.current.get(path) === content) return;
+      const version = (versionRef.current.get(path) || 0) + 1;
+      versionRef.current.set(path, version);
+      lastTextRef.current.set(path, content);
       notify('textDocument/didChange', {
         textDocument: { uri, version },
         contentChanges: [{ text: content }],
       });
       return;
     }
+    const version = (versionRef.current.get(path) || 0) + 1;
+    versionRef.current.set(path, version);
+    lastTextRef.current.set(path, content);
     openDocsRef.current.add(path);
     notify('textDocument/didOpen', {
       textDocument: {
@@ -358,12 +374,13 @@ export function useCodeLabZubanLsp(opts: {
         endColumn: Math.max(d.range.end.character + 1, d.range.start.character + 2),
         source: d.source || 'zuban',
       }));
+      // Only the model for this file. A result for another open file used to
+      // fall through onto the visible editor and wipe its underlines.
       const models = monaco.editor.getModels().filter((m) => {
         const fp = relPathFromModel(m);
-        return fp === path || fp?.endsWith(path) || path.endsWith(fp || '');
+        return fp != null && sameDocPath(fp, path);
       });
-      const target = models[0] || editorRef.current?.getModel();
-      if (target) monaco.editor.setModelMarkers(target, OWNER, markers);
+      for (const target of models) monaco.editor.setModelMarkers(target, OWNER, markers);
       return;
     }
 
@@ -380,6 +397,7 @@ export function useCodeLabZubanLsp(opts: {
     bridgeReadyRef.current = false;
     openDocsRef.current.clear();
     versionRef.current.clear();
+    lastTextRef.current.clear();
     bridgeReadyWaitersRef.current = [];
 
     const ws = new WebSocket(codeLabLspWebSocketUrl(opts.challengeId));
@@ -501,6 +519,7 @@ export function useCodeLabZubanLsp(opts: {
       return undefined;
     }
     void connect().catch((err: unknown) => {
+      if (disposedRef.current) return;
       setState('error', err instanceof Error ? err.message : String(err));
     });
     return () => {
@@ -509,12 +528,24 @@ export function useCodeLabZubanLsp(opts: {
     };
   }, [opts.enabled, opts.challengeId]); // eslint-disable-line react-hooks/exhaustive-deps -- connect/dispose intentionally gated
 
-  // Keep active python doc in sync when tab changes (only after handshake).
+  // Keep the open tab in sync after a reset or a tab change. Edits already
+  // go out through notifyFileChange; never push a saved copy over a buffer
+  // the editor has already moved past, or the syntax underline blinks.
   useEffect(() => {
     if (!opts.enabled || !handshakeDoneRef.current) return;
     const path = opts.activePath;
     const content = opts.files[path];
-    if (path.endsWith('.py') && content != null) openDocument(path, content);
+    if (!path.endsWith('.py') || content == null) return;
+    const model = editorRef.current?.getModel();
+    const modelPath = model ? relPathFromModel(model) : null;
+    if (model && modelPath && sameDocPath(modelPath, path)) {
+      const live = model.getValue();
+      if (live !== content) {
+        openDocument(path, live);
+        return;
+      }
+    }
+    openDocument(path, content);
   }, [opts.activePath, opts.enabled, opts.files, openDocument]);
 
   return { bindEditor, notifyFileChange, dispose };

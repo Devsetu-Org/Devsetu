@@ -222,6 +222,7 @@ export type ReadingFigureAnimation =
   | 'lsm-skiplist'
   | 'lsm-tombstone'
   | 'lsm-level0-walk'
+  | 'lsm-three-paths'
 
 export interface K8sReadingFigure {
   /** Static image — omit when using `animation`. */

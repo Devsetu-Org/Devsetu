@@ -110,6 +110,81 @@ function AppendMergeAnim({ animate }: { animate: boolean }): JSX.Element {
   );
 }
 
+const PATHS: { id: string; kicker: string; steps: { label: string; note?: string; end?: boolean }[] }[] = [
+  {
+    id: 'write',
+    kicker: 'Write path',
+    steps: [
+      { label: 'Put / Delete' },
+      { label: 'Append to the write-ahead log' },
+      { label: 'Insert into the memtable' },
+      { label: 'Flush to an SSTable', end: true },
+    ],
+  },
+  {
+    id: 'read',
+    kicker: 'Read path',
+    steps: [
+      { label: 'Get' },
+      { label: 'Memtable' },
+      { label: 'Newest SSTable' },
+      { label: 'Older SSTables' },
+      { label: 'First answer wins', end: true },
+    ],
+  },
+  {
+    id: 'background',
+    kicker: 'Background',
+    steps: [
+      { label: 'Many small SSTables' },
+      { label: 'Compaction merges them' },
+      { label: 'Fewer, larger files', note: 'dead data gone', end: true },
+    ],
+  },
+];
+
+function ThreePathsAnim({ animate }: { animate: boolean }): JSX.Element {
+  return shell(
+    'paths',
+    animate,
+    <>
+      <p className="git-motion-thesis">
+        Each path is walked <strong>top to bottom</strong>. A write falls into a new file. A read
+        stops at the <strong>first answer</strong>.
+      </p>
+      <div className="lsm-paths">
+        {PATHS.map((path) => (
+          <div className={`lsm-path lsm-path--${path.id}`} key={path.id}>
+            <span className="lsm-kicker">{path.kicker}</span>
+            <div className="lsm-path-stack">
+              <span className="lsm-path-drop" aria-hidden />
+              {path.steps.map((step, index) => (
+                <React.Fragment key={step.label}>
+                  {index > 0 ? (
+                    <span className="lsm-arrow lsm-path-down" aria-hidden>
+                      ↓
+                    </span>
+                  ) : null}
+                  <div
+                    className={`lsm-box${step.end ? ' is-end' : ''}`}
+                    data-i={String(index + 1)}
+                  >
+                    {step.label}
+                    {step.note ? <small>{step.note}</small> : null}
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="git-motion-footnote">
+        Compaction falls through the pile in the background and leaves fewer files.
+      </p>
+    </>,
+  );
+}
+
 function MemtableHereAnim({ animate }: { animate: boolean }): JSX.Element {
   return shell(
     'here',
@@ -311,17 +386,12 @@ export const LSM_ANIM_MAP = {
   'lsm-skiplist': SkiplistAnim,
   'lsm-tombstone': TombstoneAnim,
   'lsm-level0-walk': Level0WalkAnim,
+  'lsm-three-paths': ThreePathsAnim,
 };
 
-const LSM_IMAGE_TO_ANIM: Record<string, ReadingFigureAnimation> = {
-  '/lsm-tree/memtable/you-are-here.jpg': 'lsm-memtable-here',
-  '/lsm-tree/memtable/skiplist.jpg': 'lsm-skiplist',
-  '/lsm-tree/memtable/tombstone.jpg': 'lsm-tombstone',
-  '/lsm-tree/memtable/iterate.jpg': 'lsm-level0-walk',
-};
-
-export function lsmAnimForImageSrc(src: string): ReadingFigureAnimation | null {
-  return LSM_IMAGE_TO_ANIM[src] ?? null;
+/** Chapter sketches stay the hand-drawn images. Motion ids are not substituted in. */
+export function lsmAnimForImageSrc(_src: string): ReadingFigureAnimation | null {
+  return null;
 }
 
 registerReadingAnims(LSM_ANIM_MAP as Record<string, ReadingAnimComp>);

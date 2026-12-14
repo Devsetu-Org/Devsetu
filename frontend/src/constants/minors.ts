@@ -471,7 +471,7 @@ export const CONSENSUS_MINOR: MinorEntry = {
 export const MINORS: MinorEntry[] = [
   {
     id: 'lsm-tree',
-    name: 'LSM tree',
+    name: 'LSM storage engine project',
     subtitle: 'Building an LSM storage engine',
     blurb:
       'RocksDB turns random writes into sorted files. New keys land in memory, then flush to disk. A background merge keeps only the newest value of each key.',

@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
 import { useAppState } from '../context/AppStateContext';
 import { isAdminUser } from '../services/authApi';
-import { PlayChromeProvider } from '../context/PlayChromeContext';
+import { PlayChromeProvider, usePlayChrome } from '../context/PlayChromeContext';
 import { PLAYGROUNDS_PATH, SPARK_PLAYGROUND_PATH } from '../constants/playgrounds';
 import { MAJORS_PATH, PROJECTS_PATH } from '../constants/projects';
 import { MINORS_PATH } from '../constants/minors';
@@ -53,6 +53,7 @@ function AppLayoutInner(): React.JSX.Element {
     onLogout,
   } = useAppState();
 
+  const { chrome } = usePlayChrome();
   const location = useLocation();
   const isNarrow = useIsNarrowUi();
   const [navOpen, setNavOpen] = useState(false);
@@ -267,17 +268,20 @@ function AppLayoutInner(): React.JSX.Element {
         ref={menuRef}
       >
         <div className="topbar-inner topbar-inner--play">
-          <NavLink
-            to="/"
-            className="brand brand-link"
-            end
-            title="Home"
-            onClick={() => setNavOpen(false)}
-            {...awayTab}
-          >
-            <BrandMark className="brand-mark" />
-            <span className="brand-name">DevSetu</span>
-          </NavLink>
+          <div className="topbar-brand-group">
+            <NavLink
+              to="/"
+              className="brand brand-link"
+              end
+              title="Home"
+              onClick={() => setNavOpen(false)}
+              {...awayTab}
+            >
+              <BrandMark className="brand-mark" />
+              <span className="brand-name">DevSetu</span>
+            </NavLink>
+            {chrome.leading}
+          </div>
 
           <div className="topbar-trailing">
             {showNav && (
