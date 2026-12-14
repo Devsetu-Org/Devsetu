@@ -10,6 +10,79 @@ loader.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/
 
 const THEME_NAME = 'devlabs-dark';
 
+/** Register once — remounting the editor must not stack duplicate snippet providers. */
+let pythonSnippetsRegistered = false;
+
+function registerPythonSnippets(monaco: typeof Monaco): void {
+  if (pythonSnippetsRegistered) return;
+  pythonSnippetsRegistered = true;
+  const Snippet = monaco.languages.CompletionItemKind.Snippet;
+  const InsertAsSnippet = monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet;
+  monaco.languages.registerCompletionItemProvider('python', {
+    triggerCharacters: [],
+    provideCompletionItems(model, position) {
+      const word = model.getWordUntilPosition(position);
+      const range = {
+        startLineNumber: position.lineNumber,
+        endLineNumber: position.lineNumber,
+        startColumn: word.startColumn,
+        endColumn: word.endColumn,
+      };
+      return {
+        suggestions: [
+          {
+            label: 'try',
+            kind: Snippet,
+            insertText: [
+              'try:',
+              '\t${1:pass}',
+              'except ${2:Exception} as ${3:e}:',
+              '\t${0:pass}',
+            ].join('\n'),
+            insertTextRules: InsertAsSnippet,
+            documentation: 'try / except block',
+            range,
+          },
+          {
+            label: 'tryexcept',
+            kind: Snippet,
+            insertText: [
+              'try:',
+              '\t${1:pass}',
+              'except ${2:Exception} as ${3:e}:',
+              '\t${0:pass}',
+            ].join('\n'),
+            insertTextRules: InsertAsSnippet,
+            documentation: 'try / except block',
+            range,
+          },
+          {
+            label: 'if',
+            kind: Snippet,
+            insertText: ['if ${1:condition}:', '\t${0:pass}'].join('\n'),
+            insertTextRules: InsertAsSnippet,
+            documentation: 'if block',
+            range,
+          },
+          {
+            label: 'ife',
+            kind: Snippet,
+            insertText: [
+              'if ${1:condition}:',
+              '\t${2:pass}',
+              'else:',
+              '\t${0:pass}',
+            ].join('\n'),
+            insertTextRules: InsertAsSnippet,
+            documentation: 'if / else block',
+            range,
+          },
+        ],
+      };
+    },
+  });
+}
+
 function defineTheme(monaco: typeof Monaco): void {
   monaco.editor.defineTheme(THEME_NAME, {
     base: 'vs-dark',
@@ -141,6 +214,7 @@ function TreeView({
   activePath,
   depth,
   collapsed,
+  readOnlySet,
   onToggle,
   onOpen,
   onContextMenu,
@@ -149,6 +223,7 @@ function TreeView({
   activePath: string;
   depth: number;
   collapsed: Set<string>;
+  readOnlySet: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
   onContextMenu: (e: React.MouseEvent, path: string, type: 'file' | 'dir') => void;
@@ -177,6 +252,7 @@ function TreeView({
                   activePath={activePath}
                   depth={depth + 1}
                   collapsed={collapsed}
+                  readOnlySet={readOnlySet}
                   onToggle={onToggle}
                   onOpen={onOpen}
                   onContextMenu={onContextMenu}
@@ -185,18 +261,20 @@ function TreeView({
             </div>
           );
         }
+        const locked = readOnlySet.has(node.path);
         return (
           <button
             key={`f:${node.path}`}
             type="button"
-            className={`spark-tree-item spark-tree-file ${activePath === node.path ? 'active' : ''}`}
+            className={`spark-tree-item spark-tree-file${activePath === node.path ? ' active' : ''}${locked ? ' is-readonly' : ''}`}
             style={{ paddingLeft: 8 + depth * 12 }}
             onClick={() => onOpen(node.path)}
             onDoubleClick={() => onOpen(node.path)}
             onContextMenu={(e) => onContextMenu(e, node.path, 'file')}
+            title={locked ? `${node.path} (read-only)` : node.path}
           >
             <span className="spark-tree-chevron-spacer" />
-            <span className="spark-tree-icon">📄</span>
+            <span className="spark-tree-icon">{locked ? '🔒' : '📄'}</span>
             <span>{node.name}</span>
           </button>
         );
@@ -209,6 +287,8 @@ interface SparkProjectEditorProps {
   files: SparkProjectFiles;
   onChangeFiles: (files: SparkProjectFiles) => void;
   entryFile?: string;
+  /** Workspace paths that stay viewable but not editable / deletable. */
+  readOnlyFiles?: string[];
   onContentChange?: (path: string, content: string) => void;
   onFileCreated?: (path: string, content: string) => void;
   onFileDeleted?: (path: string) => void;
@@ -232,6 +312,7 @@ function SparkProjectEditor({
   files,
   onChangeFiles,
   entryFile = 'src/main.py',
+  readOnlyFiles = [],
   onContentChange,
   onFileCreated,
   onFileDeleted,
@@ -248,6 +329,7 @@ function SparkProjectEditor({
 }: SparkProjectEditorProps): JSX.Element {
   const paths = Object.keys(files);
   const initialFile = paths.includes(entryFile) ? entryFile : paths[0] || '';
+  const readOnlySet = useMemo(() => new Set(readOnlyFiles), [readOnlyFiles]);
 
   const [openTabs, setOpenTabs] = useState<string[]>(() => (initialFile ? [initialFile] : []));
   const [activePath, setActivePath] = useState<string>(initialFile);
@@ -270,6 +352,7 @@ function SparkProjectEditor({
   const language = detectLanguage(viewingPath);
   const content = allFiles[viewingPath] ?? '';
   const isPreview = Boolean(previewPath) || ghostFiles[viewingPath] != null;
+  const isReadOnlyPath = readOnlySet.has(viewingPath) || isPreview;
 
   function isGhostPath(path: string): boolean {
     return ghostFiles[path] != null;
@@ -355,6 +438,10 @@ function SparkProjectEditor({
     if (activePath) onActivePathChange?.(activePath);
   }, [activePath, onActivePathChange]);
 
+  useEffect(() => {
+    editorRef.current?.updateOptions({ readOnly: isReadOnlyPath });
+  }, [isReadOnlyPath]);
+
   // Parent focus jumps (theory task click) should open the file without remounting Monaco —
   // remounting reflows line-number gutters and tab width, so the code appears to shift.
   useEffect(() => {
@@ -391,7 +478,7 @@ function SparkProjectEditor({
       // Size only via ResizeObserver on the editor host — avoids relayout flashes when
       // the theory pane swaps pages beside this column.
       automaticLayout: false,
-      readOnly: isPreview,
+      readOnly: isReadOnlyPath,
       // Keep attribute completions (e.g. uvicorn.) on trigger characters.
       quickSuggestions: { other: true, comments: false, strings: false },
       suggestOnTriggerCharacters: true,
@@ -404,7 +491,7 @@ function SparkProjectEditor({
         useShadows: false,
       },
     }),
-    [language, isPreview],
+    [language, isReadOnlyPath],
   );
 
   const editorHostRef = useRef<HTMLDivElement | null>(null);
@@ -414,6 +501,7 @@ function SparkProjectEditor({
     editorRef.current = editor;
     defineTheme(monaco);
     monaco.editor.setTheme(THEME_NAME);
+    registerPythonSnippets(monaco);
     editor.layout();
     onEditorMount?.(editor, monaco);
   }
@@ -447,7 +535,7 @@ function SparkProjectEditor({
   }, [showMarkdownPreview, viewingPath]);
 
   function updateActiveContent(value: string): void {
-    if (!activePath || isPreview) return;
+    if (!activePath || isPreview || readOnlySet.has(activePath)) return;
     onChangeFiles({ ...files, [activePath]: value });
     onContentChange?.(activePath, value);
   }
@@ -490,6 +578,16 @@ function SparkProjectEditor({
       setMenu(null);
       return;
     }
+    if (
+      readOnlySet.has(path)
+      || Object.keys(files).some(
+        (key) => readOnlySet.has(key) && (key === path || key.startsWith(`${path}/`)),
+      )
+    ) {
+      setToast('That file is read-only');
+      setMenu(null);
+      return;
+    }
     const next = { ...files };
     if (files[path] != null) {
       delete next[path];
@@ -526,6 +624,16 @@ function SparkProjectEditor({
 
   function startRename(path: string): void {
     if (isGhostPath(path)) {
+      setMenu(null);
+      return;
+    }
+    if (
+      readOnlySet.has(path)
+      || Object.keys(files).some(
+        (key) => readOnlySet.has(key) && (key === path || key.startsWith(`${path}/`)),
+      )
+    ) {
+      setToast('That file is read-only');
       setMenu(null);
       return;
     }
@@ -640,14 +748,15 @@ function SparkProjectEditor({
           <div className="spark-editor-tabs" role="tablist" aria-label="Open files">
             {openTabs.map((path) => {
               const active = path === activePath;
+              const locked = readOnlySet.has(path);
               return (
                 <button
                   key={path}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  className={`spark-editor-tab${active ? ' active' : ''}${previewPath === path ? ' preview' : ''}`}
-                  title={path}
+                  className={`spark-editor-tab${active ? ' active' : ''}${previewPath === path ? ' preview' : ''}${locked ? ' is-readonly' : ''}`}
+                  title={locked ? `${path} (read-only)` : path}
                   onClick={() => {
                     if (ghostFiles[path] != null) openPreview(path);
                     else openFile(path);
@@ -658,6 +767,9 @@ function SparkProjectEditor({
                   }}
                 >
                   <span className="spark-editor-tab-label">{fileLabel(path)}</span>
+                  {locked && !previewPath ? (
+                    <span className="spark-editor-tab-preview">Read-only</span>
+                  ) : null}
                   {previewPath === path && (
                     <span className="spark-editor-tab-preview">
                       {ghostFiles[path] != null ? 'Submission' : 'Preview'}
@@ -817,6 +929,7 @@ function SparkProjectEditor({
             activePath={activePath}
             depth={0}
             collapsed={collapsed}
+            readOnlySet={readOnlySet}
             onToggle={toggleDir}
             onOpen={openFile}
             onContextMenu={(e, path, type) => showContextMenu(e, path, type)}

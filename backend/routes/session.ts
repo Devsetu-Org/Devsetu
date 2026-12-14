@@ -385,19 +385,26 @@ function sendStartError(e: unknown, res: ExpressResponse, next: ExpressNextFunct
 }
 
 async function assertChallengeAccess(req: ExpressRequest, challengeId: string | null | undefined): Promise<void> {
-  const { PILOT_LABS_ADMIN_ONLY, PILOT_LABS_MESSAGE, viewerIsAdmin } = require('../billing/labAccess');
-  if (PILOT_LABS_ADMIN_ONLY && !viewerIsAdmin(req.user)) {
-    const err = new Error(PILOT_LABS_MESSAGE) as Error & { status?: number; code?: string };
-    err.status = 403;
-    err.code = 'ACCESS_LOCKED';
-    throw err;
+  const { PILOT_LABS_ADMIN_ONLY, PILOT_LABS_MESSAGE, viewerIsAdmin, isPilot } = require('../billing/labAccess');
+  const { isPilotLabCategory, loadPilotAccess } = require('../billing/pilotAccess');
+  await loadPilotAccess();
+  // Spark playground and sessions with no lab stay off the pilot map.
+  if (!challengeId || challengeId === 'spark-playground') {
+    const pilot = await isPilot(req.user);
+    if ((PILOT_LABS_ADMIN_ONLY || pilot) && !viewerIsAdmin(req.user)) {
+      const message = pilot ? 'This lab is not open for the pilot.' : PILOT_LABS_MESSAGE;
+      const err = new Error(message) as Error & { status?: number; code?: string };
+      err.status = 403;
+      err.code = 'ACCESS_LOCKED';
+      throw err;
+    }
+    return;
   }
-  // Spark playground stays open to any signed-in user. The blog playground does not:
-  // it falls through and must pass the same paid-track check as a Linux lab.
-  if (!challengeId || challengeId === 'spark-playground') return;
   const listed = loader.getChallenge(challengeId);
   if (!listed) return;
-  if (!canViewChallenge(req.user, listed.visibleTo)) {
+  const pilot = await isPilot(req.user);
+  const viewer = pilot && req.user ? { ...req.user, role: 'pilot' as const } : req.user;
+  if (!canViewChallenge(viewer, listed)) {
     const err = new Error('This lab is not available for your role');
     (err as Error & { status?: number }).status = 403;
     throw err;
@@ -407,7 +414,8 @@ async function assertChallengeAccess(req: ExpressRequest, challengeId: string | 
   if (!listed.finalized) {
     const { isAdminUser } = require('../auth/middleware');
     const user = req.user as { admin?: boolean; role?: string | null } | undefined;
-    if (!isAdminUser(user) && user?.role !== 'admin') {
+    const pilotMayOpen = pilot && isPilotLabCategory(listed.category);
+    if (!isAdminUser(user) && user?.role !== 'admin' && !pilotMayOpen) {
       const err = new Error('This lab is not open yet');
       (err as Error & { status?: number }).status = 403;
       throw err;

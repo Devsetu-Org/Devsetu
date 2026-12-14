@@ -43,24 +43,6 @@ const PLAY_SUBROUTES = [
   SPARK_PLAYGROUND_PATH,
 ];
 
-/** Thin brand bar — session actions live in the workspace, not the header. */
-function ChallengeTopBar(): JSX.Element {
-  return (
-    <div className="topbar topbar--challenge">
-      <div className="topbar-inner topbar-inner--challenge">
-        <div className="challenge-chrome-left">
-          <Link to="/" className="brand brand--compact brand-link" title="Home">
-            <BrandMark className="brand-mark" />
-            DevSetu
-          </Link>
-        </div>
-        <div className="challenge-chrome-center" />
-        <div className="challenge-chrome-right" />
-      </div>
-    </div>
-  );
-}
-
 function AppLayoutInner(): React.JSX.Element {
   const {
     authMode,
@@ -78,7 +60,8 @@ function AppLayoutInner(): React.JSX.Element {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const challengeOpen = playState === 'active' && Boolean(activeSession);
   const signedIn = authMode === 'interviewer';
-  const showNav = authMode !== 'resolving' && playState !== 'active';
+  // Keep Tracks / Projects / Profile in the header during labs so they can open in a new tab.
+  const showNav = authMode !== 'resolving';
   const showAdmin = Boolean(currentUser?.admin) || isAdminUser(currentUser);
   const onPlaySubroute = PLAY_SUBROUTES.some((p) => location.pathname.startsWith(p));
   const onProjects =
@@ -91,7 +74,6 @@ function AppLayoutInner(): React.JSX.Element {
   const onPlayRoute =
     location.pathname === '/track' ||
     (location.pathname.startsWith('/track/') && !onPlaySubroute);
-  const usePlayChrome = !challengeOpen;
   const showFooter =
     PLATFORM_FOOTER_ENABLED &&
     authMode !== 'resolving' &&
@@ -101,6 +83,10 @@ function AppLayoutInner(): React.JSX.Element {
     !FOOTERLESS_PREFIXES.some((p) => location.pathname.startsWith(p));
   const profileSection =
     location.pathname === '/profile' ? new URLSearchParams(location.search).get('section') || 'overview' : null;
+  /** While a lab is open, site links open in a new tab so the machine session stays here. */
+  const awayTab = challengeOpen
+    ? ({ target: '_blank', rel: 'noopener noreferrer' } as const)
+    : {};
 
   useEffect(() => {
     setNavOpen(false);
@@ -137,6 +123,7 @@ function AppLayoutInner(): React.JSX.Element {
         to="/track"
         className={`topnav-pill topnav-action${onPlayRoute ? ' active' : ''}`}
         onClick={() => setNavOpen(false)}
+        {...awayTab}
       >
         <NavIcon name="track" />
         <span>Tracks</span>
@@ -145,6 +132,7 @@ function AppLayoutInner(): React.JSX.Element {
         to={PROJECTS_PATH}
         className={`topnav-pill topnav-action${onProjects ? ' active' : ''}`}
         onClick={() => setNavOpen(false)}
+        {...awayTab}
       >
         <NavIcon name="majors" />
         <span>Projects</span>
@@ -153,6 +141,7 @@ function AppLayoutInner(): React.JSX.Element {
         to={LEADERBOARD_PATH}
         className={({ isActive }) => `topnav-pill topnav-action${isActive ? ' active' : ''}`}
         onClick={() => setNavOpen(false)}
+        {...awayTab}
       >
         <NavIcon name="leaderboard" />
         <span>Leaderboard</span>
@@ -161,6 +150,7 @@ function AppLayoutInner(): React.JSX.Element {
         to={PRICING_PATH}
         className={({ isActive }) => `topnav-pill topnav-action${isActive ? ' active' : ''}`}
         onClick={() => setNavOpen(false)}
+        {...awayTab}
       >
         <NavIcon name="pricing" />
         <span>Pricing</span>
@@ -174,6 +164,7 @@ function AppLayoutInner(): React.JSX.Element {
         to="/feedback"
         className={({ isActive }) => `topnav-pill topnav-action${isActive ? ' active' : ''}`}
         onClick={() => setNavOpen(false)}
+        {...awayTab}
       >
         <NavIcon name="feedback" />
         <span>Feedback</span>
@@ -182,6 +173,7 @@ function AppLayoutInner(): React.JSX.Element {
         to="/profile"
         className={({ isActive }) => `topnav-pill topnav-action${isActive ? ' active' : ''}`}
         onClick={() => setNavOpen(false)}
+        {...awayTab}
       >
         <NavIcon name="profile" />
         <span>Profile</span>
@@ -225,6 +217,7 @@ function AppLayoutInner(): React.JSX.Element {
           to={section === 'overview' ? '/profile' : `/profile?section=${section}`}
           className={`topnav-pill topnav-action${profileSection === section ? ' active' : ''}`}
           onClick={() => setNavOpen(false)}
+          {...awayTab}
         >
           <NavIcon name={icon} />
           <span>{label}</span>
@@ -234,6 +227,7 @@ function AppLayoutInner(): React.JSX.Element {
         to="/feedback"
         className={({ isActive }) => `topnav-pill topnav-action${isActive ? ' active' : ''}`}
         onClick={() => setNavOpen(false)}
+        {...awayTab}
       >
         <NavIcon name="feedback" />
         <span>Feedback</span>
@@ -243,6 +237,7 @@ function AppLayoutInner(): React.JSX.Element {
           to="/admin"
           className={({ isActive }) => `topnav-pill topnav-action${isActive ? ' active' : ''}`}
           onClick={() => setNavOpen(false)}
+          {...awayTab}
         >
           <NavIcon name="admin" />
           <span>Admin</span>
@@ -265,66 +260,71 @@ function AppLayoutInner(): React.JSX.Element {
   );
 
   return (
-    <div className={`app${challengeOpen ? ' app--challenge' : ''}${usePlayChrome ? ' app--play' : ''}`}>
+    <div className={`app${challengeOpen ? ' app--challenge' : ''} app--play`}>
       <PilotBanner />
-      {challengeOpen ? (
-        <ChallengeTopBar />
-      ) : (
-        <header className={`topbar${usePlayChrome ? ' topbar--play' : ''}`} ref={menuRef}>
-          <div className="topbar-inner topbar-inner--play">
-            <NavLink to="/" className="brand brand-link" end title="Home" onClick={() => setNavOpen(false)}>
-              <BrandMark className="brand-mark" />
-              <span className="brand-name">DevSetu</span>
-              {!usePlayChrome && <span className="sub">v0.2</span>}
-            </NavLink>
+      <header
+        className={`topbar topbar--play${challengeOpen ? ' topbar--play-in-lab' : ''}`}
+        ref={menuRef}
+      >
+        <div className="topbar-inner topbar-inner--play">
+          <NavLink
+            to="/"
+            className="brand brand-link"
+            end
+            title="Home"
+            onClick={() => setNavOpen(false)}
+            {...awayTab}
+          >
+            <BrandMark className="brand-mark" />
+            <span className="brand-name">DevSetu</span>
+          </NavLink>
 
-            <div className="topbar-trailing">
-              {showNav && sectionLinks && (
-                <nav className="topnav topnav--actions topnav--desktop" aria-label="Sections">
-                  {sectionLinks}
-                </nav>
-              )}
-              {showNav && (
-                <nav className="topnav topnav--actions topnav--desktop" aria-label="Account">
-                  {accountLinks}
-                </nav>
-              )}
-              {showNav && (
-                <button
-                  type="button"
-                  className="topnav-menu-btn"
-                  aria-label={navOpen ? 'Close menu' : 'Open menu'}
-                  aria-expanded={navOpen}
-                  aria-controls={menuId}
-                  onClick={() => setNavOpen((open) => !open)}
-                >
-                  <span className={`topnav-menu-icon${navOpen ? ' is-open' : ''}`} aria-hidden />
-                </button>
-              )}
-            </div>
+          <div className="topbar-trailing">
+            {showNav && (
+              <nav className="topnav topnav--actions topnav--desktop" aria-label="Sections">
+                {sectionLinks}
+              </nav>
+            )}
+            {showNav && (
+              <nav className="topnav topnav--actions topnav--desktop" aria-label="Account">
+                {accountLinks}
+              </nav>
+            )}
+            {showNav && (
+              <button
+                type="button"
+                className="topnav-menu-btn"
+                aria-label={navOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={navOpen}
+                aria-controls={menuId}
+                onClick={() => setNavOpen((open) => !open)}
+              >
+                <span className={`topnav-menu-icon${navOpen ? ' is-open' : ''}`} aria-hidden />
+              </button>
+            )}
           </div>
+        </div>
 
-          {showNav ? (
-            <div
-              className={`topnav-scrim${navOpen ? ' is-open' : ''}`}
-              aria-hidden
-              onClick={() => setNavOpen(false)}
-            />
-          ) : null}
-          {showNav ? (
-            <nav
-              id={menuId}
-              className={`topnav-drawer${navOpen ? ' is-open' : ''}`}
-              aria-label="Sections"
-              aria-hidden={!navOpen}
-            >
-              <p className="topnav-drawer-heading">Menu</p>
-              {sectionLinks ? <div className="topnav-drawer-group">{sectionLinks}</div> : null}
-              <div className="topnav-drawer-group">{drawerAccountLinks}</div>
-            </nav>
-          ) : null}
-        </header>
-      )}
+        {showNav ? (
+          <div
+            className={`topnav-scrim${navOpen ? ' is-open' : ''}`}
+            aria-hidden
+            onClick={() => setNavOpen(false)}
+          />
+        ) : null}
+        {showNav ? (
+          <nav
+            id={menuId}
+            className={`topnav-drawer${navOpen ? ' is-open' : ''}`}
+            aria-label="Sections"
+            aria-hidden={!navOpen}
+          >
+            <p className="topnav-drawer-heading">Menu</p>
+            <div className="topnav-drawer-group">{sectionLinks}</div>
+            <div className="topnav-drawer-group">{drawerAccountLinks}</div>
+          </nav>
+        ) : null}
+      </header>
 
       <div
         className={`app-body${challengeOpen ? ' app-body--challenge' : ''}${showFooter ? ' app-body--with-footer' : ''}`}

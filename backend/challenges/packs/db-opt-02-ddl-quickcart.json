@@ -2,14 +2,15 @@
   "id": "db-opt-02-ddl-quickcart",
   "number": 676,
   "finalized": true,
-  "title": "Optional: CREATE TABLE for Maple Library",
-  "description": "**SITUATION:**\n\nYou sketched Maple Library’s model (or you are ready to write that small one). Turn the four entities into **Postgres tables** on an empty database. This lab is **optional** and separate from ShowSpot — you are not altering the booking schema.\n\n**YOUR TASK:**\n\n1. Write `CREATE TABLE` statements in `~/answers/schema.sql` (SQL tab).\n2. Create `members`, `authors`, `books`, and `loans`. At most **5** tables.\n3. `books.author_id` references `authors`. `loans.member_id` references `members`. `loans.book_id` references `books`. Put `email` on `members` and a due date on `loans` (for example `due_on`).\n4. Use `TEXT` primary keys and `REFERENCES` for foreign keys. Apply with `psql -f ~/answers/schema.sql`.\n",
+  "title": "Build Maple Library's Schema in Postgres",
+  "description": "**SITUATION:**\n\n**Maple Library** is the institute’s central library. Librarians used to run daily work from paper ledgers. In the previous optional lab you chose entities and relationships for that model. This lab is **open-ended practice** — there is no graded Submit. Build a Postgres schema on database `maple` that matches the design you settled on.\n\n**YOUR TASK:**\n\n1. Create the tables (and keys) for that design on `maple`, using the previous lab’s requirements as your guide.\n2. In the machine **terminal**, run your SQL (for example with `psql`) and validate the schema — list tables and describe them until the design looks right.\n3. When you are done, you can leave the lab — nothing is scored.\n",
   "difficulty": "L1",
   "tags": [
     "l1",
     "ddl",
     "create-table",
     "data-model",
+    "practice",
     "optional",
     "maple-library",
     "databases",
@@ -24,14 +25,14 @@
   },
   "problemStatement": {
     "hints": [
-      "Four tables are the whole model: members, authors, books, loans. A fifth table is the ceiling — email does not need one.",
-      "books.author_id REFERENCES authors(id). loans.member_id REFERENCES members(id). loans.book_id REFERENCES books(id).",
-      "Give each table a TEXT primary key. Put email on members and due_on (or due_date) on loans.",
-      "Save to ~/answers/schema.sql. Submit drops public and runs your script again on a clean schema."
+      "Start from the entities and links you picked in the Investigation lab — members, authors, books, and loans are the usual four.",
+      "Prefer primary keys and foreign keys so loans can point at members and books, and books at authors.",
+      "Email belongs with the member; a due date belongs with the loan.",
+      "In the terminal: open psql, run your CREATE TABLE statements, then check with \\dt and \\d table_name. This lab has no Submit."
     ],
-    "overview": "Optional: CREATE TABLE for the four-entity Maple Library model.",
-    "brief": "Optional DDL — ~/answers/schema.sql for Maple Library.",
-    "solution": "# Solution — Optional: CREATE TABLE for Maple Library\n\nFour tables. Three foreign keys. Names can vary slightly (`patrons`, `checkouts`) if the same links exist.\n\n```sql\nCREATE TABLE members (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  email TEXT NOT NULL\n);\n\nCREATE TABLE authors (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL\n);\n\nCREATE TABLE books (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  author_id TEXT NOT NULL REFERENCES authors(id)\n);\n\nCREATE TABLE loans (\n  id TEXT PRIMARY KEY,\n  member_id TEXT NOT NULL REFERENCES members(id),\n  book_id TEXT NOT NULL REFERENCES books(id),\n  due_on TEXT NOT NULL\n);\n```\n",
+    "overview": "Optional open-ended practice: create your Maple Library design on maple via the terminal, then validate. No graded Submit.",
+    "brief": "Open-ended schema practice on maple — run and validate in the terminal (no submission).",
+    "solution": "# Solution — Build Maple Library's Schema in Postgres\n\nThis lab is **practice** (no Submit). The schema below matches the Investigation answers from the previous optional lab.\n\n## From the Investigation\n\n| Choice | Decision |\n| --- | --- |\n| Entities | `members`, `authors`, `books`, `loans` |\n| Author | Separate `authors` table; each book points at one author |\n| Loan | Separate `loans` table with member, book, and due date |\n| Email | Column on `members` |\n| Links | authors 1—N books · members 1—N loans · books 1—N loans |\n\n## Schema\n\nSee also `schema.sql` in this solution folder.\n\n```sql\nCREATE TABLE members (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  email TEXT NOT NULL\n);\n\nCREATE TABLE authors (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL\n);\n\nCREATE TABLE books (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  author_id TEXT NOT NULL REFERENCES authors(id)\n);\n\nCREATE TABLE loans (\n  id TEXT PRIMARY KEY,\n  member_id TEXT NOT NULL REFERENCES members(id),\n  book_id TEXT NOT NULL REFERENCES books(id),\n  due_on TEXT NOT NULL\n);\n```\n\n## Why these keys\n\n- Each table has a `TEXT` primary key so rows can be named and referenced.\n- `books.author_id` → `authors` (one author, many books).\n- `loans.member_id` → `members` and `loans.book_id` → `books` (one member or book, many loans over time).\n- `email` stays on `members`; `due_on` stays on `loans`.\n\nTable or column names can vary (`patrons`, `checkouts`, `due_date`) if the same shape holds.\n\n## Validate in the terminal\n\n```bash\npsql\n```\n\nThen inside `psql`:\n\n```text\n\\dt\n\\d members\n\\d books\n\\d loans\n```\n",
     "idLabel": "opt-02",
     "theory": ""
   },
@@ -39,7 +40,7 @@
     "box": {
       "hostname": "dev-box",
       "unprivileged": true,
-      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d maple"
     },
     "setup": {
       "script": "setup.sh"
@@ -47,8 +48,9 @@
     "grade": {
       "script": "grade.sh",
       "timeoutSeconds": 90
-    }
+    },
+    "practice": true
   },
   "visibleTo": "admin",
-  "tokens": 5
+  "tokens": 0
 }

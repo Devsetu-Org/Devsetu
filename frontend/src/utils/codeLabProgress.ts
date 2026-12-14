@@ -75,6 +75,9 @@ export function phasesFromJob(
   nowMs: number = Date.now(),
   marks?: { waitAt: number; runAt: number | null; doneAt: number | null },
 ): CodeLabPhase[] {
+  // No submit yet — keep Progress empty (do not show idle Waiting/Running pills).
+  if (!job && !inFlight) return [];
+
   const status: CodeLabJobStatus | undefined = job?.status;
   const failed = status === 'failed' || status === 'cancelled' || job?.gradeStatus === 'failed';
   const passed = status === 'succeeded' && job?.gradeStatus !== 'failed';

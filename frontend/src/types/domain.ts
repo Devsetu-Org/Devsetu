@@ -9,8 +9,8 @@ export interface UserRecord {
   /** Authoring / content-edit access (admin role or ADMIN_EMAILS). */
   admin?: boolean;
   /** Platform role assigned by an admin. Defaults to learner. */
-  role?: 'admin' | 'reviewer' | 'learner';
-  /** Lab tracks a reviewer may review (play panel ids). Empty unless role is reviewer. */
+  role?: 'admin' | 'pilot' | 'learner';
+  /** Unused. The reviewer role and its track list are gone. */
   reviewTracks?: string[];
 }
 
@@ -188,10 +188,10 @@ export interface ChallengePublic {
   /**
    * Who may open this lab.
    * - admin: admins only
-   * - reviewers: reviewers + admin
-   * - users: learners + reviewers + admin
+   * - pilots: pilots + admin
+   * - users: learners + pilots + admin
    */
-  visibleTo?: 'admin' | 'reviewers' | 'users';
+  visibleTo?: 'admin' | 'pilots' | 'users';
   /** Admin-only notes on the Visibility tab. */
   visibilityNotes?: string;
   /** Reward tokens earned when the lab is solved. */

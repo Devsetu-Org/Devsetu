@@ -172,27 +172,25 @@ TaskBuddy release mechanics on the same host: annotated tags, fork↔upstream re
 
 **Full specs.** Repo-root [`SWE_HTTP_APIS_CURRICULUM.md`](../../../SWE_HTTP_APIS_CURRICULUM.md). Problem statements: [`SWE_HTTP_APIS_LAB_GUIDE.md`](../../../SWE_HTTP_APIS_LAB_GUIDE.md).
 
-### Chapter 1: From HTTP to REST APIs (7)
+### Chapter 1: From HTTP to REST APIs (4)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
 | api-00 | Talk to a Server by Hand | L0 | Curl a black-box server; Investigation form (linux box). |
 | api-f1 | Start the TravelBuddy Server | L0 | Starter quits on launch; keep `travelbuddy/` listening and answer `GET /health` → 200 `{"ok": true}`. |
-| api-f1-design | Design the TravelBuddy API Contract | L1 | Write `travelbuddy/openapi.yaml` before implementing routes. |
-| api-f2 | Build the Trips API | L1 | First REST piece: trips only — `main.py`, `db.py`, `trips.py`. |
-| api-f3 | Add Stops and Profile | L1 | Second REST piece: stops + profile; trips already work. |
-| api-01 | Find Why Saved Stops Disappear | L1 | Frontend said Saved; store disagrees. False **2xx**, missing `Location`, **415**, off-contract path. |
-| api-04 | Give Every Error a Consistent Shape | L1 | Problem Details for domain + framework errors (Ch1 checkpoint). |
+| api-f2 | Build the Trips API | L1 | First REST piece: trips only — `main.py`, `db.py`, `trips.py` (OpenAPI planted). |
+| api-f3 | Add Stops and Profile | L1 | Second REST piece: stops + profile; trips already work. Chapter 1 ends here. |
 
-### Chapter 2: Local Chaos While Developing (5)
+### Chapter 2: Local Chaos While Developing (6)
 
 | Lab | Title | Diff | Description |
 | --- | --- | --- | --- |
-| api-06 | Fix the Trip Timeline | L2 | Cursor pagination under concurrent stop inserts; filters and limit cap. |
-| api-07 | Stop Flaky Retries From Doubling Stops | L2 | `Idempotency-Key` on create; set-state PATCH; defined second DELETE. |
-| api-05 | Slow Down the Hammering Client | L1 | Rate-limit stop create with **429** + `Retry-After` (pack planned). |
-| api-08 | Two Tabs Editing One Trip | L2 | ETag + `If-Match` → 412; `If-None-Match` → 304. |
-| api-09 | Ship v2 Without Breaking Old Tabs | L2 | Free-text `when` → typed `date_at`; path versioning + deprecation. |
+| api-02 | Page the Place Catalog | L1 | Offset paging with `page` + `limit` on the city place catalog. |
+| api-06 | Keep Place Paging Stable When Places Change | L2 | Replace offset paging with cursors; stable mid-walk under creates/deletes. |
+| api-07 | Make Stop Writes Safe to Retry | L2 | Flaky UI retries: `Idempotency-Key`; set-state PATCH; defined second DELETE. |
+| api-05 | Slow Down the Hammering Client | L1 | After retries: rate-limit stop create with **429** + `Retry-After`. |
+| api-08 | Add ETags for Concurrent Edits | L2 | Two tabs on one trip: ETag + `If-Match` → 412; `If-None-Match` → 304. |
+| api-09 | Ship v2 Without Breaking Old Tabs | L2 | Free-text `when` → typed `date_at`; path versioning + deprecation; Ch2 checkpoint. |
 
 ### Chapter 3: Live Tabs Without Refresh (2)
 

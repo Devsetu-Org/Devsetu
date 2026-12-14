@@ -3,137 +3,9 @@ info:
   title: TravelBuddy API
   version: 1.0.0
   description: >
-    Full team-agreed TravelBuddy contract (trips, stops, profile).
-    Full TravelBuddy contract — implement stops and profile against this file.
+    Stops and profile contract for this lab. Trips already work from the
+    previous lab — implement these five operations in stops.py and profile.py.
 paths:
-  /trips:
-    get:
-      operationId: listTrips
-      summary: List trips
-      responses:
-        "200":
-          description: Trip list
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, name]
-                      properties:
-                        id: { type: string }
-                        name: { type: string }
-    post:
-      operationId: createTrip
-      summary: Create a trip
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name: { type: string }
-      responses:
-        "201":
-          description: Created
-          headers:
-            Location:
-              description: Path of the new trip
-              schema: { type: string }
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, name]
-                properties:
-                  id: { type: string }
-                  name: { type: string }
-        "400":
-          description: Malformed JSON
-        "409":
-          description: Duplicate trip name
-        "415":
-          description: Unsupported media type
-        "422":
-          description: Empty or invalid name
-  /trips/{trip_id}:
-    get:
-      operationId: getTrip
-      summary: Retrieve one trip
-      parameters:
-        - name: trip_id
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: Trip
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, name]
-                properties:
-                  id: { type: string }
-                  name: { type: string }
-        "404":
-          description: Trip not found
-        "405":
-          description: Method not allowed
-    patch:
-      operationId: renameTrip
-      summary: Rename a trip
-      parameters:
-        - name: trip_id
-          in: path
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name: { type: string }
-      responses:
-        "200":
-          description: Updated trip
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, name]
-                properties:
-                  id: { type: string }
-                  name: { type: string }
-        "404":
-          description: Trip not found
-        "409":
-          description: Duplicate name
-        "415":
-          description: Unsupported media type
-        "422":
-          description: Invalid name
-    delete:
-      operationId: deleteTrip
-      summary: Delete a trip
-      parameters:
-        - name: trip_id
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        "204":
-          description: Deleted
-        "404":
-          description: Trip not found
   /trips/{trip_id}/stops:
     get:
       operationId: listStops
@@ -145,7 +17,9 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Stop list
+          description: >
+            Success. Returns every stop for this trip as a JSON object
+            with an items array. An empty list is still 200.
           content:
             application/json:
               schema:
@@ -164,7 +38,8 @@ paths:
                         place: { type: string }
                         visited: { type: boolean }
         "404":
-          description: Trip not found
+          description: >
+            No trip exists for the given trip_id.
     post:
       operationId: createStop
       summary: Add a stop to a trip
@@ -185,11 +60,9 @@ paths:
                 place: { type: string }
       responses:
         "201":
-          description: Created
-          headers:
-            Location:
-              description: Path of the new stop
-              schema: { type: string }
+          description: >
+            Stop created. Response body is the new stop with id, trip_id,
+            date, and place.
           content:
             application/json:
               schema:
@@ -202,13 +75,15 @@ paths:
                   place: { type: string }
                   visited: { type: boolean }
         "404":
-          description: Trip not found
+          description: >
+            No trip exists for the given trip_id.
         "409":
-          description: Duplicate date on this trip
-        "415":
-          description: Unsupported media type
+          description: >
+            This trip already has a stop on this date. Trigger when date
+            (after trim) matches another stop on the same trip.
         "422":
-          description: Invalid date or place
+          description: >
+            date or place is missing, empty, or only whitespace after trim.
   /stops/{stop_id}:
     delete:
       operationId: deleteStop
@@ -220,16 +95,19 @@ paths:
           schema: { type: string }
       responses:
         "204":
-          description: Deleted
+          description: >
+            Stop deleted. Response has no body.
         "404":
-          description: Stop not found
+          description: >
+            No stop exists for the given stop_id.
   /profile:
     get:
       operationId: getProfile
       summary: Retrieve the profile
       responses:
         "200":
-          description: Profile
+          description: >
+            Success. Returns the profile with display_name.
           content:
             application/json:
               schema:
@@ -250,7 +128,8 @@ paths:
                 display_name: { type: string }
       responses:
         "200":
-          description: Updated profile
+          description: >
+            Profile updated. Returns the profile with the new display_name.
           content:
             application/json:
               schema:
@@ -258,7 +137,10 @@ paths:
                 required: [display_name]
                 properties:
                   display_name: { type: string }
-        "415":
-          description: Unsupported media type
+        "400":
+          description: >
+            Body is not valid JSON. Trigger when the payload cannot be
+            parsed (for example a broken object).
         "422":
-          description: Invalid display name
+          description: >
+            display_name is present but empty or only whitespace after trim.

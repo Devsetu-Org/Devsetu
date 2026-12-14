@@ -37,7 +37,7 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 | # | Slug | One job | Labs it covers |
 | --- | --- | --- | --- |
-| **B0** | `what-is-a-database` | Database vs DBMS; **psql client → Postgres server** for Part A labs; SQL; relational table / row / column | db-00 · optional Maple Library ER+DDL (`db-opt-01` / `db-opt-02`, ≤5 entities) · *(setup for Ch1)* |
+| **B0** | `what-is-a-database` | Database vs DBMS; **psql client → Postgres server** for Part A labs; SQL; relational table / row / column | db-00 · optional Maple Library (`db-opt-01` / `db-opt-02`, ≤5 entities) · *(setup for Ch1)* |
 | **B0b** | `sql-and-psql-basics` | Cheat sheet: SQL keywords before JOIN; psql meta-commands; lab shell basics | db-00 · *(reference for Ch1)* |
 | **B1** | `related-tables-and-joins` | Foreign keys; INNER vs LEFT JOIN; orphans; reading across tables | db-01 · db-02 · db-03 · db-04 |
 | **B2** | `groups-aggregates-and-having` | GROUP BY, aggregates, HAVING vs WHERE; occupancy / rollup thinking | db-05 · db-06 · db-07 |
@@ -51,7 +51,7 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 **No Capstone blog.** Opening-day practice stays in Chapter 6 labs.
 
-**Optional Maple Library modelling** is a Play shelf chapter (**Optional · Design a Data Model**) with two labs (`db-opt-01` ER Investigation, `db-opt-02` DDL). Four entities, three one-to-many links, five-entity ceiling. Not a separate blog. B0’s last section points at it.
+**Optional Maple Library modelling** is a Play shelf chapter (**Optional · Design a Data Model**) with two labs (`db-opt-01` Investigation, `db-opt-02` open-ended schema practice). Institute central library / paper ledgers story. Four entities, three one-to-many links, five-entity ceiling. Not a separate blog. B0’s last section points at it.
 
 ---
 
@@ -59,7 +59,7 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 ```text
 [B0] → [B0b cheat sheet] → db-00 · db-01 · db-02 · db-03 · db-04
-         ↳ optional (anytime): db-opt-01 ER-model Maple Library → db-opt-02 DDL Maple Library
+         ↳ optional (anytime): db-opt-01 investigate ledgers → db-opt-02 CREATE TABLE
 [B1] → (after db-00) before join practice — relatedLabs db-01…04
 [B2] → db-05 · db-06 · db-07
 [B3] → db-08 · db-09

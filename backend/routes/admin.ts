@@ -19,7 +19,6 @@ const {
   isUserRole,
   reviewTracksForRole,
   USER_ROLES,
-  REVIEW_TRACK_IDS,
 } = require('../auth/roles');
 
 const pool = require('../db/pool');
@@ -46,7 +45,7 @@ function publicAdminUser(user: {
     name: user.name ?? null,
     status: user.status,
     role,
-    reviewTracks: role === 'reviewer' ? (user.reviewTracks || []) : [],
+    reviewTracks: [],
     admin: role === 'admin',
     createdAt: user.createdAt ?? null,
   };
@@ -54,7 +53,7 @@ function publicAdminUser(user: {
 
 function parseRoleBody(body: Record<string, unknown> | null | undefined): {
   ok: true;
-  role: 'admin' | 'reviewer' | 'learner';
+  role: 'admin' | 'pilot' | 'learner';
   reviewTracks: string[];
 } | { ok: false; error: string } {
   const raw = body || {};
@@ -62,15 +61,8 @@ function parseRoleBody(body: Record<string, unknown> | null | undefined): {
   if (!isUserRole(roleRaw)) {
     return { ok: false, error: `role must be one of: ${USER_ROLES.join(', ')}` };
   }
-  const role = roleRaw as 'admin' | 'reviewer' | 'learner';
-  const reviewTracks = reviewTracksForRole(role, raw.reviewTracks ?? raw.review_tracks);
-  if (role === 'reviewer' && reviewTracks.length === 0) {
-    return {
-      ok: false,
-      error: `reviewer requires at least one track (${REVIEW_TRACK_IDS.join(', ')})`,
-    };
-  }
-  return { ok: true, role, reviewTracks };
+  const role = roleRaw as 'admin' | 'pilot' | 'learner';
+  return { ok: true, role, reviewTracks: reviewTracksForRole(role, []) };
 }
 
 router.get(
@@ -167,12 +159,96 @@ router.put(
 );
 
 router.get(
+  '/pilot-members',
+  requireAdmin,
+  async (_req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const { listPilotMembers } = require('../billing/pilotMembers');
+      const members = await listPilotMembers();
+      res.json({ members });
+    } catch (e) {
+      next(e);
+    }
+  },
+);
+
+router.post(
+  '/pilot-members',
+  requireAdmin,
+  async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const body = (req.body || {}) as { emails?: unknown };
+      const { addPilotMembers } = require('../billing/pilotMembers');
+      res.json(await addPilotMembers(body.emails));
+    } catch (e) {
+      const err = e as { status?: number; message?: string };
+      if (err.status === 400) {
+        res.status(400).json({ error: err.message || 'Invalid email list' });
+        return;
+      }
+      next(e);
+    }
+  },
+);
+
+router.delete(
+  '/pilot-members',
+  requireAdmin,
+  async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const body = (req.body || {}) as { email?: unknown };
+      const { removePilotMember } = require('../billing/pilotMembers');
+      const members = await removePilotMember(body.email);
+      res.json({ members });
+    } catch (e) {
+      const err = e as { status?: number; message?: string };
+      if (err.status === 400) {
+        res.status(400).json({ error: err.message || 'Invalid email' });
+        return;
+      }
+      next(e);
+    }
+  },
+);
+
+router.get(
+  '/pilot-access',
+  requireAdmin,
+  async (_req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const { loadPilotAccess } = require('../billing/pilotAccess');
+      res.json(await loadPilotAccess(true));
+    } catch (e) {
+      next(e);
+    }
+  },
+);
+
+router.put(
+  '/pilot-access',
+  requireAdmin,
+  async (req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction) => {
+    try {
+      const body = (req.body || {}) as { labCategories?: unknown; minorIds?: unknown };
+      const { savePilotAccess } = require('../billing/pilotAccess');
+      res.json(await savePilotAccess(body.labCategories, body.minorIds));
+    } catch (e) {
+      const err = e as { status?: number; message?: string };
+      if (err.status === 400) {
+        res.status(400).json({ error: err.message || 'Invalid pilot access' });
+        return;
+      }
+      next(e);
+    }
+  },
+);
+
+router.get(
   '/meta',
   requireAdmin,
   (_req: ExpressRequest, res: ExpressResponse) => {
     res.json({
       roles: USER_ROLES,
-      reviewTracks: REVIEW_TRACK_IDS,
     });
   },
 );
@@ -227,12 +303,8 @@ router.post(
       }
 
       if (user.status === 'active' && user.role === parsed.role) {
-        const sameTracks =
-          JSON.stringify(user.reviewTracks || []) === JSON.stringify(parsed.reviewTracks);
-        if (sameTracks) {
-          res.json({ user: publicAdminUser(user) });
-          return;
-        }
+        res.json({ user: publicAdminUser(user) });
+        return;
       }
 
       const updated = await approveUser({
@@ -259,15 +331,13 @@ router.patch(
       }
 
       const body = (req.body || {}) as Record<string, unknown>;
-      const wantsRole = body.role !== undefined || body.reviewTracks !== undefined || body.review_tracks !== undefined;
-      if (!wantsRole) {
-        res.status(400).json({ error: 'Provide role and/or reviewTracks' });
+      if (body.role === undefined) {
+        res.status(400).json({ error: 'Provide role' });
         return;
       }
 
       const parsed = parseRoleBody({
-        role: body.role !== undefined ? body.role : user.role,
-        reviewTracks: body.reviewTracks ?? body.review_tracks ?? user.reviewTracks,
+        role: body.role,
       });
       if (!parsed.ok) {
         res.status(400).json({ error: parsed.error });

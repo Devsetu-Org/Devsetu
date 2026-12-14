@@ -1,4 +1,8 @@
-# TravelBuddy — find why saved stops disappear
+# Make the API Tell the Truth
 
-Routes from the trips/stops/profile table are present, but a few answers lie.
-Run `clients/website_sim.py` against a listening server to replay the frontend session.
+Two planted lies in `trips.py` / `stops.py`:
+
+1. Creates must tell the truth (status matches the store; success → **201** + `Location`).
+2. Non-JSON bodies → **415**.
+
+See the brief. **Submit** probes both.

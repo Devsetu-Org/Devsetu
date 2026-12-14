@@ -121,7 +121,7 @@ function requireAdmin(req: ExpressRequest, res: ExpressResponse, next: ExpressNe
   });
 }
 
-/** Admin or reviewer — for challenge Review tab. */
+/** Admins only — the challenge Review tab. Pilot accounts do not review labs. */
 function requireReviewStaff(req: ExpressRequest, res: ExpressResponse, next: ExpressNextFunction): void {
   requireInterviewer(req, res, () => {
     if (res.headersSent) return;
@@ -133,7 +133,7 @@ function requireReviewStaff(req: ExpressRequest, res: ExpressResponse, next: Exp
 
     const userId = String(req.user?.sub || req.user?.userId || '');
     if (!userId) {
-      res.status(403).json({ error: 'reviewers and admins only' });
+      res.status(403).json({ error: 'admins only' });
       return;
     }
 
@@ -142,12 +142,12 @@ function requireReviewStaff(req: ExpressRequest, res: ExpressResponse, next: Exp
       .then((dbUser: { isAdmin?: boolean; email?: string; role?: string } | null) => {
         if (res.headersSent) return;
         if (dbUser && canAccessReviewTab({ ...dbUser, admin: resolveAdminFlag(dbUser) })) {
-          if (req.user && dbUser.role) req.user.role = dbUser.role as 'admin' | 'reviewer' | 'learner';
+          if (req.user && dbUser.role) req.user.role = dbUser.role as 'admin' | 'pilot' | 'learner';
           if (req.user && resolveAdminFlag(dbUser)) req.user.admin = true;
           next();
           return;
         }
-        res.status(403).json({ error: 'reviewers and admins only' });
+        res.status(403).json({ error: 'admins only' });
       })
       .catch((e: unknown) => next(e));
   });

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Friend-app checklist (shell smoke) — exit 0 when green.
-# Prefer travelbuddy/clients/friend_app_checklist.py for the full grade path.
 set -u
 BASE="${1:-http://127.0.0.1:8080}"
 fail(){ echo "CHECK FAIL: $*"; exit 1; }

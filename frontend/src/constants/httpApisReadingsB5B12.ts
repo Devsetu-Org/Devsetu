@@ -15,28 +15,28 @@ export const HTTP_APIS_READINGS_B5_B12: K8sReading[] = [
     showBlogStamp: true,
     gatedByChallengeId: 'api-06-paging-fixtures-that-keep-changing',
     lede:
-      'Lists grow while you scroll. Two tabs edit the same row at once. Both problems are the same shape: the world moved between your read and your next action. This post covers cursor paging for stable lists, and ETags so stale writes fail out loud instead of silently winning.',
+      'A trip timeline grows while you scroll. Two tabs edit the same trip at once. Both problems are the same shape: the world moved between your read and your next action. This post covers cursor paging for stable stop lists, and ETags so stale writes fail out loud instead of silently winning.',
     sections: [
       {
         id: 'why-page',
         title: 'Why page at all',
         body: [
-          'Returning every row in one response does not scale: huge payloads, memory spikes, and clients that only need twenty items still pay for thousands. **Paging** returns a slice plus a way to ask for the next slice. A **limit** belongs in the contract — default, maximum, and a clear error when the client asks for too much.',
+          'Returning every stop in one response does not scale: huge payloads, memory spikes, and a UI that only needs twenty items still pays for thousands. **Paging** returns a slice plus a way to ask for the next slice. A **limit** belongs in the contract — default, maximum, and a clear error when the client asks for too much.',
         ],
       },
       {
         id: 'offset-drift',
         title: 'Offset paging drifts under inserts',
         body: [
-          'Offset paging says “skip the first *N* rows, then take *limit*.” That works when the list is frozen. When new rows land **above** the window while you scroll, the same row can appear on two pages — or a row can vanish between pages.',
+          'Offset paging says “skip the first *N* stops, then take *limit*.” That works when the list is frozen. When a seed importer adds stops **above** the window while you scroll, the same stop can appear on two pages — or a stop can vanish between pages.',
         ],
         figure: {
           animation: 'http-offset-drift',
           animate: true,
           imageAlt:
-            'Page 1 shows A B C. An insert at the top shifts everything. Page 2 then repeats C and looks like it skipped rows.',
+            'Page 1 shows Panaji, Calangute, Anjuna. A new stop is inserted at the top and shifts everything down. Page 2 then starts with Anjuna again, followed by Vagator and Morjim.',
           caption:
-            'Offset is a count of rows. Inserts change which rows those counts point at.',
+            'Offset is a count of stops. Inserts change which stops those counts point at.',
           flush: true,
         },
       },
@@ -44,14 +44,14 @@ export const HTTP_APIS_READINGS_B5_B12: K8sReading[] = [
         id: 'cursors',
         title: 'A cursor is a bookmark, not a page number',
         body: [
-          'A **cursor** encodes “I have already seen everything up to this sort position.” The next page asks for rows **after** that position. Inserts above the bookmark do not pull old rows back into view.',
+          'A **cursor** encodes “I have already seen everything up to this sort position.” The next page asks for stops **after** that position. Inserts above the bookmark do not pull old stops back into view.',
           'Cursors need a **stable, unique sort order** — often `(created_at, id)`. Treat the cursor string as **opaque**: clients send it back unchanged. A cursor belongs to one filter set — reusing it with different filters is an error. Omit `next_cursor` on the last page.',
         ],
         figure: {
           animation: 'http-cursor-bookmark',
           animate: true,
           imageAlt:
-            'A bookmark sits after order 42. New rows insert above. The next page still starts after 42.',
+            'A bookmark sits after Anjuna. New stops insert above. The next page still starts after Anjuna.',
           caption:
             'The cursor remembers a place in the ordered list, not “page 3.”',
           flush: true,
@@ -111,11 +111,11 @@ export const HTTP_APIS_READINGS_B5_B12: K8sReading[] = [
     relatedLabs: [
       {
         challengeId: 'api-06-paging-fixtures-that-keep-changing',
-        label: 'Fix paging under inserts',
+        label: 'Page the Stop Timeline',
       },
       {
         challengeId: 'api-08-two-organisers-one-fixture',
-        label: 'Protect concurrent edits',
+        label: 'Add ETags for Concurrent Edits',
       },
     ],
   },
@@ -220,11 +220,11 @@ export const HTTP_APIS_READINGS_B5_B12: K8sReading[] = [
     relatedLabs: [
       {
         challengeId: 'api-07-the-four-counted-twice',
-        label: 'Stop retries from doubling creates',
+        label: 'Make Stop Writes Safe to Retry',
       },
       {
         challengeId: 'api-09-overs-is-not-a-number',
-        label: 'Evolve fields without breaking clients',
+        label: 'Ship v2 Without Breaking Old Tabs',
       },
     ],
   },

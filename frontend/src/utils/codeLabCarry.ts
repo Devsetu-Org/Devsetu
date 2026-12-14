@@ -1,4 +1,5 @@
 import {
+  CODE_LAB_ENFORCE_EARLIER_GATE,
   earlierCodeLabSteps,
   codeLabPersistId,
   type CodeLabCarryStep,
@@ -30,6 +31,9 @@ export function resolveEarlierCodeLabSteps(
   challengeId: string,
   language: string,
 ): CodeLabEarlierStep[] {
+  // In-lab editor gate (right panel). Shelf locking uses unfinishedCodeLabSteps
+  // directly and does not depend on this flag.
+  if (!CODE_LAB_ENFORCE_EARLIER_GATE) return [];
   return earlierCodeLabSteps(challengeId).map((step: CodeLabCarryStep) => ({
     challengeId: step.challengeId,
     label: step.label,

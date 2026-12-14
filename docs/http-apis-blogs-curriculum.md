@@ -32,7 +32,7 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 **No Capstone / integration-checklist blog.** Chapter 5 is lab practice only.
 
-**No standalone honesty blog.** Honesty + one error shape in B2; practice in api-01 / api-04.
+**No standalone honesty blog.** Honesty + one error shape in B2; practiced via status codes in api-f2 / api-f3 (no separate honesty lab on the shelf).
 
 > Legacy slug `api-contracts-with-openapi` still resolves to B2.
 
@@ -40,8 +40,8 @@ Those belong in **labs**. `relatedLabs` may link for practice; teaching copy sta
 
 ```text
 B0 → B1 → api-00 → api-f1
-B2 → contract → f2 → f3 → api-01 → api-04
-B4 → api-06 → api-07 → api-08
+B2 → f2 → f3
+B4 → api-02 → api-06 → api-07 → api-08
 B5 → (after api-06) → api-07 → api-09
 B6 → api-13 → api-14
 B7 → B8 → B9 → api-15 (capstone lab, no blog)

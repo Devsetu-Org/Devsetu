@@ -3,15 +3,15 @@
   "number": 643,
   "finalized": false,
   "title": "Give Every Error a Consistent Shape",
-  "description": "**SITUATION:**\n\nThe frontend can now call the TravelBuddy API, but every failure looks different. An empty trip name returns `{\"error\": \"bad\"}`. A malformed stop date produces the framework's default validation response. A request for a trip that does not exist returns a plain-text **404**. The frontend has to understand several unrelated error shapes just to tell a user what went wrong.\n\nAn API should make failures as predictable as successes. **Problem Details** is a standard JSON error representation. For this project, every error response must use the media type `application/problem+json` and include `type`, `title`, `status`, `detail`, and a stable application-specific `code`.\n\n**YOUR TASK:**\n\n1. Define one Problem Details response format for all API errors, using `application/problem+json` and the fields `type`, `title`, `status`, `detail`, and `code`.\n2. Convert application errors to this format. Include useful stable codes such as `name_empty`, `trip_not_found`, and `empty_date` where they apply.\n3. Convert FastAPI/framework-generated errors\u2014including request validation, unknown paths (**404**), and unsupported methods (**405**)\u2014to the same format.\n4. Keep the HTTP status line consistent with the `status` field in the response body.\n5. Exercise successful requests and representative failures with `curl` or the supplied API checks. Confirm that errors have the same structure without hiding the specific detail the client needs to display.\n",
+  "description": "**SITUATION:**\n\nYour TravelBuddy API can create trips and stops, and the honest-status work is in place \u2014 but when something goes wrong, every failure looks different. An empty trip name returns `{\"error\": \"bad\"}`. A bad stop date dumps the framework's default validation body. A missing trip returns plain-text **404**. Any UI you build (or any script you write) has to understand several unrelated shapes just to show what failed.\n\nYou want failures as predictable as successes. **Problem Details** is a standard JSON error representation. For this project, every error response must use `application/problem+json` and include `type`, `title`, `status`, `detail`, and a stable application-specific `code`.\n\n**YOUR TASK:**\n\n1. Define one Problem Details format for all API errors: media type `application/problem+json`, fields `type`, `title`, `status`, `detail`, and `code`. 2. Convert your application errors to that format. Use stable codes such as `name_empty`, `trip_not_found`, and `empty_date` where they apply. 3. Convert FastAPI/framework-generated errors \u2014 request validation, unknown paths (**404**), unsupported methods (**405**) \u2014 to the same format. 4. Keep the HTTP status line consistent with the `status` field in the body. 5. Exercise successes and representative failures (curl or the supplied checks). Confirm every error shares the structure without hiding the detail you need to display.\n",
   "difficulty": "L1",
   "tags": [
     "http-apis",
     "l1",
     "code-lab",
-    "chapter-your-first-rest-api",
     "problem-details",
-    "travelbuddy"
+    "travelbuddy",
+    "off-shelf"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -24,13 +24,12 @@
       "Build one helper that returns JSONResponse with media_type application/problem+json.",
       "Stable codes: name_empty, trip_not_found, empty_date \u2014 keep them consistent.",
       "Override FastAPI exception handlers for RequestValidationError, HTTPException, and a catch-all 404/405.",
-      "The status field in the body must match the HTTP status line.",
-      "Run travelbuddy/clients/error_sim.py to see the inconsistent shapes before you fix them."
+      "The status field in the body must match the HTTP status line."
     ],
-    "overview": "Replace inconsistent error responses with one Problem Details format for application errors, validation failures, unknown paths, and wrong methods.",
+    "overview": "Make every TravelBuddy failure share one Problem Details shape \u2014 domain errors, validation, unknown paths, and wrong methods.",
     "brief": "Return every API error in one machine-readable Problem Details format, including framework-generated errors.",
-    "solution": "# Solution \u2014 Give Every Error a Consistent Shape\n\nCentralize errors as `application/problem+json` with `type`, `title`, `status`, `detail`, and `code`.\n\nConvert domain errors and FastAPI validation / 404 / 405 handlers to that shape. Keep HTTP status aligned with `status` in the body. Success paths stay unchanged.\n",
-    "idLabel": "04",
+    "solution": "# Solution \u2014 Give Every Error a Consistent Shape\n\nCentralize errors as `application/problem+json` with `type`, `title`, `status`, `detail`, and `code`.\n\nConvert domain errors and FastAPI validation / 404 / 405 handlers to that shape. Keep the HTTP status line aligned with `status` in the body. Success paths stay unchanged.\n",
+    "idLabel": "06",
     "theory": ""
   },
   "platformSpec": {
@@ -45,7 +44,10 @@
       "entryFile": "travelbuddy/main.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

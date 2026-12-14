@@ -6,24 +6,19 @@
 export const ACCESS_LOCKED = false;
 
 /**
- * Until the pilot opens, every lab stays closed for anyone who is not an admin.
- * Admins can still open labs. Flip to false when the pilot starts.
+ * Until the pilot opens, every lab stays closed for learners.
+ * Admins and pilot accounts can still open labs. Flip to false when the pilot starts.
  */
 export const LABS_ADMIN_ONLY = true;
 
-export const PILOT_BANNER = 'Pilot starting 15th Dec';
+export const PILOT_BANNER = 'Pilot Run : 15th - 31st Dec';
 
-export const LABS_ADMIN_ONLY_MSG = 'Pilot starting 15th Dec. Labs are open for admins until then.';
-
-export const WAITLIST_PATH = '/waitlist';
-
-/** Old campus URL — keep working via redirect. */
-export const LEGACY_WAITLIST_PATH = '/nitw';
+export const LABS_ADMIN_ONLY_MSG = 'Pilot starting 15th Dec. Labs are open for admins and pilot accounts until then.';
 
 export const ACCESS_LOCKED_OPEN_MSG =
-  'Labs open with the closed pilot (15 Dec – 31 Dec). Join the waitlist at /waitlist.';
+  'Labs open with the closed pilot (15 Dec – 31 Dec).';
 
-/** Closed pilot window shown on the waitlist page. */
+/** Closed pilot window. */
 export const PILOT = {
   startsLabel: '15 Dec 2026',
   endsLabel: '31 Dec 2026',

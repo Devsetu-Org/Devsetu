@@ -44,8 +44,11 @@
       ],
       "entryFile": "travelbuddy/openapi.yaml",
       "lsp": {
-        "python": false
-      }
+        "python": true
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

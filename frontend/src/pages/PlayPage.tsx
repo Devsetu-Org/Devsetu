@@ -29,6 +29,7 @@ import {
   getPlayDomain,
   getPlayPanel,
   isPlayDomainId,
+  isPublishedPlayDomain,
   listPlayCatalogEntries,
   looksLikePlaySessionId,
   playCatalogPath,
@@ -40,7 +41,7 @@ import { WHITEBOARD_ENABLED, WHITEBOARD_PATH } from '../constants/whiteboard';
 import type { K8sTrackItem } from '../constants/k8sReadings';
 import { readingTrackForPanel } from '../constants/readingTracks';
 import type { ChallengePublic } from '../types/domain';
-import { isAdminUser, isReviewStaff, getCurrentUser } from '../services/authApi';
+import { isAdminUser, isPilotUser, getCurrentUser } from '../services/authApi';
 import { ACCESS_LOCKED, ACCESS_LOCKED_OPEN_MSG, LABS_ADMIN_ONLY, LABS_ADMIN_ONLY_MSG } from '../constants/accessLock';
 import LabLockButton from '../components/LabLockButton';
 import { visibilityMark } from '../constants/roles';
@@ -125,10 +126,8 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   const navigate = useNavigate();
   const { currentUser } = useAppState();
   const isAdmin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
-  const showVisibilityMarks =
-    isAdmin ||
-    isReviewStaff(currentUser) ||
-    isReviewStaff(getCurrentUser());
+  const isPilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
+  const showVisibilityMarks = isAdmin;
   const params = useParams<{ domainId?: string; panelId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -146,7 +145,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   const isDomainHub = Boolean(domainId && domain && !panel);
   const readingTrack = readingTrackForPanel(domainId, panel?.id);
   const contentLocked = ACCESS_LOCKED && !isAdmin;
-  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdmin;
+  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdmin && !isPilot;
 
   useEffect(() => {
     if (params.domainId && !domainId) {
@@ -373,10 +372,11 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
               <div className="play-paper-section-grid" aria-label="Track categories">
                 {PLAY_DOMAINS.map((d) => {
                   const count = domainLabCount(d);
+                  const published = isPublishedPlayDomain(d.id);
                   // Chapter-shelf domains (e.g. Distributed Systems) are browsable
                   // before any pack challengeIds exist — same rule as panel tiles.
                   const hasShelf = d.panels.some(panelHasChapterShelf);
-                  const empty = d.panels.length === 0 || (count === 0 && !hasShelf);
+                  const empty = published && (d.panels.length === 0 || (count === 0 && !hasShelf));
                   if (empty) {
                     return (
                       <div
@@ -397,12 +397,12 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                       className="play-paper-section-card"
                     >
                       <span className="play-paper-section-kicker">
-                        {count} lab{count === 1 ? '' : 's'}
+                        {published ? `${count} lab${count === 1 ? '' : 's'}` : 'Coming soon'}
                       </span>
                       <strong className="play-paper-section-title">{d.label}</strong>
                       <p className="play-paper-section-blurb">{d.blurb}</p>
                       <span className="play-paper-section-cta">
-                        Start here
+                        {published ? 'Start here' : 'Coming soon'}
                         <span aria-hidden>→</span>
                       </span>
                     </Link>
@@ -781,11 +781,17 @@ export default function PlayPage(): JSX.Element {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const labId = searchParams.get('lab');
+  const trackClosed = isPlayDomainId(params.domainId) && !isPublishedPlayDomain(params.domainId);
   const restoringSession =
     playState === 'library' &&
     Boolean(params.domainId) &&
     !params.panelId &&
     looksLikePlaySessionId(params.domainId);
+
+  useEffect(() => {
+    if (!trackClosed || !labId) return;
+    navigate(window.location.pathname, { replace: true });
+  }, [trackClosed, labId, navigate]);
 
   // Guest deep-link (?lab=): never park on a forever "Reopening" spinner — ask to sign in.
   useEffect(() => {
@@ -827,7 +833,8 @@ export default function PlayPage(): JSX.Element {
   // Only show the reopen splash while signed in and restore can actually run.
   // startError means open was refused — show the shelf, not a forever spinner.
   const reopeningLab =
-    authMode === 'interviewer'
+    !trackClosed
+    && authMode === 'interviewer'
     && Boolean(labId)
     && !startError
     && (playState === 'library' || (playState === 'active' && !activeSession))

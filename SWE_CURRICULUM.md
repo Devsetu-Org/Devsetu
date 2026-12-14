@@ -160,29 +160,27 @@ One growing **22 Yards stack** per session, a `dev-box` like Git plus the stores
 
 **Job.** You own TravelBuddy's APIs the frontend (and later partners) call, and later the call from `travelbuddy/` to a small `reminders/` gRPC service.
 
-**Detailed lab specs.** [`SWE_HTTP_APIS_CURRICULUM.md`](./SWE_HTTP_APIS_CURRICULUM.md) · [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md). Ch1: raw HTTP → listen → OpenAPI → trips → stops → honesty → Problem Details. Auth (incl. CORS `api-03`) later; Explore gRPC/GraphQL off the shelf for now.
+**Detailed lab specs.** [`SWE_HTTP_APIS_CURRICULUM.md`](./SWE_HTTP_APIS_CURRICULUM.md) · [`SWE_HTTP_APIS_LAB_GUIDE.md`](./SWE_HTTP_APIS_LAB_GUIDE.md). Ch1 (four labs): raw HTTP → listen → trips → stops + profile. Auth (incl. CORS `api-03`) later; Explore gRPC/GraphQL off the shelf for now.
 
-### Chapter 1: From HTTP to REST APIs (7)
+### Chapter 1: From HTTP to REST APIs (4)
 
 | Lab | Title | L | Situation |
 | --- | --- | --- | --- |
 | api-00 | Talk to a Server by Hand | L0 | Curl a black-box server on `:8000`; record findings in Investigation. |
 | api-f1 | Start the TravelBuddy Server | L0 | Starter quits before it listens. Bind loopback and make `GET /health` return **200** `{"ok": true}`. |
-| api-f1-design-the-contract | Design the TravelBuddy API Contract | L1 | Write `travelbuddy/openapi.yaml` (OpenAPI 3.1) before implementing routes. |
-| api-f2 | Build the Trips API | L1 | Implement trips from the OpenAPI contract — small tree (`main.py`, `db.py`, `trips.py`). |
-| api-f3 | Add Stops and Profile | L1 | Implement stops + profile from the same contract; trips already work. |
-| api-01 | Find Why Saved Stops Disappear | L1 | Investigation + fixes: false Save, missing `Location`, **415**, off-contract path. |
-| api-04 | Give Every Error a Consistent Shape | L1 | Problem Details on every error (application + framework). |
+| api-f2 | Build the Trips API | L1 | Implement trips from the planted OpenAPI contract — small tree (`main.py`, `db.py`, `trips.py`). |
+| api-f3 | Add Stops and Profile | L1 | Implement stops + profile from the same contract; trips already work. Chapter 1 ends here. |
 
-### Chapter 2: Local Chaos While Developing (5)
+### Chapter 2: Local Chaos While Developing (6)
 
 | Lab | Title | L | Situation |
 | --- | --- | --- | --- |
-| api-06 | Fix the Trip Timeline | L2 | Offset paging duplicates/skips while a seed importer inserts stops. Cursors, filters, limit cap. |
-| api-07 | Stop Flaky Retries From Doubling Stops | L2 | Retries double creates, undo a toggle, crash a second delete. Idempotency + safe/idempotent methods. |
-| api-05 | Slow Down the Hammering Client | L1 | Rate-limit stop create with **429** + `Retry-After` (pack planned). |
-| api-08 | Two Tabs Editing One Trip | L2 | Lost updates and wasteful polling. ETag + `If-Match` / `If-None-Match`. |
-| api-09 | Ship v2 Without Breaking Old Tabs | L2 | Free-text `when` → typed `date_at`. Path versioning + deprecation; Chapter 2 checkpoint. |
+| api-02 | Page the Place Catalog | L1 | Offset paging with `page` + `limit` on the city place catalog. |
+| api-06 | Keep Place Paging Stable When Places Change | L2 | Replace offset paging with cursors — stable mid-walk under creates/deletes. |
+| api-07 | Make Stop Writes Safe to Retry | L2 | Flaky UI retries: Idempotency-Key, set-state PATCH, defined second DELETE. |
+| api-05 | Slow Down the Hammering Client | L1 | After retries: rate-limit stop create with **429** + `Retry-After`. |
+| api-08 | Add ETags for Concurrent Edits | L2 | Two tabs on one trip: ETag + `If-Match` / `If-None-Match`. |
+| api-09 | Ship v2 Without Breaking Old Tabs | L2 | Free-text `when` → typed `date_at`; path versioning + deprecation; Ch2 checkpoint. |
 
 ### Chapter 3: Live Tabs Without Refresh (2)
 

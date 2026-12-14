@@ -1,1 +1,3 @@
-Fix the partner façade until `clients/friend_app_checklist.py` is green.
+# Capstone
+
+Fix the partner façade until **Submit**'s friend-app checklist is green.

@@ -1,4 +1,5 @@
-# Fix the Trip Timeline
+# Keep Place Paging Stable When Places Change
 
-Replace offset paging on `GET /trips/{id}/stops` with opaque cursors, working `visited` / `date_before` filters, and a limit cap.
-Clients: `travelbuddy/clients/timeline_view.py`, `seed_importer.py`. Store is in-memory.
+Offset paging already works for a quiet city place catalog. Replace it
+with opaque cursor paging so creates and deletes mid-walk never duplicate
+or skip places.

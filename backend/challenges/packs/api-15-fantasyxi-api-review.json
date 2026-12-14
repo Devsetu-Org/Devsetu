@@ -18,7 +18,10 @@
       "entryFile": "travelbuddy/main.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",
@@ -36,7 +39,7 @@
     "chapter-friend-app-checklist",
     "friend-app"
   ],
-  "description": "**SITUATION:**\n\nA friend is wiring a small mobile client to your TravelBuddy API \u2014 same trips and stops, not the browser UI. They sent an integration checklist. It fails: wrong statuses, missing `Location`, offset paging bugs, double-created stops on retry, free-text `when` instead of `date_at`, weak errors, and a stream that never fires.\n\nThis is not a greenfield rewrite. The planted surface on `travelbuddy/` has regressions covering Chapters 1\u20133. Fix it until `travelbuddy/clients/friend_app_checklist.py` exits 0.\n\n**YOUR TASK:**\n\n1. Run the planted friend-app checklist and read the failure report.\n2. Fix the API until the checklist exits 0.\n3. Do not weaken the checklist (no editing it unless a ticket allows fixtures only).\n",
+  "description": "**SITUATION:**\n\nA friend is wiring a small mobile client to your TravelBuddy API \u2014 same trips and stops, not the browser UI. They sent an integration checklist. It fails: wrong statuses, missing `Location`, offset paging bugs, double-created stops on retry, free-text `when` instead of `date_at`, weak errors, and a stream that never fires.\n\nThis is not a greenfield rewrite. The planted surface on `travelbuddy/` has regressions covering Chapters 1\u20133.\n\n**YOUR TASK:**\n\n1. Run the planted friend-app checklist and read the failure report. 2. Fix the API until the checklist exits 0. 3. Do not weaken the checklist (no editing it unless a ticket allows fixtures only).\n",
   "problemStatement": {
     "hints": [
       "Regressions cluster around status, idempotency, paging, versioning, and SSE.",
@@ -45,8 +48,8 @@
       "Submit runs the checklist end to end."
     ],
     "overview": "A friend's mobile client checklist fails on status, paging, idempotency, versioning, and the live stream \u2014 fix the API.",
-    "brief": "Make friend_app_checklist.py exit 0 without weakening the tests.",
-    "solution": "# Solution \u2014 Capstone: Pass the Friend App Checklist\n\nRepair each planted regression until `friend_app_checklist.py` exits 0:\n\n- Honest statuses + `Location` + **415** + no off-contract routes\n- Problem Details on errors\n- Cursor paging under inserts\n- Idempotent create + set-state PATCH + defined second DELETE\n- ETag / If-Match / **304**\n- `/v2` `date_at` with deprecated `/v1` `when`\n- Light SSE smoke: one event on stop create\n",
+    "brief": "",
+    "solution": "# Solution \u2014 Capstone: Pass the Friend App Checklist\n\n- Honest statuses + `Location` + **415** + no off-contract routes\n- Problem Details on errors\n- Cursor paging under inserts\n- Idempotent create + set-state PATCH + defined second DELETE\n- ETag / If-Match / **304**\n- `/v2` `date_at` with deprecated `/v1` `when`\n- Light SSE smoke: one event on stop create\n",
     "idLabel": "15",
     "theory": ""
   }

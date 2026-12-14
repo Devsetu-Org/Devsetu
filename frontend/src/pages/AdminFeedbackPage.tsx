@@ -242,7 +242,7 @@ export default function AdminFeedbackPage(): JSX.Element {
           <div>
             <h1 className="feedback-dash-title">Lab feedback</h1>
             <p className="feedback-dash-lead">
-              Everything reviewers and admins have written about the labs, in one place.
+              Everything admins have written about the labs, in one place.
             </p>
           </div>
           <button type="button" className="admin-btn" onClick={() => void load()} disabled={loading}>

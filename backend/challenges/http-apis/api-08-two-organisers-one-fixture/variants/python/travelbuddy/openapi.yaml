@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API — ETags
+  version: "1.0.0"
+  description: >
+    Concurrent edits and cheap polls use ETag / If-Match / If-None-Match.
+    Trip and stop rows carry a `version` counter; format the header with
+    db.etag(version). Stop list ETag is the parent trip's version (bumped
+    when any stop on that trip changes).
+paths:
+  /trips/{trip_id}:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getTrip
+      summary: Get a trip (includes ETag)
+      responses:
+        "200":
+          description: Trip
+          headers:
+            ETag:
+              schema: { type: string }
+        "404":
+          description: Not found
+    patch:
+      operationId: patchTrip
+      summary: Update a trip (requires If-Match)
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+      responses:
+        "200":
+          description: Updated
+          headers:
+            ETag:
+              schema: { type: string }
+        "412":
+          description: Stale version (`version_mismatch`) — no write
+        "428":
+          description: Missing If-Match
+        "404":
+          description: Not found
+  /trips/{trip_id}/stops:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: listTripStops
+      summary: List stops (supports If-None-Match → 304)
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Stop list changed or first fetch
+          headers:
+            ETag:
+              schema: { type: string }
+        "304":
+          description: Unchanged — empty body
+        "404":
+          description: Trip not found
+  /stops/{stop_id}:
+    parameters:
+      - name: stop_id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      operationId: patchStop
+      summary: Update a stop (requires If-Match)
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated
+          headers:
+            ETag:
+              schema: { type: string }
+        "412":
+          description: Stale version
+        "428":
+          description: Missing If-Match
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteStop
+      summary: Delete a stop (requires If-Match)
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Deleted
+        "412":
+          description: Stale version
+        "428":
+          description: Missing If-Match
+        "404":
+          description: Not found

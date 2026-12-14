@@ -12,10 +12,18 @@ export type LabBlogReference = {
   trackLabel: string;
 };
 
-/** Closed-pilot polish set — 3 Software Engineer + 2 DevOps (+ Docker labs 00–04, 06–07). */
+/** Labs that show Description-tab References (blog links). */
 export const PILOT_LAB_IDS = [
   'git-01-first-commit-on-sprint-service',
   'api-00-say-it-in-http',
+  'api-f1-is-anyone-listening',
+  'api-f2-read-the-request',
+  'api-f3-check-ins-and-profile',
+  'api-02-page-the-stop-list',
+  'api-06-paging-fixtures-that-keep-changing',
+  'api-07-the-four-counted-twice',
+  'api-08-two-organisers-one-fixture',
+  'api-09-overs-is-not-a-number',
   'db-00-orient-in-the-booking-data',
   'db-01-your-first-select',
   'db-02-where-with-multiple-conditions',
@@ -27,6 +35,8 @@ export const PILOT_LAB_IDS = [
   'db-08-subquery-orders-above-average',
   'db-09-window-functions-running-total',
   'db-10-cte-readable-complex-query',
+  'db-opt-01-er-model-quickcart',
+  'db-opt-02-ddl-quickcart',
   'linux-00-first-shift-on-the-order-box',
   'docker-00-first-container-on-the-order-box',
   'docker-01-run-order-processor-in-a-container',
@@ -47,6 +57,42 @@ const PILOT_LAB_SET = new Set<string>(PILOT_LAB_IDS);
  * (e.g. Docker lab 01 needs B0 + B1; B0 only leads into lab 00).
  */
 const LAB_BLOG_PREREQS: Record<string, string[]> = {
+  'api-00-say-it-in-http': [
+    'core-http-end-to-end',
+    'how-apis-got-here',
+  ],
+  'api-f1-is-anyone-listening': [
+    'core-http-end-to-end',
+    'how-apis-got-here',
+  ],
+  'api-f2-read-the-request': [
+    'resources-verbs-and-contracts',
+    'how-apis-got-here',
+  ],
+  'api-f3-check-ins-and-profile': [
+    'resources-verbs-and-contracts',
+    'how-apis-got-here',
+  ],
+  'api-02-page-the-stop-list': [
+    'data-that-keeps-moving',
+    'resources-verbs-and-contracts',
+  ],
+  'api-06-paging-fixtures-that-keep-changing': [
+    'data-that-keeps-moving',
+    'resources-verbs-and-contracts',
+  ],
+  'api-07-the-four-counted-twice': [
+    'retries-limits-and-evolution',
+    'data-that-keeps-moving',
+  ],
+  'api-08-two-organisers-one-fixture': [
+    'data-that-keeps-moving',
+    'retries-limits-and-evolution',
+  ],
+  'api-09-overs-is-not-a-number': [
+    'retries-limits-and-evolution',
+    'data-that-keeps-moving',
+  ],
   'db-01-your-first-select': [
     'related-tables-and-joins',
     'sql-and-psql-basics',
@@ -86,6 +132,14 @@ const LAB_BLOG_PREREQS: Record<string, string[]> = {
   'db-10-cte-readable-complex-query': [
     'careful-writes-and-transactions',
     'windows-and-readable-sql',
+  ],
+  'db-opt-01-er-model-quickcart': [
+    'what-is-a-database',
+    'sql-and-psql-basics',
+  ],
+  'db-opt-02-ddl-quickcart': [
+    'what-is-a-database',
+    'sql-and-psql-basics',
   ],
   'docker-00-first-container-on-the-order-box': [
     'what-a-container-really-is',

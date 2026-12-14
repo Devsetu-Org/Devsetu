@@ -44,6 +44,8 @@ type LspSession = {
   createdAt: number;
   lastActivityAt: number;
   abort: AbortController;
+  /** Colon-separated import roots for sibling modules (`import db` in travelbuddy/). */
+  pythonPath: string;
 };
 
 const sessions = new Map<string, LspSession>();
@@ -90,16 +92,34 @@ function projectPythonLspId(challengeId: string): boolean {
   return /^minor\.lsm-tree\.[a-z0-9-]+\.python$/.test(challengeId);
 }
 
-/** Pack gate: platformSpec.codeLab.lsp.python === true, or an LSM Python chapter. */
-function challengeAllowsPythonLsp(challengeId: string): boolean {
-  if (projectPythonLspId(challengeId)) return true;
+function readPack(challengeId: string): Record<string, unknown> | null {
   try {
     const packFile = path.join(__dirname, '../challenges/packs', `${challengeId}.json`);
-    const raw = JSON.parse(fs.readFileSync(packFile, 'utf8'));
-    return Boolean(raw?.platformSpec?.codeLab?.lsp?.python);
+    return JSON.parse(fs.readFileSync(packFile, 'utf8'));
   } catch {
-    return false;
+    return null;
   }
+}
+
+/**
+ * HTTP & APIs + Databases code-labs always require Zuban — never optional.
+ * Other tracks still opt in via platformSpec.codeLab.lsp.python.
+ */
+function challengeRequiresPythonLsp(challengeId: string): boolean {
+  if (projectPythonLspId(challengeId)) return true;
+  const raw = readPack(challengeId);
+  const panel = String((raw as { play?: { panelId?: string } } | null)?.play?.panelId || '');
+  return panel === 'http-apis' || panel === 'databases';
+}
+
+/** Pack gate: required panels, explicit lsp.python, or an LSM Python chapter. */
+function challengeAllowsPythonLsp(challengeId: string): boolean {
+  if (challengeRequiresPythonLsp(challengeId)) return true;
+  const raw = readPack(challengeId);
+  return Boolean(
+    (raw as { platformSpec?: { codeLab?: { lsp?: { python?: boolean } } } } | null)
+      ?.platformSpec?.codeLab?.lsp?.python,
+  );
 }
 
 function validateFiles(files: Record<string, string>): void {
@@ -118,6 +138,29 @@ function validateFiles(files: Record<string, string>): void {
       throw runError(413, 'WORKSPACE_TOO_LARGE', `Workspace exceeds ${MAX_BYTES} bytes.`);
     }
   }
+}
+
+/**
+ * Import roots so `import db` resolves when the file lives in travelbuddy/db.py
+ * (Submit runs with cwd=travelbuddy; the LSP workspace root is /workspace).
+ */
+function pythonImportPath(files: Record<string, string>): string {
+  const roots = new Set<string>([WORK]);
+  for (const relRaw of Object.keys(files || {})) {
+    const rel = String(relRaw || '').replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!rel.endsWith('.py')) continue;
+    const dir = path.posix.dirname(rel);
+    if (!dir || dir === '.') continue;
+    const parts = dir.split('/').filter(Boolean);
+    for (let i = 1; i <= parts.length; i += 1) {
+      roots.add(`${WORK}/${parts.slice(0, i).join('/')}`);
+    }
+  }
+  return [...roots].sort().join(':');
+}
+
+function shellSingleQuote(value: string): string {
+  return `'${String(value).replace(/'/g, `'\\''`)}'`;
 }
 
 function namespaceYaml(ns: string): string {
@@ -330,8 +373,9 @@ async function syncFiles(
   ns: string,
   files: Record<string, string>,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<string> {
   validateFiles(files);
+  const pythonPath = pythonImportPath(files);
   const workDir = writeWorkspaceTree(files);
   let tarPath = '';
   try {
@@ -345,10 +389,22 @@ async function syncFiles(
     fs.rmSync(workDir, { recursive: true, force: true });
     if (tarPath) fs.rmSync(tarPath, { force: true });
   }
+  return pythonPath;
 }
 
 function getSession(userId: string, challengeId: string): LspSession | null {
   return sessions.get(sessionKey(userId, challengeId)) || null;
+}
+
+/** Wait for an in-flight start instead of returning status "starting" to callers. */
+async function waitWhileStarting(session: LspSession): Promise<void> {
+  const deadline = Date.now() + READY_TIMEOUT_S * 1000;
+  while (session.status === 'starting') {
+    if (Date.now() > deadline) {
+      throw runError(504, 'LSP_START_TIMEOUT', 'Language server start timed out.');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 }
 
 async function startSession(opts: {
@@ -371,13 +427,24 @@ async function startSession(opts: {
 
   const key = sessionKey(userId, challengeId);
   const existing = sessions.get(key);
-  if (existing && (existing.status === 'ready' || existing.status === 'starting')) {
+  if (existing) {
     touch(existing);
-    if (existing.status === 'ready') {
-      await syncFiles(existing.ns, opts.files || {}, existing.abort.signal).catch(() => undefined);
-      touch(existing);
+    // A second Start (boot effect re-run, double click) must wait — returning
+    // status "starting" makes the client treat the pod as failed.
+    if (existing.status === 'starting') {
+      await waitWhileStarting(existing);
     }
-    return publicSession(existing);
+    const current = sessions.get(key);
+    if (current?.status === 'ready') {
+      try {
+        current.pythonPath = await syncFiles(current.ns, opts.files || {}, current.abort.signal);
+      } catch {
+        /* keep prior tree */
+      }
+      touch(current);
+      return publicSession(current);
+    }
+    // Failed / stopped / gone — fall through and start a fresh pod.
   }
 
   const session: LspSession = {
@@ -390,6 +457,7 @@ async function startSession(opts: {
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
     abort: new AbortController(),
+    pythonPath: pythonImportPath(opts.files || {}),
   };
   sessions.set(key, session);
 
@@ -404,7 +472,7 @@ async function startSession(opts: {
     }
     await ensureNamespace(session.ns);
     await createPod(session.ns, challengeId, userId);
-    await syncFiles(session.ns, opts.files || {}, session.abort.signal);
+    session.pythonPath = await syncFiles(session.ns, opts.files || {}, session.abort.signal);
     if (session.abort.signal.aborted) {
       throw runError(499, 'CANCELLED', 'LSP start cancelled.');
     }
@@ -450,7 +518,7 @@ async function syncSession(
   if (!session || session.status !== 'ready') {
     throw runError(409, 'LSP_NOT_READY', 'Language server is not running. Turn it on first.');
   }
-  await syncFiles(session.ns, files || {}, session.abort.signal);
+  session.pythonPath = await syncFiles(session.ns, files || {}, session.abort.signal);
   touch(session);
   return publicSession(session);
 }
@@ -487,9 +555,16 @@ async function spawnZubanServer(
     throw runError(409, 'LSP_NOT_READY', 'Language server pod is not ready.');
   }
   touch(session);
+  const pythonPath = session.pythonPath || WORK;
+  // Set PYTHONPATH at process start so sibling modules (travelbuddy/db.py → import db) resolve.
+  const launch = [
+    'export', `PYTHONPATH=${shellSingleQuote(pythonPath)}`,
+    '&&', 'cd', WORK,
+    '&&', 'exec', 'zuban', 'server',
+  ].join(' ');
   const cmd = await k8s.controllerKubectlCommand([
     'exec', '-i', '-n', session.ns, POD, '-c', CONTAINER, '--',
-    'zuban', 'server',
+    'bash', '-lc', launch,
   ]);
   const child = spawn('kubectl', cmd.args, {
     env: cmd.env,

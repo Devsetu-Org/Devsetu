@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API — Idempotent stop writes
+  version: "1.0.0"
+  description: >
+    Contract for stop create, mark-visited, and delete under client retries.
+paths:
+  /trips/{trip_id}/stops:
+    parameters:
+      - name: trip_id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: createStop
+      summary: Create a stop (requires Idempotency-Key)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+          description: >
+            Same key + same body replays the first response. Same key + different
+            body → 409. Missing key → 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [place]
+              properties:
+                place: { type: string }
+      responses:
+        "201":
+          description: Created (or replay of a prior create)
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stop"
+        "400":
+          description: Missing Idempotency-Key (`idempotency_key_required`)
+        "409":
+          description: Key reused with a different body, or create already in progress
+        "404":
+          description: Trip not found
+        "422":
+          description: Invalid place
+  /stops/{stop_id}:
+    parameters:
+      - name: stop_id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      operationId: patchStop
+      summary: Update a stop (set visited, do not toggle)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                visited: { type: boolean }
+                place: { type: string }
+              description: Send `visited` as true/false. `toggle_visited` is rejected.
+      responses:
+        "200":
+          description: Updated stop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stop"
+        "404":
+          description: Stop not found
+        "422":
+          description: Unsupported toggle or invalid field
+    delete:
+      operationId: deleteStop
+      summary: Delete a stop
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Stop already gone (defined JSON error, never 5xx)
+components:
+  schemas:
+    Stop:
+      type: object
+      required: [id, trip_id, place, visited]
+      properties:
+        id: { type: string }
+        trip_id: { type: string }
+        place: { type: string }
+        visited: { type: boolean }
+        created_at:
+          type: string
+          format: date-time

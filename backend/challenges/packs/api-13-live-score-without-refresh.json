@@ -18,11 +18,14 @@
       "entryFile": "travelbuddy/main.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",
-  "tokens": 5,
+  "tokens": 10,
   "id": "api-13-live-score-without-refresh",
   "number": 652,
   "title": "Update the Other Tab Without Refresh",
@@ -36,17 +39,17 @@
     "travelbuddy",
     "chapter-live-tabs-without-refresh"
   ],
-  "description": "**SITUATION:**\n\nYou have TravelBuddy open in two browser tabs on the same trip. You add a stop in one tab; the other still shows the old list until you hit refresh. The frontend has been polling `GET /trips/{id}/stops` every second, and that hammering is getting loud.\n\n**SSE** (Server-Sent Events) is a one-way stream from the backend to the browser: the tab keeps a connection open and the server pushes events when something changes \u2014 no refresh, no busy poll loop.\n\n`travelbuddy/clients/trip_simulator.py` creates and updates stops while a second client should receive those changes on the stream.\n\n**YOUR TASK:**\n\n1. Let a tab connect to a live stream scoped to one trip.\n2. When a stop is created or updated, subscribers on that trip receive an event with the stop id and useful snapshot fields.\n3. Reject a stream for an unknown trip with a clear error.\n4. The stream must work without polling. Polling may remain as a fallback, but the checks in this lab exercise the stream only.\n",
+  "description": "**SITUATION:**\n\nYou're building **TravelBuddy**. Chapter 2 hardened the stop list under chaos \u2014 paging, retries, rate limits, ETags, and versioning. The other browser tab still only learns about new stops by polling `GET /trips/{id}/stops` every second, and that hammering is getting loud.\n\nExample: Tab A adds **Calangute** on Goa week. Tab B still shows the old list until refresh. You want Tab B to update as soon as the create lands \u2014 without another poll round-trip.\n\n**SSE** (Server-Sent Events) is a one-way stream from the backend to the browser: the tab keeps a connection open and the server pushes events when something changes. The Chapter 1 tree is already in place (`main` / `trips` / `stops` / `profile` / `db`); `stream.py` accepts subscribers. Stop create/update do not publish yet. The **API Spec** tab has the stream contract.\n\n**YOUR TASK:**\n\n1. Let a tab connect to a live stream scoped to one trip (`GET /trips/{trip_id}/stream`).\n2. When a stop is created or updated, subscribers on that trip receive an event with the stop id and useful snapshot fields.\n3. Reject a stream for an unknown trip with a clear error.\n4. The stream must work without polling.\n",
   "problemStatement": {
     "hints": [
-      "Scope the stream to one trip id \u2014 not one global firehose for every trip.",
-      "Emit an event after successful create/update (and delete if you support it) on that trip's stops.",
-      "Unknown trip \u2192 reject the connection with Problem Details or a clear stream error.",
-      "Submit starts your server, runs the simulator, and checks that a subscriber sees the events."
+      "Open the **API Spec** tab. Subscribers connect in `stream.py`; publish from `stops.py`.",
+      "After a successful create or update, call `stream.publish_stop(row)` with id + snapshot fields.",
+      "Unknown trip on the stream \u2192 **404**.",
+      "Submit opens a stream, creates a stop, and expects a `data:` event \u2014 no polling required."
     ],
     "overview": "Stop polling the trip every second \u2014 push stop changes to the other tab over SSE.",
-    "brief": "SSE stream per trip; subscribers get events when stops change.",
-    "solution": "# Solution \u2014 Update the Other Tab Without Refresh\n\nAdd an SSE endpoint such as `GET /trips/{id}/stream` (or `/stream?trip_id=`).\n\n- On connect, verify the trip exists; otherwise reject.\n- Keep a per-trip subscriber set. On stop create/update/delete, broadcast an event (`id`, stop snapshot fields).\n- Use `text/event-stream` with named events or `data:` JSON lines.\n\n`trip_simulator.py` writes stops; a subscriber must receive them without polling.\n",
+    "brief": "Stop polling the trip every second \u2014 push stop changes to the other tab over SSE.",
+    "solution": "# Solution \u2014 Update the Other Tab Without Refresh\n\nAdd an SSE endpoint such as `GET /trips/{id}/stream` (or `/stream?trip_id=`).\n\n- On connect, verify the trip exists; otherwise reject. - Keep a per-trip subscriber set. On stop create/update/delete, broadcast an event (`id`, stop snapshot fields). - Use `text/event-stream` with named events or `data:` JSON lines.\n",
     "idLabel": "13",
     "theory": ""
   }

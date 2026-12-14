@@ -1,4 +1,8 @@
-# TravelBuddy — open to the browser
+# Give every error a consistent shape
 
-CORS is broken (`*` + credentials). Errors are vague `{"error": "bad"}`.
-Fix CORS for `http://localhost:5173` and turn every error into Problem Details.
+You are finishing Chapter 1 of TravelBuddy: successes work, but failures
+arrive in several unrelated shapes.
+
+Return every error as Problem Details
+(`application/problem+json` with `type`, `title`, `status`, `detail`, `code`).
+**Submit** probes the shapes — there is no separate client script to run.

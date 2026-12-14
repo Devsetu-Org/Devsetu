@@ -88,7 +88,7 @@ export default function ChallengeReviewPanel({
     <div className="challenge-review-panel">
       <h3 className="challenge-staff-title">Review</h3>
       <p className="challenge-staff-lead">
-        Feedback from reviewers and admins. Learners never see this tab.
+        Feedback from admins. Learners and pilots never see this tab.
       </p>
 
       {loading ? <p className="challenge-staff-status">Loading…</p> : null}

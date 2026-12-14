@@ -99,15 +99,17 @@ printf '%s\n' \
   'export PGHOST=/tmp' \
   'export PGPORT=5433' \
   'export PGUSER=learner' \
-  'export PGDATABASE=showspot' \
+  'export PGDATABASE=$PGDATABASE' \
   "export PATH=\$PG_BIN:\$PATH" \
   "alias db='psql'" \
-  > /home/learner/.showspot_pg.env
-chown learner:learner /home/learner/.showspot_pg.env
+  > /home/learner/.lab_pg.env
+chown learner:learner /home/learner/.lab_pg.env
+# Compat: older tickets still source .showspot_pg.env
+ln -sfn /home/learner/.lab_pg.env /home/learner/.showspot_pg.env
 touch /home/learner/.bashrc /home/learner/.profile
 for f in /home/learner/.bashrc /home/learner/.profile; do
-  grep -q 'showspot_pg.env' "\$f" 2>/dev/null \
-    || printf '\n[ -f "\$HOME/.showspot_pg.env" ] && . "\$HOME/.showspot_pg.env"\n' >> "\$f"
+  grep -q 'lab_pg.env\|showspot_pg.env' "\$f" 2>/dev/null \
+    || printf '\n[ -f "\$HOME/.lab_pg.env" ] && . "\$HOME/.lab_pg.env"\n' >> "\$f"
 done
 chown learner:learner /home/learner/.bashrc /home/learner/.profile /home/learner/pg.log 2>/dev/null || true
 EOF
@@ -164,6 +166,12 @@ pick_biz_date() {
 use_showspot_db() {
   DBNAME=showspot
   PGDATABASE=showspot
+}
+
+# use_maple_db — empty Maple Library database for optional modelling labs.
+use_maple_db() {
+  DBNAME=maple
+  PGDATABASE=maple
 }
 
 # seed_showspot — ShowSpot schema + fixed rows for Part A (db-00…db-15).

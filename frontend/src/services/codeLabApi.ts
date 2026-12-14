@@ -37,6 +37,8 @@ export interface CodeLabStarter {
   files: Record<string, string>;
   /** Pack opted into on-demand ZubanLS for this language. */
   lspAvailable?: boolean;
+  /** Paths the editor must keep planted (viewable, not editable). */
+  readOnlyFiles?: string[];
 }
 
 const POLL_MS = 700;

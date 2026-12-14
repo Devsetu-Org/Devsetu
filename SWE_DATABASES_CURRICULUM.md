@@ -807,21 +807,21 @@ Ops cancels a booking during a sales spike. Seats must free for resale, refunds 
 
 ## Optional chapter — Design a Data Model (Maple Library)
 
-**Placement.** Play shelf chapter **Optional · Design a Data Model (Maple Library)** (two labs max). Linked from B0’s last section. Not a prerequisite for Chapter 1 Lab 1 or Chapter 4; does not alter the ShowSpot sequence.
+**Placement.** Play shelf chapter **Optional · Design a Data Model (Maple Library)** (two labs). Linked from B0’s last section. Not a prerequisite for Chapter 1 Lab 1 or Chapter 4; does not alter the ShowSpot sequence.
 
-**Why it exists.** Part A hands every ShowSpot lab a pre-agreed schema so learners practise **reading** and querying a live model. This optional chapter is the first time they **design** a model, so the story stays small: a one-room library, not a commerce catalog. Pack file ids stay `db-opt-*-quickcart`.
+**Why it exists.** Part A hands every ShowSpot lab a pre-agreed schema so learners practise **reading** and querying a live model. This optional chapter is the first time they **design** a model. Story: Maple Library is the institute’s central library; librarians used paper ledgers for daily operations and want a small relational model. Pack ids: `db-opt-01-er-model-quickcart`, `db-opt-02-ddl-quickcart`. Optional lab copy must **not** mention ShowSpot.
 
-**Requirements.** At most **5 entities**, and only **one-to-many** links. Maple Library needs four: `members` (name, email), `authors`, `books` (`author_id`), `loans` (`member_id`, `book_id`, due date). Email is a column, not a table.
+**Requirements.** At most **5 entities**, and only **one-to-many** links. Maple Library needs four: `members` (name, email), `authors`, `books` (`author_id`), `loans` (`member_id`, `book_id`, due date). Email is a column, not a table. DDL lab uses database `maple`.
 
-### `db-opt-01-er-model-quickcart` — ER-model Maple Library
+### `db-opt-01-er-model-quickcart` — Investigate Maple Library's Paper Ledgers
 
-**Tasks.** Investigation (entity list of at most 5, modelling choices, relationship notes). No `CREATE TABLE` yet.
+**Tasks.** Investigation only (entity list of at most 5, modelling choices, relationship mappings). No files on the machine yet. **5 tokens.**
 
-### `db-opt-02-ddl-quickcart` — CREATE TABLE for Maple Library
+### `db-opt-02-ddl-quickcart` — Build Maple Library's Schema in Postgres
 
-**Tasks.** Executable Postgres DDL in `~/answers/schema.sql`: four tables, three foreign keys, at most five tables. Graded on a clean empty schema.
+**Tasks.** Open-ended practice: implement the design from Lab 1 as Postgres tables on database `maple` in the machine terminal (`psql`), then validate (`\dt` / `\d`). **Practice lab — no graded Submit** (`platformSpec.practice: true`, 0 tokens).
 
-**Learning outcome.** Design a first model from a short list of requirements, then create it — separate from ShowSpot so the main story never asks learners to redesign tables they already use.
+**Learning outcome.** Investigate ledger facts → freely create the tables — a first model, kept separate from the main ShowSpot path.
 
 ---
 

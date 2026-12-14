@@ -3,7 +3,7 @@
   "number": 661,
   "finalized": false,
   "title": "Add Stops and Profile",
-  "description": "**SITUATION:**\n\nThe trips API from the last lab is in place. The frontend still needs two more pieces: **stops** (one place per trip per date) and a small **profile** with a display name at the top.\n\nTravelBuddy's backend is still the same **REST API** \u2014 `GET`, `POST`, `PATCH`, and `DELETE` for different operations. The complete API lives in `travelbuddy/openapi.yaml` \u2014 the full contract planted after your short draft lab. Helpers are ready in `db.py`. `trips.py` already works; `stops.py` and `profile.py` are stubs.\n\nThis lab implements the remaining operations from that same contract. Do not create a second contract or redesign the trip routes. Extend the existing implementation while keeping the trips API working.\n\n**YOUR TASK:**\n\n1. Implement these three stop operations exactly as described in `travelbuddy/openapi.yaml`:\n   - `GET /trips/{trip_id}/stops` \u2014 list the stops belonging to a trip.\n   - `POST /trips/{trip_id}/stops` \u2014 add a stop to a trip.\n   - `DELETE /stops/{stop_id}` \u2014 delete a stop.\n2. Implement these two profile operations exactly as described in the same contract:\n   - `GET /profile` \u2014 retrieve the profile.\n   - `PATCH /profile` \u2014 update the display name.\n3. Match the contract's request and response schemas, status codes, and headers, including **400**, **404**, **405**, **409**, and **422** for the documented failure cases.\n4. Return the `Location` header when a stop is created, pointing to the created stop resource.\n5. Keep the trip routes from the previous lab working and consistent with the contract. Do not change their behaviour to make the new routes pass.\n",
+  "description": "**SITUATION:**\n\nTrips alone are not enough for the TravelBuddy you are building. You also want **stops** \u2014 one place per trip per date \u2014 and a small **profile** with a display name at the top. Same project, next slice of the API.\n\nTravelBuddy's backend is still a **REST API** \u2014 `GET`, `POST`, `PATCH`, and `DELETE` for different operations. Open the **API Spec** tab on the left: that is the stops and profile contract for this lab.\n\nTrip routes are already planted in this lab's starter (`trips.py`) \u2014 a fixed setup for this workspace, not a live copy of whatever you last edited in Build the Trips API. Leave `trips.py` alone. Wire `stops.py` and `profile.py` instead. `main.py` starts the app; `db.py` holds the in-memory data. Use the **API Spec** tab for each path, HTTP method, request and response JSON, and status codes.\n\n> [!note] The storage is already done for you\n> `db.py` keeps trips, stops, and the profile in local Python dictionaries. Alongside the trip helpers, it now has `list_stops`, `create_stop`, `delete_stop`, `get_profile`, and `update_profile`.\n>\n> Call these from `stops.py` and `profile.py` instead of touching the dictionaries yourself. Each helper raises a clear error (for example `duplicate_date` or `trip_not_found`) that you turn into the right status code.\n\n**YOUR TASK:**\n\n1. Implement these three stop operations exactly as described in the **API Spec** tab:\n   - `GET /trips/{trip_id}/stops` \u2014 list the stops belonging to a trip.\n   - `POST /trips/{trip_id}/stops` \u2014 add a stop to a trip.\n   - `DELETE /stops/{stop_id}` \u2014 delete a stop.\n2. Implement these two profile operations exactly as described in the same Spec:\n   - `GET /profile` \u2014 retrieve the profile.\n   - `PATCH /profile` \u2014 update the display name.\n3. Match the Spec's request and response shapes and status codes. Do not change the contract to fit your implementation.\n4. Leave the planted trip routes working. Do not change their behaviour to make the new routes pass.\n",
   "difficulty": "L1",
   "tags": [
     "http-apis",
@@ -22,15 +22,15 @@
   },
   "problemStatement": {
     "hints": [
-      "Follow `travelbuddy/openapi.yaml` \u2014 same contract as the trips lab.",
-      "Stop create \u2192 **201** + `Location: /stops/{id}`. Duplicate date on a trip \u2192 **409**.",
-      "Profile is a single resource at `/profile` with `display_name`.",
-      "Do not break trip routes while wiring `stops.py` and `profile.py`.",
+      "Open the **API Spec** tab \u2014 expand each endpoint for request fields, success content, and error cases.",
+      "Stop create \u2192 **201** with the new stop JSON. Missing trip \u2192 **404**. Duplicate date \u2192 **409**. Empty date/place \u2192 **422**.",
+      "Profile is a single resource at `/profile` with `display_name`. Empty display name \u2192 **422**.",
+      "Return the dict itself (`JSONResponse(row, ...)`), catch `KeyError` for missing resources, and use `Response(status_code=204)` on delete.",
       "Submit checks stops, profile, and that trips still pass."
     ],
-    "overview": "Add stops and a simple profile to TravelBuddy's REST API; trips already work.",
-    "brief": "Implement stops and profile routes with honest status codes and `Location` headers.",
-    "solution": "# Solution \u2014 Add Stops and Profile\n\nTrips already work. Implement `stops.py` and `profile.py` using helpers in `db.py`.\n\n```python\nimport db\n\n@router.post(\"/trips/{trip_id}/stops\")\nasync def post_stops(trip_id: str, request: Request):\n    try:\n        body = await request.json()\n    except Exception:\n        return JSONResponse({\"error\": \"bad_json\"}, status_code=400)\n    try:\n        row = db.create_stop(trip_id, body.get(\"date\", \"\"), body.get(\"place\", \"\"))\n    except KeyError:\n        return JSONResponse({\"error\": \"trip_not_found\"}, status_code=404)\n    except ValueError as e:\n        code = 409 if str(e) == \"duplicate_date\" else 422\n        return JSONResponse({\"error\": str(e)}, status_code=code)\n    return JSONResponse(row, status_code=201, headers={\"Location\": f\"/stops/{row['id']}\"})\n```\n\nSame pattern for list/delete stops and for `GET` / `PATCH` `/profile`.\n",
+    "overview": "Grow your TravelBuddy API with stops and a simple profile; trip routes stay planted.",
+    "brief": "Wire stops and profile routes with honest status codes from the API Spec.",
+    "solution": "# Solution \u2014 Add Stops and Profile\n\nThe full reference is in `solution/python/travelbuddy/stops.py` and `profile.py`. Planted trip routes stay as-is \u2014 leave them alone.\n\n- List stops \u2192 **200** `{\"items\": [...]}`; missing trip \u2192 **404**.\n- Create stop \u2192 **201** with the new stop; **404** / **409** / **422** on failure.\n- Delete stop \u2192 **204** with no body; missing stop \u2192 **404**.\n- Get profile \u2192 **200**; patch \u2192 **200**; empty `display_name` \u2192 **422**; bad JSON \u2192 **400**.\n\nReturn the dict itself (`JSONResponse(row, ...)`), not `{row}`.\n",
     "idLabel": "F3",
     "theory": ""
   },
@@ -46,7 +46,10 @@
       "entryFile": "travelbuddy/stops.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

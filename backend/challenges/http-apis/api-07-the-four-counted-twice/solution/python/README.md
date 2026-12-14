@@ -1,15 +1,21 @@
-# Solution — Stop Flaky Retries From Doubling Stops
+# Solution — Make Stop Writes Safe to Retry
 
-## Create
+Edit `travelbuddy/stops.py`. Helpers for create replay live in `db.py`
+(`idem_begin` / `idem_finish` / `idem_get`).
 
-Require `Idempotency-Key` on `POST /trips/{id}/stops`. On first success, store status + body (and `Location`) for that key scoped to the trip. Replay on the same key + body. Same key, different body → **409** `idempotency_key_reused`. Missing key → **400** `idempotency_key_required`. Hold a short in-progress lock so two concurrent identical creates produce one row.
+## Create — `POST /trips/{trip_id}/stops`
 
-## Mark visited
+Require `Idempotency-Key`. On first success, store status + body + `Location`
+with `idem_finish`. On the same key again, `idem_get` and replay that **201**
+— do not call `create_stop` again. Missing key → **400**
+`idempotency_key_required`.
 
-Change the frontend contract to `PATCH /stops/{id}` with `{"visited": true}` or `{"visited": false}`. Reject `toggle_visited` with **422**. Retries then leave the stop visited.
+## Mark visited — `PATCH /stops/{stop_id}`
 
-## Delete
+Accept `{"visited": true}` or `{"visited": false}`. Reject `toggle_visited`
+with **422**.
 
-Second `DELETE` when the stop is already gone → **404** Problem Details, not a crash.
+## Delete — `DELETE /stops/{stop_id}`
 
-Allow `Idempotency-Key` on CORS preflight from the app origin.
+Catch `KeyError` when the stop is already gone and return **404** JSON —
+never raise into a **500**.

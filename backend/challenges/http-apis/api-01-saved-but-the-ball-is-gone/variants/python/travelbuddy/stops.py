@@ -47,11 +47,3 @@ def delete_stop(stop_id: str):
     except KeyError:
         return JSONResponse({"error": "stop_not_found"}, status_code=404)
     return Response(status_code=204)
-
-
-@router.post("/stops")
-async def post_stops_shortcut(request: Request):
-    # Fault: off-contract create path.
-    body = await request.json()
-    created = db.create_stop(body.get("trip_id"), body.get("date", ""), body.get("place", ""))
-    return JSONResponse(created, status_code=201)

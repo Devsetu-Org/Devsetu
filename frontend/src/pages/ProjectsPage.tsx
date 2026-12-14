@@ -4,11 +4,15 @@ import { PROJECTS, MAJORS_PATH, PROJECTS_PATH, getProject, type ProjectEntry } f
 import { MinorsGrid } from './MinorsPage';
 import { hasModuleContent } from '../fixtures/projectModules';
 import NotifyButton from '../components/NotifyButton';
+import { useAppState } from '../context/AppStateContext';
+import { getCurrentUser, isPilotUser } from '../services/authApi';
 import ChapterList from '../components/ChapterList';
 
 type ProjectsTab = 'minors' | 'majors';
 
 function ProjectDetail({ project }: { project: ProjectEntry }): JSX.Element {
+  const { currentUser } = useAppState();
+  const pilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
   return (
     <div className="app-page play-problems-page project-detail--list">
       <header className="project-detail-compact">
@@ -40,7 +44,10 @@ function ProjectDetail({ project }: { project: ProjectEntry }): JSX.Element {
       <ChapterList
         chapters={project.modules}
         isOpen={(module) =>
-          project.status === 'ready' && module.status === 'ready' && hasModuleContent(project.id, module.id)
+          !pilot &&
+          project.status === 'ready' &&
+          module.status === 'ready' &&
+          hasModuleContent(project.id, module.id)
         }
         hrefFor={(module) => `${MAJORS_PATH}/${project.id}/${module.id}`}
       />

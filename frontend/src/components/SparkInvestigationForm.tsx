@@ -2966,7 +2966,7 @@ const DOCKER_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
   },
 };
 
-/** HTTP & APIs — Investigation answers for curl / honesty labs (code-lab or linux). */
+/** HTTP & APIs — Investigation answers for curl labs (code-lab or linux). */
 const HTTP_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
   'api-00-say-it-in-http': {
     intro:
@@ -3091,153 +3091,111 @@ const HTTP_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
       },
     ],
   },
-  'api-01-saved-but-the-ball-is-gone': {
-    intro:
-      'Run travelbuddy/clients/website_sim.py against your server, then record each incident. Fix the code in the Editor. Incomplete Investigation fails on Submit.',
-    steps: [
-      {
-        id: 'calangute',
-        title: 'Calangute',
-        blurb: 'Create response vs follow-up GET /trips/trip_goa/stops.',
-        fieldKeys: ['calangute-create', 'calangute-followup'],
-      },
-      {
-        id: 'goa-weekend',
-        title: 'Goa Weekend',
-        blurb: 'POST /trips create — status and Location.',
-        fieldKeys: ['goa-weekend'],
-      },
-      {
-        id: 'media',
-        title: 'Media type',
-        blurb: 'Wrong Content-Type on create — status and whether the store changed.',
-        fieldKeys: ['media-type'],
-      },
-      {
-        id: 'shortcut',
-        title: 'Shortcut route',
-        blurb: 'Undocumented path from the simulator (do not guess).',
-        fieldKeys: ['shortcut-path'],
-      },
-    ],
-    fields: [
-      {
-        section: 'Calangute',
-        key: 'calangute-create',
-        label: 'Calangute create: method, path, status (and body gist)',
-        hint: 'From the simulator [Calangute] POST line',
-        multiline: true,
-        rows: 2,
-      },
-      {
-        section: 'Calangute',
-        key: 'calangute-followup',
-        label: 'Follow-up GET /trips/trip_goa/stops — is Calangute present?',
-        hint: 'Status and whether the stop appears in the list',
-        multiline: true,
-        rows: 2,
-      },
-      {
-        section: 'Goa Weekend',
-        key: 'goa-weekend',
-        label: 'Goa Weekend POST /trips — status and Location header',
-        hint: 'What URL is missing for the frontend?',
-        multiline: true,
-        rows: 2,
-      },
-      {
-        section: 'Media type',
-        key: 'media-type',
-        label: 'text/plain (or missing JSON) create — status and store effect',
-        hint: 'Compare Content-Type to response and whether a trip was stored',
-        multiline: true,
-        rows: 2,
-      },
-      {
-        section: 'Shortcut route',
-        key: 'shortcut-path',
-        label: 'Undocumented create path from the simulator',
-        hint: 'Copy the path the simulator printed (e.g. POST /stops)',
-      },
-    ],
-  },
 };
 
 const DATABASES_INVESTIGATIONS: Record<string, SparkInvestigationSpec> = {
   'db-opt-01-er-model-quickcart': {
     formOnly: true,
     intro:
-      'Maple Library has no schema yet. Name at most five entities, pick the modelling choices, and sketch the one-to-many links. Incomplete Investigation fails on Submit.',
+      'Maple Library is the institute’s central library. Librarians still run daily work from paper ledgers. List the entities, choose how to model a few ledger facts, then map each one-to-many link. Incomplete Investigation fails on Submit.',
     steps: [
       {
         id: 'entities',
         title: 'Entities',
-        blurb: 'Comma-separated table names. The notebook needs four. Five is the ceiling.',
+        blurb:
+          'List the table names the ledgers need. Comma-separated; case does not matter. Four names cover the facts — five is the ceiling.',
         fieldKeys: ['entitiesList'],
       },
       {
         id: 'choices',
         title: 'Modelling choices',
-        blurb:
-          'Three small decisions: what becomes its own table, and what stays a column.',
+        blurb: 'Pick how each fact should be stored.',
         fieldKeys: ['authorModel', 'loanModel', 'emailModel'],
       },
       {
         id: 'relationships',
         title: 'Relationships',
-        blurb: 'Short ER note: primary keys and the one-to-many links (words are enough).',
-        fieldKeys: ['modelNotes'],
+        blurb: 'For each pair, pick the one-to-many mapping (which side is “one”, where the foreign key sits).',
+        fieldKeys: ['relAuthorBooks', 'relMemberLoans', 'relBookLoans'],
       },
     ],
     fields: [
       {
         section: 'Entities',
         key: 'entitiesList',
-        label: 'Entity / table names for Maple Library',
-        hint: 'Comma-separated. Stop at the nouns in the requirements — at most 5.',
+        label: 'Which entities replace the paper ledgers?',
+        hint: 'Comma-separated names (e.g. members, authors, …). Case-insensitive. At most 5.',
         multiline: true,
         rows: 2,
       },
       {
         section: 'Modelling choices',
         key: 'authorModel',
-        label: 'Each book has one author, and one author writes many books. Where does the author live?',
-        hint: 'One-to-many: the foreign key sits on the “many” side.',
+        label: 'Where does the book’s author live?',
         options: [
-          { id: 'authors_fk', label: 'Separate authors table; books.author_id references it' },
-          { id: 'author_column', label: 'Type the author name on every book row' },
-          { id: 'author_list', label: 'A JSON list of author names on the book' },
+          { id: 'author_column', label: 'Author name typed on every book row' },
+          { id: 'authors_fk', label: 'Separate authors table; book points at one author' },
+          { id: 'author_list', label: 'JSON list of author names on the book' },
         ],
       },
       {
         section: 'Modelling choices',
         key: 'loanModel',
-        label: 'A loan has its own due date. A member and a book each have many loans over time. Where does a loan live?',
-        hint: 'The loan is its own fact, not a note on the book.',
+        label: 'Where does a loan (with its due date) live?',
         options: [
-          { id: 'loans_table', label: 'A loans table with member_id, book_id, and due_on' },
-          { id: 'borrower_column', label: 'Only a current borrower column on books' },
-          { id: 'books_on_member', label: 'A list of book ids stored on the member' },
+          { id: 'borrower_column', label: 'A current-borrower column on books' },
+          { id: 'books_on_member', label: 'A list of book ids on the member' },
+          { id: 'loans_table', label: 'A loans table with member, book, and due date' },
         ],
       },
       {
         section: 'Modelling choices',
         key: 'emailModel',
-        label: 'Each member has one email. Where does it live?',
-        hint: 'One value per member does not need another entity.',
+        label: 'Where does a member’s email live?',
         options: [
-          { id: 'column_on_member', label: 'An email column on members' },
           { id: 'emails_table', label: 'A separate emails table' },
-          { id: 'email_on_loan', label: 'Copy the email onto every loan' },
+          { id: 'column_on_member', label: 'An email column on members' },
+          { id: 'email_on_loan', label: 'Copied onto every loan' },
         ],
       },
       {
         section: 'Relationships',
-        key: 'modelNotes',
-        label: 'Relationship sketch (primary keys + 1:N)',
-        hint: 'e.g. authors 1—N books via books.author_id; members 1—N loans; books 1—N loans',
-        multiline: true,
-        rows: 4,
+        key: 'relAuthorBooks',
+        label: 'Authors ↔ books — which mapping fits the shelf list?',
+        options: [
+          { id: 'books_one_authors_many', label: 'One book → many authors (FK on authors)' },
+          { id: 'author_books_m2m_only', label: 'Only a many-to-many join; no FK on books' },
+          {
+            id: 'author_one_books_many',
+            label: 'One author → many books (FK books.author_id → authors)',
+          },
+        ],
+      },
+      {
+        section: 'Relationships',
+        key: 'relMemberLoans',
+        label: 'Members ↔ loans — which mapping fits the loan ledger?',
+        options: [
+          {
+            id: 'member_one_loans_many',
+            label: 'One member → many loans (FK loans.member_id → members)',
+          },
+          { id: 'loan_one_members_many', label: 'One loan → many members (FK on members)' },
+          { id: 'member_loan_same_table', label: 'Members and loans share one table' },
+        ],
+      },
+      {
+        section: 'Relationships',
+        key: 'relBookLoans',
+        label: 'Books ↔ loans — which mapping fits repeated checkouts of the same title?',
+        options: [
+          { id: 'loan_one_books_many', label: 'One loan → many books (FK on books)' },
+          {
+            id: 'book_one_loans_many',
+            label: 'One book → many loans (FK loans.book_id → books)',
+          },
+          { id: 'book_loan_embed', label: 'Embed the full loan history as JSON on the book row' },
+        ],
       },
     ],
   },

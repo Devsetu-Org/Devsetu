@@ -4,8 +4,6 @@ import { useAppState } from '../context/AppStateContext';
 import { isAdminUser } from '../services/authApi';
 import {
   fetchAdminOverview,
-  fetchAdminSettings,
-  saveAdminSettings,
   type AdminOverview,
   type AdminOverviewDay,
 } from '../services/adminApi';
@@ -128,13 +126,6 @@ export default function AdminPage(): JSX.Element {
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
 
-  const [registrationOpen, setRegistrationOpen] = useState(false);
-  const [watcherEnabled, setWatcherEnabled] = useState(true);
-  const [clusterSynced, setClusterSynced] = useState(true);
-  const [settingsLoading, setSettingsLoading] = useState(false);
-  const [settingsSaving, setSettingsSaving] = useState(false);
-  const [settingsError, setSettingsError] = useState<string | null>(null);
-
   const loadOverview = useCallback(async () => {
     setOverviewLoading(true);
     setOverviewError(null);
@@ -149,63 +140,8 @@ export default function AdminPage(): JSX.Element {
 
   useEffect(() => {
     if (!isAdmin) return;
-    let cancelled = false;
-    setSettingsLoading(true);
-    setSettingsError(null);
-    fetchAdminSettings()
-      .then((s) => {
-        if (cancelled) return;
-        setRegistrationOpen(s.registrationOpen);
-        setWatcherEnabled(s.sparkJobWatcherEnabled);
-        setClusterSynced(s.clusterSynced);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setSettingsError(errorMessage(e, 'Could not load settings'));
-      })
-      .finally(() => {
-        if (!cancelled) setSettingsLoading(false);
-      });
     void loadOverview();
-    return () => {
-      cancelled = true;
-    };
   }, [isAdmin, loadOverview]);
-
-  async function onToggleRegistration(): Promise<void> {
-    const next = !registrationOpen;
-    setSettingsSaving(true);
-    setSettingsError(null);
-    try {
-      const s = await saveAdminSettings({ registrationOpen: next });
-      setRegistrationOpen(s.registrationOpen);
-      setWatcherEnabled(s.sparkJobWatcherEnabled);
-      setClusterSynced(s.clusterSynced);
-    } catch (e: unknown) {
-      setSettingsError(errorMessage(e, 'Could not save'));
-    } finally {
-      setSettingsSaving(false);
-    }
-  }
-
-  async function onToggleWatcher(): Promise<void> {
-    const next = !watcherEnabled;
-    setSettingsSaving(true);
-    setSettingsError(null);
-    try {
-      const s = await saveAdminSettings({ sparkJobWatcherEnabled: next });
-      setWatcherEnabled(s.sparkJobWatcherEnabled);
-      setRegistrationOpen(s.registrationOpen);
-      setClusterSynced(s.clusterSynced);
-      if (!s.clusterSynced) {
-        setSettingsError('Saved, but the Spark cluster did not take the change. Try again.');
-      }
-    } catch (e: unknown) {
-      setSettingsError(errorMessage(e, 'Could not save'));
-    } finally {
-      setSettingsSaving(false);
-    }
-  }
 
   if (!isAdmin) {
     return <Navigate to="/profile" replace />;
@@ -216,7 +152,6 @@ export default function AdminPage(): JSX.Element {
   const signupTrend = users ? trend(users.last7, users.prev7) : null;
   const submitTrend = submissions ? trend(submissions.last7, submissions.prev7) : null;
   const pending = users?.pending ?? 0;
-  const switchesDisabled = settingsLoading || settingsSaving;
 
   return (
     <div className="app-page admin-home">
@@ -224,7 +159,7 @@ export default function AdminPage(): JSX.Element {
         <p className="app-page-eyebrow">Platform</p>
         <h1 className="admin-home-title">Admin</h1>
         <p className="admin-home-lead">
-          Who has joined, what was submitted, and the switches that run the platform.
+          Who has joined, and what was submitted.
         </p>
       </header>
 
@@ -326,6 +261,15 @@ export default function AdminPage(): JSX.Element {
                 →
               </span>
             </Link>
+            <Link to="/admin/pilot" className="admin-home-link">
+              <span className="admin-home-link-copy">
+                <strong>Pilot access</strong>
+                <span>Tracks, projects, and who is invited</span>
+              </span>
+              <span className="admin-home-link-arrow" aria-hidden>
+                →
+              </span>
+            </Link>
             <Link to="/admin/waitlist" className="admin-home-link">
               <span className="admin-home-link-copy">
                 <strong>Waitlist</strong>
@@ -336,67 +280,6 @@ export default function AdminPage(): JSX.Element {
               </span>
             </Link>
           </div>
-        </section>
-      </div>
-
-      {settingsError ? (
-        <p className="profile-setting-status profile-setting-status--error" role="alert">
-          {settingsError}
-        </p>
-      ) : null}
-
-      <div className="admin-home-settings">
-        <section className="admin-home-card admin-home-setting" aria-labelledby="admin-registration-heading">
-          <div className="profile-setting-row">
-            <div className="profile-setting-copy">
-              <h2 id="admin-registration-heading" className="admin-home-setting-title">
-                Open registration
-              </h2>
-              <p>
-                When this is on, new signups become learners immediately. When it is off, they wait
-                for an approval and a role.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="profile-switch"
-              role="switch"
-              aria-checked={registrationOpen}
-              aria-label="Open registration"
-              disabled={switchesDisabled}
-              onClick={() => void onToggleRegistration()}
-            >
-              <span>{settingsLoading ? '…' : registrationOpen ? 'On' : 'Off'}</span>
-            </button>
-          </div>
-        </section>
-
-        <section className="admin-home-card admin-home-setting" aria-labelledby="admin-spark-heading">
-          <div className="profile-setting-row">
-            <div className="profile-setting-copy">
-              <h2 id="admin-spark-heading" className="admin-home-setting-title">
-                Spark job watcher
-              </h2>
-              <p>
-                When this is on, the cluster stops jobs that run past the lab time limit. Turn it
-                off while testing a long run.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="profile-switch"
-              role="switch"
-              aria-checked={watcherEnabled}
-              aria-label="Spark job watcher"
-              disabled={switchesDisabled}
-              onClick={() => void onToggleWatcher()}
-            >
-              <span>{settingsLoading ? '…' : watcherEnabled ? 'On' : 'Off'}</span>
-            </button>
-          </div>
-          {!settingsLoading && !clusterSynced && !settingsError ? (
-            <p className="profile-setting-status">Cluster did not confirm the last change.</p>
-          ) : null}
         </section>
       </div>
     </div>

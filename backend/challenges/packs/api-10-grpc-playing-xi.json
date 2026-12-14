@@ -3,7 +3,7 @@
   "number": 649,
   "finalized": false,
   "title": "Try gRPC for Trip Notes",
-  "description": "**SITUATION:**\n\nChapters 1–4 stayed on **one** TravelBuddy REST API. This Explore chapter tries other API shapes on a **toy slice** — trip day notes — without replacing the whole product.\n\n**gRPC** is still an API (often over HTTP/2), but you call a named procedure on a service (`GetNotes`) instead of acting on a resource URL. A small `notes/` process will own the notes data. Today `travelbuddy/` still scrapes note JSON from itself and that breaks whenever the shape changes.\n\n**YOUR TASK:**\n\n1. Define `NotesService` with `GetNotes(GetNotesRequest) returns (Notes)`.\n2. Request: `trip_id` (and optionally a date). Response: note rows with id, trip_id, and body text.\n3. Implement the server in `notes/`; point `travelbuddy/` at it as the client.\n4. Prove a `travelbuddy/` path uses the gRPC client (not the fragile scrape).\n",
+  "description": "**SITUATION:**\n\nChapters 1\u20134 stayed on **one** TravelBuddy REST API. This Explore chapter tries other API shapes on a **toy slice** \u2014 trip day notes \u2014 without replacing the whole product.\n\n**gRPC** is still an API (often over HTTP/2), but you call a named procedure on a service (`GetNotes`) instead of acting on a resource URL. A small `notes/` process will own the notes data. Today `travelbuddy/` still scrapes note JSON from itself and that breaks whenever the shape changes.\n\n**YOUR TASK:**\n\n1. Define `NotesService` with `GetNotes(GetNotesRequest) returns (Notes)`.\n2. Request: `trip_id` (and optionally a date). Response: note rows with id, trip_id, and body text.\n3. Implement the server in `notes/`; point `travelbuddy/` at it as the client.\n4. Prove a `travelbuddy/` path uses the gRPC client (not the fragile scrape).\n",
   "difficulty": "L1",
   "tags": [
     "http-apis",
@@ -22,14 +22,14 @@
   },
   "problemStatement": {
     "hints": [
-      "This is a toy slice — only notes move to a second process; trips and stops stay on REST.",
-      "Use generated stubs from the proto — not a hand-rolled wire format.",
-      "Expected proto path is under travelbuddy/protos/ (or notes/protos/) — follow the planted README.",
+      "This is a toy slice \u2014 only notes move to a second process; trips and stops stay on REST.",
+      "Use generated stubs from the proto \u2014 not a hand-rolled wire format.",
+      "Expected proto path is under travelbuddy/protos/ (or notes/protos/) \u2014 follow the planted README.",
       "Submit checks the RPC against seeded notes and that travelbuddy/ uses the client."
     ],
     "overview": "Explore chapter: split trip notes into notes/ and call GetNotes over gRPC from travelbuddy/.",
     "brief": "Define NotesService.GetNotes; implement notes/; point travelbuddy/ at it.",
-    "solution": "# Solution — Try gRPC for Trip Notes\n\n1. Write `NotesService` / `GetNotes` in the planted proto.\n2. Implement `notes/` gRPC server over the seed notes.\n3. Replace the scrape in `travelbuddy/` with a generated client call.\n4. Expose a small HTTP path that returns notes via gRPC for the probe.\n",
+    "solution": "# Solution \u2014 Try gRPC for Trip Notes\n\n1. Write `NotesService` / `GetNotes` in the planted proto.\n2. Implement `notes/` gRPC server over the seed notes.\n3. Replace the scrape in `travelbuddy/` with a generated client call.\n4. Expose a small HTTP path that returns notes via gRPC for the probe.\n",
     "idLabel": "10",
     "theory": ""
   },
@@ -45,7 +45,10 @@
       "entryFile": "travelbuddy/main.py",
       "lsp": {
         "python": true
-      }
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

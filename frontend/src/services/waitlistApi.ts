@@ -11,16 +11,6 @@ export interface WaitlistSignup {
   createdAt: number;
 }
 
-export async function joinWaitlist(input: {
-  email: string;
-  role: WaitlistRole;
-  organization?: string;
-  source?: string;
-  website?: string;
-}): Promise<void> {
-  await axios.post('/api/waitlist', input);
-}
-
 export async function deleteWaitlistSignup(email: string): Promise<void> {
   await axios.delete(`/api/waitlist/${encodeURIComponent(email)}`, { headers: getAuthHeader() });
 }

@@ -2,8 +2,8 @@
   "id": "db-opt-01-er-model-quickcart",
   "number": 675,
   "finalized": true,
-  "title": "Optional: ER-Model Maple Library",
-  "description": "**SITUATION:**\n\n**Maple Library** is a one-room neighborhood library. A volunteer keeps a notebook of members, the books on the shelf, and who has a book out. There is **no schema yet**. This is **optional** first practice at designing a model. It does **not** change ShowSpot, main theme of the databases subtrack). Lab 1 still hands you ShowSpot’s finished model to explore.\n\nAn **entity** is a kind of thing you store as its own table (one row per thing). A **primary key** is the column that names a row. A **foreign key** is a column that points at another table’s primary key. **One-to-many** means one row on the “one” side matches many rows on the “many” side (one author, many books).\n\nWork from these requirements only. Stop at **four entities** (five is the ceiling):\n\n- **Members** each have one name and one email.\n- **Authors** write books. One author can write many books. Each book has one author.\n- **Books** on the shelf have a title and that one author.\n- **Loans** record that one member borrowed one book, with a due date. A member has many loans over time. A book is loaned many times over the years.\n\n**YOUR TASK:**\n\n1. Fill the **Investigation** tab: the entity list, the modelling choices, and a short relationship note (primary keys and 1:N).\n",
+  "title": "Investigate Maple Library's Paper Ledgers",
+  "description": "**SITUATION:**\n\n**Maple Library** is the institute’s **central library**. For years the librarians have run daily work by hand: a membership roll, a shelf list of titles and authors, and a loan ledger of who borrowed what and when it is due. Those paper books work until they do not — lookups are slow, and the same name gets written three different ways.\n\nThey asked you to **design a small relational model** that can replace those ledgers. There is **no database yet**. This first optional lab is only about the design choices — you are not creating tables yet.\n\nAn **entity** is a kind of thing you store as its own table (one row per thing). A **primary key** is the column that names a row. A **foreign key** is a column that points at another table’s primary key. **One-to-many** means one row on the “one” side matches many rows on the “many” side (one author, many books).\n\nWork from these ledger facts only. Stop at **four entities** :\n\n- **Members** each have one name and one email.\n- **Authors** write books. One author can write many books. Each book has one author.\n- **Books** on the shelf have a title and that one author.\n- **Loans** record that one member borrowed one book, with a due date. A member has many loans over time. A book is loaned many times over the years.\n\n**YOUR TASK:**\n\n1. Fill the **Investigation** tab: entity list (comma-separated, case-insensitive), modelling choices, and the three relationship mappings.\n",
   "difficulty": "L1",
   "tags": [
     "l1",
@@ -24,14 +24,14 @@
   },
   "problemStatement": {
     "hints": [
-      "Four entities cover the notebook: members, authors, books, loans. Email is a column on members, not a fifth table.",
-      "One author, many books → an authors table, and books.author_id as the foreign key. Retyping the author name on every book duplicates it.",
-      "A loan has its own due date → a loans table with member_id and book_id. A borrower column on books forgets every past loan.",
-      "Relationship notes: authors 1—N books; members 1—N loans; books 1—N loans. Name the primary key on each entity. Fill every Investigation field, then Submit."
+      "Entities: comma-separated names such as members, authors, books, loans. Case does not matter. Email is not its own entity.",
+      "Authors: separate table; each book points at one author. Do not retype the writer name on every title.",
+      "Loans: their own table with member, book, and due date — not a single “current borrower” column on books.",
+      "Relationships: one author → many books; one member → many loans; one book → many loans. Fill every Investigation field, then Submit."
     ],
-    "overview": "Optional: turn the Maple Library notebook into a four-entity ER model (Investigation only). No DDL yet.",
-    "brief": "Optional ER modelling for Maple Library — four entities, Investigation tab.",
-    "solution": "# Solution — Optional: ER-Model Maple Library\n\n## Investigation\n\n**Entities:** members, authors, books, loans.\n\n**Author:** separate `authors` table. `books.author_id` references `authors.id` (one author, many books).\n\n**Loan:** separate `loans` table with `member_id`, `book_id`, and `due_on`. A column on `books` would only remember the current borrower.\n\n**Email:** a column on `members`. One email does not need its own table.\n\n## Relationship notes\n\n- `members.id`, `authors.id`, `books.id`, `loans.id` are the primary keys\n- authors 1—N books (`books.author_id`)\n- members 1—N loans (`loans.member_id`)\n- books 1—N loans (`loans.book_id`)\n\nNext optional lab: `CREATE TABLE` for these four tables.\n",
+    "overview": "Optional: turn Maple Library’s paper ledgers into a four-entity ER sketch (Investigation only). No tables yet.",
+    "brief": "Optional ER investigation for Maple Library — entities, modelling choices, relationship mappings.",
+    "solution": "# Solution — Investigate Maple Library's Paper Ledgers\n\n## Entities\n\n`members`, `authors`, `books`, `loans` (comma-separated; case-insensitive).\n\n## Modelling choices\n\n- **Author:** separate `authors` table; each book points at one author.\n- **Loan:** a `loans` table (member, book, due date).\n- **Email:** column on `members`.\n\n## Relationships\n\n- One author → many books (`books.author_id` → `authors`)\n- One member → many loans (`loans.member_id` → `members`)\n- One book → many loans (`loans.book_id` → `books`)\n\nNext optional lab: open-ended practice — build that schema in Postgres (no Submit).\n",
     "idLabel": "opt-01",
     "theory": ""
   },
@@ -39,7 +39,7 @@
     "box": {
       "hostname": "dev-box",
       "unprivileged": true,
-      "loginCommand": "psql -h /tmp -p 5433 -U learner -d showspot"
+      "loginCommand": "psql -h /tmp -p 5433 -U learner -d maple"
     },
     "setup": {
       "script": "setup.sh"

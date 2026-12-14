@@ -10,38 +10,42 @@ Same voice and shape as Git labs (`.cursor/rules/git-lab-situations.mdc`). Audie
 
 ## Chapter arc
 
-1. **From HTTP to REST APIs** — raw HTTP → listen → OpenAPI contract → trips → stops → honesty → Problem Details
-2. **Local Chaos While Developing** — importer + retries + rate limit + two tabs + v2 fields
+1. **From HTTP to REST APIs** — raw HTTP → listen → trips → stops + profile (four shelf labs)
+2. **Local Chaos While Developing** — offset place pages → cursor catalog → retries → rate limit → two tabs → v2 fields
 3. **Live Tabs Without Refresh** — SSE so the other tab updates
 4. **Who Is Asking** — AuthN/AuthZ, cookies/tokens, CORS (`api-03`), CSRF (packs later)
 5. **Friend App Checklist** — capstone integration checklist
 
-Explore gRPC/GraphQL is off the shelf for now.
+Explore gRPC/GraphQL is off the shelf for now. `api-01` (honesty) and `api-04` (Problem Details) are off the shelf. OpenAPI is planted in api-f2 / api-f3 (contract lab pack may exist off shelf).
 
 ## Lab shape (Chapters 1–2, REST)
 
-- **`api-00` is curl + Investigation** (linux box). Contract lab writes `travelbuddy/openapi.yaml` in the codebase (not Investigation).
+- **`api-00` is curl + Investigation** (linux box).
 - **REST is named once, up front — lightly.** `api-f2` gets one or two plain lines: TravelBuddy's backend is a **REST API**, and the frontend uses `GET` / `POST` / `PATCH` / `DELETE` for different operations. No resource/RPC lecture. Later REST labs don't re-teach it.
-- **Contract before implement.** `api-f1-design-the-contract` designs the full surface; `api-f2` / `api-f3` implement against `openapi.yaml`.
-- **Routes are built in two steps.** `api-f2` builds **trips** only (small tree: `main.py`, `db.py`, `trips.py`). `api-f3` adds **stops** and **profile**. After that, no later lab is "implement endpoint X"; they change behaviour across routes that already exist.
-- **After `api-f3`, every lab is an incident with several connected faults.** The Situation describes what the frontend saw (symptoms), not the fix. A planted client in `travelbuddy/clients/` reproduces it. Tasks name outcomes that each cover a fault. Honesty (`api-01`) uses Investigation + code fixes.
-- **Errors are Problem Details from `api-04` on.** CORS stays on `api-03` but lives in the Auth chapter after login — not Ch1.
+- **Contract planted, then implement.** api-f2 / api-f3 implement against a planted `travelbuddy/openapi.yaml` (API Spec tab). A separate contract-writing lab stays off the shelf.
+- **Routes are built in two steps.** `api-f2` builds **trips** only. `api-f3` adds **stops** and **profile**. Chapter 1 ends at api-f3.
+- **Honesty is taught in B2**, not a standalone Ch1 lab. Status codes in f2/f3 should match real writes; do not add a separate fix-and-Submit honesty pack on the shelf.
+- **Chapter 2 prefers implement-with-rules over UI-bug hunts.** The learner builds (or extends) a behaviour from a stub. Tasks are contract rules that prevent known failure modes — do **not** list "three bugs you saw in the UI" when there is no UI to inspect. Prefer backend-only pressure (creates/deletes mid-walk, retries, concurrent writers) over frontend narratives.
+- **API Spec for new endpoints.** Any lab that requires a new route (or a material new contract on an existing route — new query params, headers, response shape, or path version) ships `travelbuddy/openapi.yaml` in the starter so the brief **API Spec** tab lights up. Keep the YAML focused on what this lab asks for; Situation may point at that tab.
+- **CORS stays on `api-03`** but lives in the Auth chapter after login — not Ch1.
 
 ## World
 
-- Product: **TravelBuddy** — a travel companion (trips, day stops, a light profile). Tell every lab from **your** seat: you build the **backend**; the **frontend** calls it. No friend / roommate / classmate cast.
+- Product: **TravelBuddy** — a travel companion (trips, day stops, a light profile). Tell labs from **your** seat: you build the **backend**; the **frontend** will call it. Do not invent a teammate cast for Chapter 2 implement labs.
 - Do **not** narrate "only on your machine" or "unpublished" — just: you are developing TravelBuddy.
-- **One service.** From `api-f2` on, flat tree: `main.py`, `trips.py`, later `stops.py` / `profile.py`, and `db.py`. Keep files short (~50 lines when you can).
+- **One service.** From `api-f2` on, flat tree: `main.py`, `trips.py`, `stops.py`, `profile.py`, and `db.py`. From Ch2 paging on, also `places.py` for the city place catalog. Keep that layout through Chapter 2 — new behaviour goes in the matching module (for example paging in `places.py`), not a second store shape. Keep files short (~50 lines when you can).
+- **`travelbuddy/db.py` is read-only** in the editor for the whole HTTP & APIs code-lab subtrack (`platformSpec.codeLab.readOnlyFiles`). Learners call helpers; they do not edit the store.
 - Port env: `TRAVELBUDDY_PORT` (default `8080`). CORS origins when needed: frontend `http://localhost:5173`, API `http://localhost:8080`.
-- Resources: **trips** (`name`), **stops** (one per trip per date, with `place`), **profile** (`display_name`).
-- Ch2 pressure comes from the frontend, seed/importer scripts, retries, and multiple tabs — not a cast of other people.
+- Resources: **trips** (`name`), **stops** (one per trip per date, with `place`), **places** (city catalog entries with `name`), **profile** (`display_name`).
+- Bridge each Ch2 Situation from the previous win (stops + profile → offset place pages → cursor place pages → retries → rate limit → two tabs → v2).
+- Capstone (`api-15`) may name a **friend app** / mobile client as the integrating party — still no roommate subplot in every lab.
 
 ## Titles
 
 Imperative verb + what changes in TravelBuddy. No questions, puns, or quotes.
 
-- ✅ Start the TravelBuddy Server · Build the Trips API · Find Why Saved Stops Disappear · Open TravelBuddy to the Browser
-- ❌ Is Anyone Listening? · "Saved" but the Stop Is Gone
+- ✅ Start the TravelBuddy Server · Build the Trips API · Page the Place Catalog · Keep Place Paging Stable When Places Change
+- ❌ Is Anyone Listening? · "Saved" but the Stop Is Gone · Fix the Trip Timeline (when the job is implement, not debug)
 
 Keep pack ids / file slugs as they are; only `title` changes.
 
@@ -50,9 +54,10 @@ Keep pack ids / file slugs as they are; only `title` changes.
 ```text
 **SITUATION:**
 
-<where you are in building TravelBuddy's backend — frontend talks to backend>
-<what went wrong (symptoms), and what is planted>
+<where you are in building TravelBuddy's backend>
+<what to build or extend — starter state in one plain line>
 <define each new HTTP term the lab needs, in plain words>
+<optional teaching figure for why a rule exists — not a bug hunt>
 
 **YOUR TASK:**
 
@@ -62,19 +67,19 @@ Keep pack ids / file slugs as they are; only `title` changes.
 
 ### Rules
 
-- Concrete over abstract: name the file, the route, the exact response, and what the starter does wrong.
+- Concrete over abstract: name the file, the route, the exact response, and what the starter still lacks.
+- For implement labs: tasks are **rules / outcomes**, not a numbered list of UI symptoms.
 - Define each HTTP term once, the first time a lab needs it.
 - 2–4 task steps that state outcomes. No framework calls or commands in tasks.
 - Don't add a "Submit" task step; put Submit behaviour in the last hint.
 - Hints: Python, then Submit / Logs. Do not mention Go.
-- Prefer **frontend** / **backend** over "website" when the point is product pieces.
+- Prefer **frontend** / **backend** over "website" when the point is product pieces — but do not require inspecting a UI the learner cannot open.
 - Backticks for routes, files, env vars, headers, JSON. Bold for status codes and concept words.
 - No "this lab", "the grader", or "probe" in Situation or tasks.
 
 
 ## Lab shape (Chapters 3–5)
 
-- **Ch3 is SSE only.** Other tab on the same trip updates without refresh; then resume after a drop. Still `travelbuddy/` — no second service yet.
+- **Ch3 is SSE only.** Other tab on the same trip updates without refresh; then resume after a drop. Still `travelbuddy/` — no second service yet. Prefer implement stream + rules; light debug only when the pressure is pure HTTP (reconnect, heartbeats).
 - **Ch4 is Auth.** Login, credentialed CORS (`api-03`), ownership, CSRF, stream auth — packs/starters when that chapter is built.
 - **Ch5 is the capstone.** A friend / future mobile client checklist against the REST (+ light SSE) surface. No CampusHub college portal cast.
-- Capstone may mention a **friend app** or **mobile client** as the integrating party — still no roommate/classmate subplot.

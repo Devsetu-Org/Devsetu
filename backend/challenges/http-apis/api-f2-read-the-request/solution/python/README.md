@@ -1,22 +1,25 @@
 # Solution — Build the Trips API
 
-Wire helpers from `db.py` into `trips.py`.
+The full reference is in `travelbuddy/trips.py` below. Every route calls a helper in `db.py` and turns the helper's result or error into the status code from the API Spec.
+
+| Route | Success | Errors |
+| --- | --- | --- |
+| `GET /trips` | **200** `{"items": [...]}` | — |
+| `POST /trips` | **201** new trip | **400** bad JSON · **422** empty name · **409** duplicate |
+| `GET /trips/{trip_id}` | **200** trip | **404** missing |
+| `PATCH /trips/{trip_id}` | **200** renamed trip | **404** missing · **422** empty name · **409** duplicate |
+| `DELETE /trips/{trip_id}` | **204** empty body | **404** missing |
+
+Three things that commonly break this lab:
 
 ```python
-import db
+# Return the dict itself — {row} is a Python set and crashes with 500.
+return JSONResponse(row, status_code=201)
 
-@router.post("/trips")
-async def post_trips(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse({"error": "bad_json"}, status_code=400)
-    try:
-        row = db.create_trip(body.get("name", ""))
-    except ValueError as e:
-        code = 422 if str(e) == "empty_name" else 409
-        return JSONResponse({"error": str(e)}, status_code=code)
-    return JSONResponse(row, status_code=201, headers={"Location": f"/trips/{row['id']}"})
+# Catch KeyError for a missing trip (str(KeyError(...)) includes quotes).
+except KeyError:
+    return JSONResponse({"error": "trip_not_found"}, status_code=404)
+
+# A 204 has no body.
+return Response(status_code=204)
 ```
-
-Same pattern for list, get, patch, and delete. Delete returns `Response(status_code=204)`.

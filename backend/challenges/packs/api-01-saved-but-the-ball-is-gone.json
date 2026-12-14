@@ -2,17 +2,17 @@
   "id": "api-01-saved-but-the-ball-is-gone",
   "number": 640,
   "finalized": false,
-  "title": "\"Saved\" but the Task Is Gone",
-  "description": "**SITUATION:**\n\nYou are on the **TaskBuddy** squad. Meera's website shows a green **Saved** after every tap — it treats any **2xx** response as success and never retries.\n\nOn flaky college Wi-Fi she added \"Submit assignment\", saw Saved, then lost signal. When she opened the list later that task was missing. Ananya traced it: the TaskBuddy server answers **200** even when the insert fails — unknown list, empty title, or a server error. The UI never learns anything went wrong.\n\n`POST /lists/{id}/tasks` is the path that creates a task. Fix the service in the editor so the status line matches the outcome.\n\n**YOUR TASK:**\n\n1. Decide which outcomes should be **2xx** vs **4xx** vs **5xx** when creating a task.\n2. On a successful create, return a create-style success (prefer **201**) with the created task JSON — not a failure disguised as success.\n3. Unknown list → **404**. Empty / invalid title → **422**. An unexpected server failure → **5xx**. None of those may still look like **200**.\n4. Keep response bodies coherent with the status (no success-shaped body on failures).\n5. **Submit** when the statuses tell the truth.\n",
-  "difficulty": "L0",
+  "title": "Make the API Tell the Truth",
+  "description": "**SITUATION:**\n\nYou're building **TravelBuddy**. Trips, stops, and a profile already work from the earlier labs \u2014 but a few answers still lie. Two mismatches show up right away:\n\n- **A stop looks saved but never lands.** You add **Calangute** to `trip_goa`. The API answers with a success status, so the frontend shows **Saved**. Then `GET /trips/trip_goa/stops` has no Calangute \u2014 the write failed, but the status still looked like success. When a create *does* succeed, the response must also point at the new resource (`201` + `Location`) so the frontend can open it.\n- **A non-JSON body still gets in.** This API is JSON-only. A `text/plain` body on `POST /trips` is accepted and can mutate the store. It should be refused before any write.\n\n**Content-Type** tells the server how to read the body. Body-bearing routes accept `application/json` only \u2014 missing or unsupported types are **415**, with no store change.\n\nThe contract routes are present. Read the handlers in `trips.py` and `stops.py` against the two cases above \u2014 do not trust the status line alone. **Submit** probes both.\n\n**YOUR TASK:**\n\n1. Make creates tell the truth: a success status means the write happened and shows up on a later `GET`; a failed write is a non-2xx JSON error. On a successful create, answer **201** with a `Location` header to the new trip or stop.\n2. On every body route, accept `Content-Type: application/json` only. Reject missing or unsupported types with **415** before any mutation.\n",
+  "difficulty": "L1",
   "tags": [
     "http-apis",
-    "l0",
-    "http",
-    "status-codes",
-    "chapter-http-on-the-wire",
+    "l1",
     "code-lab",
-    "taskbuddy"
+    "chapter-your-first-rest-api",
+    "honesty",
+    "status-codes",
+    "travelbuddy"
   ],
   "category": "http-apis",
   "sandboxType": "code-lab",
@@ -22,27 +22,34 @@
   },
   "problemStatement": {
     "hints": [
-      "The website only looks at the status line — a success-shaped JSON body with the wrong status still shows Saved.",
-      "Probe a known list create, then an unknown list id, then an empty title, then a forced server failure path.",
-      "Progress shows waiting for resources, then the probe suite after you Submit."
+      "Start in stops.py and trips.py \u2014 comments mark the planted lies.",
+      "A 2xx is a promise the write happened. If GET cannot see the stop, the create must not look like success.",
+      "Successful POST create \u2192 201 + Location to the new resource (trip or stop).",
+      "Missing or non-JSON Content-Type on body routes \u2192 415, store unchanged.",
+      "Submit runs the two honesty probes."
     ],
-    "overview": "the TaskBuddy server returns 200 on failures; fix status codes so Meera's browser can trust Saved.",
-    "brief": "Fix HTTP status codes on POST /lists/{id}/tasks so failures are not 200.",
-    "solution": "# Solution — \"Saved\" but the Task Is Gone\n\nThe response helper always wrote **200** on the status line, so every outcome looked like success to the website.\n\nPass the intended status through to the status line (`send_response(status)` / `WriteHeader(status)` — depending on your starter).\n\nUse **Submit** in the editor.\n",
-    "idLabel": "01",
+    "overview": "Two honesty fixes \u2014 a create that looked saved but wasn't, and non-JSON bodies accepted. Make the API tell the truth.",
+    "brief": "Honest creates (status + Location) and Content-Type 415 \u2014 two planted lies.",
+    "solution": "# Solution \u2014 Make the API Tell the Truth\n\nTwo honesty fixes in `trips.py` and `stops.py`. **Submit** probes both.\n\n## 1. Creates tell the truth\n\nA failed stop write was answered with **200** `{\"saved\": true}`. Return a non-2xx JSON error instead:\n\n```python\nexcept RuntimeError:\n    return JSONResponse({\"error\": \"store_write_failed\"}, status_code=500)\n```\n\nA successful create needs **201** and `Location`:\n\n```python\nreturn JSONResponse(\n    row,\n    status_code=201,\n    headers={\"Location\": f\"/trips/{row['id']}\"},\n)\n```\n\nSame pattern for stops (`Location: /stops/{id}`).\n\n## 2. Reject non-JSON bodies with **415**\n\nBefore reading the body on create/update routes:\n\n```python\nctype = (request.headers.get(\"content-type\") or \"\").split(\";\")[0].strip().lower()\nif ctype != \"application/json\":\n    return JSONResponse({\"error\": \"unsupported_media_type\"}, status_code=415)\n```\n\nDo this on every body route. Do not treat `text/plain` as a trip name.\n",
+    "idLabel": "05",
     "theory": ""
   },
   "platformSpec": {
     "languages": [
-      "python",
-      "go"
+      "python"
     ],
     "defaultLanguage": "python",
     "codeLab": {
       "verify": [
         "make test"
       ],
-      "entryFile": "scoring-service/main.py"
+      "entryFile": "travelbuddy/stops.py",
+      "lsp": {
+        "python": true
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
     }
   },
   "visibleTo": "admin",

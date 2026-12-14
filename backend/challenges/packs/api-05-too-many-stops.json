@@ -1,0 +1,56 @@
+{
+  "id": "api-05-too-many-stops",
+  "number": 644,
+  "finalized": false,
+  "title": "Slow Down the Hammering Client",
+  "description": "**SITUATION:**\n\nYou're building **TravelBuddy**. In **Make Stop Writes Safe to Retry** you made stop create safe under retries with an `Idempotency-Key`. That only protects the *same* request sent twice. A client can still fire **many different** creates in a short burst — each with a new key — and fill the timeline with junk.\n\n**Rate limiting** caps how many writes you accept in a time window. When the budget is spent, answer **429** and tell the client how long to wait with a `Retry-After` header (seconds). A rejected create must not insert a stop. Do not rate-limit reads (`GET`) — paging and refresh must still work while creates are throttled.\n\nIn `stops.py` today: create is already idempotent, but there is no create budget. Helpers live in `db.rate_check`. The **API Spec** tab has the contract for this lab.\n\n**YOUR TASK:**\n\n1. On `POST /trips/{trip_id}/stops`, after idempotent replay, enforce a create budget of **10** creates per **60** seconds (`db.rate_check`).\n2. When the budget is spent, answer **429** with JSON `code` `rate_limited` and a `Retry-After` header in seconds — and create **nothing**.\n3. Do not rate-limit `GET /trips/{trip_id}/stops`.\n",
+  "difficulty": "L1",
+  "tags": [
+    "http-apis",
+    "l1",
+    "code-lab",
+    "chapter-local-chaos-while-developing",
+    "rate-limit",
+    "travelbuddy"
+  ],
+  "category": "http-apis",
+  "sandboxType": "code-lab",
+  "play": {
+    "domainId": "software-engineer",
+    "panelId": "http-apis"
+  },
+  "problemStatement": {
+    "hints": [
+      "Open the **API Spec** tab. Edit `stops.py` — call `db.rate_check` before `create_stop`.",
+      "Replay a stored Idempotency-Key response *before* the rate check so retries of the same create do not consume a slot.",
+      "Default helpers: 10 creates per 60 seconds. Return `(allowed, retry_after_seconds)`.",
+      "On reject: **429**, body `code` `rate_limited`, header `Retry-After`. Do not call `idem_finish` for a create that never happened.",
+      "Submit fires 10 creates then an 11th (expects **429**), checks the stop count, and hammers GET."
+    ],
+    "overview": "After idempotent creates, rate-limit new stop creates with 429 and Retry-After.",
+    "brief": "Idempotency is done — cap POST creates per window; 429 + Retry-After when spent; GET stays free.",
+    "solution": "# Solution — Slow Down the Hammering Client\n\nOn `POST /trips/{trip_id}/stops`, after Idempotency-Key replay, call `db.rate_check(\"stops:create\")`.\n\n- Allowed → create as usual and `idem_finish`.\n- Denied → **429** with `code` `rate_limited` and `Retry-After` (seconds). Create nothing; do not finish an idempotency record.\n- Do not rate-limit `GET`.\n\nReplay of a stored create must run before the rate check so it does not consume a slot.\n",
+    "idLabel": "05",
+    "theory": ""
+  },
+  "platformSpec": {
+    "languages": [
+      "python"
+    ],
+    "defaultLanguage": "python",
+    "codeLab": {
+      "verify": [
+        "make test"
+      ],
+      "entryFile": "travelbuddy/main.py",
+      "lsp": {
+        "python": true
+      },
+      "readOnlyFiles": [
+        "travelbuddy/db.py"
+      ]
+    }
+  },
+  "visibleTo": "admin",
+  "tokens": 10
+}

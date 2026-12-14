@@ -25,7 +25,7 @@ interface CatalogRow {
   tokens: number | null;
 }
 
-const VISIBLE_TO = new Set(['admin', 'reviewers', 'users']);
+const VISIBLE_TO = new Set(['admin', 'pilots', 'users']);
 
 function loadPackRows(): CatalogRow[] {
   const packsDir = path.join(__dirname, 'packs');
@@ -48,7 +48,9 @@ function loadPackRows(): CatalogRow[] {
         finalized: raw.finalized === true,
         problemStatement: raw.problemStatement || {},
         platformSpec: raw.platformSpec || {},
-        visibleTo: VISIBLE_TO.has(raw.visibleTo) ? raw.visibleTo : null,
+        visibleTo: VISIBLE_TO.has(raw.visibleTo === 'reviewers' ? 'pilots' : raw.visibleTo)
+          ? (raw.visibleTo === 'reviewers' ? 'pilots' : raw.visibleTo)
+          : null,
         tokens:
           typeof raw.tokens === 'number' && Number.isFinite(raw.tokens) && raw.tokens >= 0
             ? Math.trunc(raw.tokens)

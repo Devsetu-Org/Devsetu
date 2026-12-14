@@ -15,6 +15,9 @@ import {
   type ChapterReading,
 } from '../fixtures/projectModules';
 import NotifyButton from '../components/NotifyButton';
+import { useAppState } from '../context/AppStateContext';
+import { getCurrentUser, isPilotUser } from '../services/authApi';
+import { isPilotMinor } from '../constants/pilotAccess';
 import ChapterList from '../components/ChapterList';
 import type { EarlierChapter } from '../utils/chapterCarry';
 import {
@@ -157,16 +160,19 @@ function canOpen(minor: MinorEntry): boolean {
 }
 
 export function MinorsGrid(): JSX.Element {
+  const { currentUser } = useAppState();
+  const pilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
   return (
     <section className="playgrounds-grid" aria-label="Minors">
       {MINORS.map((minor) => {
-          if (!canOpen(minor)) {
+          const pilotClosed = pilot && !isPilotMinor(minor.id);
+          if (!canOpen(minor) || pilotClosed) {
             return (
               <div key={minor.id} className="playground-tile playground-tile--soon">
                 <strong className="playground-tile-title">
                   {minor.name}
-                  <span className="playground-tile-soon">Coming soon</span>
-                  <NotifyButton kind="minor" itemId={minor.id} label={minor.name} />
+                  <span className="playground-tile-soon">{pilotClosed ? 'Not in the pilot' : 'Coming soon'}</span>
+                  {pilotClosed ? null : <NotifyButton kind="minor" itemId={minor.id} label={minor.name} />}
                 </strong>
                 <p className="project-tile-subtitle">{minor.subtitle}</p>
                 <p className="playground-tile-blurb">{minor.blurb}</p>
@@ -202,6 +208,8 @@ function MinorDetail({
   minor: MinorEntry;
   language: LanguageId;
 }): JSX.Element {
+  const { currentUser } = useAppState();
+  const pilotClosed = (isPilotUser(currentUser) || isPilotUser(getCurrentUser())) && !isPilotMinor(minor.id);
   const upNextId = upNextChapterId(minor, language);
   return (
     <div className="app-page play-problems-page project-detail--list app-page--no-scrollbar">
@@ -229,13 +237,15 @@ function MinorDetail({
 
       <ChapterList
         chapters={minor.chapters || []}
-        accessFor={(chapter) => chapterAccess(minor, chapter, language)}
+        accessFor={(chapter) => (pilotClosed ? 'locked' : chapterAccess(minor, chapter, language))}
         hrefFor={(chapter) => `${MINORS_PATH}/${minor.id}/${chapter.id}?lang=${language}`}
         progressFor={(chapter) => chapterProgress(minor, chapter, language, upNextId)}
         isDoneFor={(chapter) =>
           chapter.kind !== 'reading' && chapterCleared(minor, chapter)
         }
-        lockReasonFor={(chapter) => lockReason(minor, chapter, language)}
+        lockReasonFor={(chapter) =>
+          pilotClosed ? 'Not open for the pilot.' : lockReason(minor, chapter, language)
+        }
       />
     </div>
   );

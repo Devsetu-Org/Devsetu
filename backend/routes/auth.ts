@@ -18,6 +18,7 @@ const {
   setUserStatus,
   setUsername,
 } = require('../auth/companyStore');
+const { isPilotEmail, applyPilotInvite } = require('../billing/pilotMembers');
 const { parseUsername } = require('../auth/username');
 const { getRegistrationOpen } = require('../admin/settings');
 const {
@@ -52,7 +53,7 @@ function publicUser(user: {
     username: user.username ?? null,
     status: user.status,
     role,
-    reviewTracks: role === 'reviewer' ? (user.reviewTracks || []) : [],
+    reviewTracks: [],
     admin,
   };
 }
@@ -105,7 +106,8 @@ router.post('/signup', async (req: ExpressRequest, res: ExpressResponse, next: E
     }
 
     const registrationOpen = await getRegistrationOpen();
-    const targetStatus = registrationOpen ? 'active' : 'pending';
+    const invited = await isPilotEmail(email);
+    const targetStatus = invited || registrationOpen ? 'active' : 'pending';
     const passwordHash = await hashPassword(password);
     const existing = await findUserByEmail(email);
 
@@ -113,12 +115,13 @@ router.post('/signup', async (req: ExpressRequest, res: ExpressResponse, next: E
       if (existing.status === 'active') {
         return res.status(409).json({ error: 'An account with this email already exists' });
       }
-      // pending or rejected: refresh credentials and re-queue (or activate if open)
-      const user = await updateUserAuth({
+      // pending or rejected: refresh credentials and re-queue (or activate if open / invited)
+      let user = await updateUserAuth({
         userId: existing.id,
         passwordHash,
         status: targetStatus,
       });
+      user = (await applyPilotInvite(user)) || user;
       if (user.status === 'active') {
         await updateLastLogin(user.id);
         return res.json(issueAuthResponse(user));
@@ -134,6 +137,7 @@ router.post('/signup', async (req: ExpressRequest, res: ExpressResponse, next: E
       email,
       passwordHash,
       status: targetStatus,
+      role: invited ? 'pilot' : 'learner',
     });
 
     if (user.status === 'active') {
@@ -163,7 +167,7 @@ router.post('/login', async (req: ExpressRequest, res: ExpressResponse, next: Ex
       return res.status(400).json({ error: 'Password is required' });
     }
 
-    const user = await findUserByEmail(email);
+    let user = await findUserByEmail(email);
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
@@ -175,6 +179,8 @@ router.post('/login', async (req: ExpressRequest, res: ExpressResponse, next: Ex
     if (!(await verifyPassword(password, user.passwordHash))) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
+
+    user = (await applyPilotInvite(user)) || user;
 
     if (user.status === 'pending') {
       return res.status(403).json({ error: 'Your account is awaiting admin approval' });
@@ -245,17 +251,21 @@ router.get('/google/callback', async (req: ExpressRequest, res: ExpressResponse)
         });
         user = (await findUserByEmail(profile.email)) || user;
       } else {
+        const invited = await isPilotEmail(profile.email);
         const registrationOpen = await getRegistrationOpen();
-        const targetStatus = registrationOpen ? 'active' : 'pending';
+        const targetStatus = invited || registrationOpen ? 'active' : 'pending';
         user = await createUser({
           email: profile.email,
           passwordHash: null,
           status: targetStatus,
           name: profile.name,
           googleSub: profile.sub,
+          role: invited ? 'pilot' : 'learner',
         });
       }
     }
+
+    user = (await applyPilotInvite(user)) || user;
 
     // If signups are open, promote a previously pending Google account on next login.
     if (user.status === 'pending' && (await getRegistrationOpen())) {

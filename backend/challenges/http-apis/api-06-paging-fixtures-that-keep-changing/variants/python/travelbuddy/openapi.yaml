@@ -1,0 +1,112 @@
+openapi: 3.1.0
+info:
+  title: TravelBuddy API — Stable city place catalog paging
+  version: "1.0.0"
+  description: >
+    Contract for `GET /cities/{city_id}/places` with opaque cursor paging
+    and a limit cap. Newest places first. Do not use `?page=` offsets.
+paths:
+  /cities/{city_id}/places:
+    parameters:
+      - $ref: "#/components/parameters/CityId"
+    get:
+      operationId: listCityPlaces
+      summary: List places for a city (cursor page)
+      description: >
+        Returns a page of places for the city, newest first.
+        Pass `cursor` from the previous response's `next_cursor` to continue.
+        Omit `next_cursor` on the last page.
+
+        Cursor wire format for this API: `{created_at}|{id}` — the `created_at`
+        and `id` of the last place on the previous page, joined by a single `|`.
+        Example: `2026-03-01T10:45:00+00:00|place_goa_45`.
+        Clients treat the string as opaque; the server splits on the first `|`
+        to resume after that sort position.
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: >
+            Bookmark from a prior `next_cursor`. Format `{created_at}|{id}`.
+            Continue with places after that sort key (newest first).
+            A string that is not `created_at|id` is `cursor_invalid` (**400**).
+          schema:
+            type: string
+          example: "2026-03-01T10:45:00+00:00|place_goa_45"
+        - name: limit
+          in: query
+          required: false
+          description: Page size. Default 20. Cap 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: One page of places
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    description: Places on this page, newest first
+                    items:
+                      $ref: "#/components/schemas/Place"
+                  next_cursor:
+                    type: string
+                    description: >
+                      Bookmark for the next page: `{created_at}|{id}` of the last
+                      item returned. Omit on the last page.
+                    example: "2026-03-01T10:40:00+00:00|place_goa_40"
+        "400":
+          description: Bad cursor (`cursor_invalid`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: City not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Invalid query — for example `limit` above the cap (`limit_too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  parameters:
+    CityId:
+      name: city_id
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    Place:
+      type: object
+      required: [id, city_id, name, created_at]
+      properties:
+        id: { type: string }
+        city_id: { type: string }
+        name: { type: string }
+        created_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required: [code, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          description: Stable machine code (for example `limit_too_large`, `cursor_invalid`).

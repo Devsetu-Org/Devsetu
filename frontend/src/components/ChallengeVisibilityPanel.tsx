@@ -20,6 +20,12 @@ interface ChallengeVisibilityPanelProps {
 const DEFAULT_VISIBLE_TO: ChallengeVisibleTo = 'admin';
 const DEFAULT_TOKENS = 10;
 
+function asVisibleTo(value: string | null | undefined): ChallengeVisibleTo {
+  if (value === 'users' || value === 'pilots') return value;
+  if (value === 'reviewers') return 'pilots';
+  return DEFAULT_VISIBLE_TO;
+}
+
 const OPTIONS: Array<{ value: ChallengeVisibleTo; label: string; help: string }> = [
   {
     value: 'admin',
@@ -27,14 +33,14 @@ const OPTIONS: Array<{ value: ChallengeVisibleTo; label: string; help: string }>
     help: 'Only admins can open this challenge.',
   },
   {
-    value: 'reviewers',
-    label: 'Reviewers',
-    help: 'Reviewers and admins can open this challenge.',
+    value: 'pilots',
+    label: 'Pilots',
+    help: 'Pilot accounts and admins can open this challenge.',
   },
   {
     value: 'users',
     label: 'Users',
-    help: 'Learners, reviewers, and admins can open this challenge.',
+    help: 'Learners, pilots, and admins can open this challenge.',
   },
 ];
 
@@ -45,7 +51,7 @@ export default function ChallengeVisibilityPanel({
   tokens = DEFAULT_TOKENS,
   onSaved,
 }: ChallengeVisibilityPanelProps): JSX.Element {
-  const [value, setValue] = useState<ChallengeVisibleTo>(visibleTo || DEFAULT_VISIBLE_TO);
+  const [value, setValue] = useState<ChallengeVisibleTo>(asVisibleTo(visibleTo));
   const [notes, setNotes] = useState(visibilityNotes || '');
   const [tokensDraft, setTokensDraft] = useState(String(tokens ?? DEFAULT_TOKENS));
   const [saving, setSaving] = useState(false);
@@ -66,7 +72,7 @@ export default function ChallengeVisibilityPanel({
   }, []);
 
   React.useEffect(() => {
-    setValue(visibleTo || DEFAULT_VISIBLE_TO);
+    setValue(asVisibleTo(visibleTo));
     setNotes(visibilityNotes || '');
     setTokensDraft(String(tokens ?? DEFAULT_TOKENS));
   }, [visibleTo, visibilityNotes, tokens, challengeId]);
@@ -165,7 +171,7 @@ export default function ChallengeVisibilityPanel({
           Notes
         </label>
         <p className="challenge-staff-lead">
-          Admin-only notes about why this visibility is set. Not shown to reviewers or learners.
+          Admin-only notes about why this visibility is set. Not shown to pilots or learners.
         </p>
         <textarea
           id={`visibility-notes-${challengeId}`}

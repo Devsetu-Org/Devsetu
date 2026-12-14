@@ -1,13 +1,19 @@
-# Solution — Two Tabs Editing One Trip
+# Solution — Add ETags for Concurrent Edits
 
-## Writes (lost updates)
+`db.py` keeps a `version` on each trip and stop, and bumps the **trip**
+version whenever a stop on that trip changes. Format headers with
+`db.etag(version)` → `"1"`, `"2"`, …
 
-Return `ETag` on `GET` / successful `PATCH` for trips and stops. Require `If-Match` on mutating requests (**428** if missing). Compare tags; on mismatch answer **412** `version_mismatch` and leave storage unchanged. On match, apply the write and rotate the tag.
+## Trip reads and writes — `trips.py`
 
-## Reads (cheap polling)
+- `GET /trips/{id}` → `ETag: db.etag(row["version"])`.
+- `PATCH /trips/{id}` → require `If-Match`. Missing → **428**. Tag ≠ current
+  → **412** `version_mismatch` (no write). Match → update, return new `ETag`.
 
-Honour `If-None-Match` on `GET /trips/{id}/stops`. Same tag → **304** empty body. Any stop create/update/delete on that trip bumps the trip collection's ETag so the next poll gets **200**.
+## Stop list polls — `stops.py`
 
-## Browser
+- Collection tag = parent trip's version.
+- `If-None-Match` equal to that tag → **304** empty body.
+- Otherwise **200** with the same `ETag` header.
 
-`Access-Control-Expose-Headers` includes `ETag`. Preflight allows `If-Match` and `If-None-Match`.
+Stop create / visited / rate-limit from earlier labs stay as planted.

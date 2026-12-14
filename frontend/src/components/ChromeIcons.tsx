@@ -203,6 +203,22 @@ export function IconReset({
   );
 }
 
+/** Python language mark — editor supports Python. */
+export function IconPython({ size = 16 }: { size?: number }): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M11.8 2C7.9 2 8.2 3.7 8.2 3.7v1.8h3.8v.6H6.3S4 5.9 4 10.3c0 4.4 1.9 4.2 1.9 4.2h1.1v-2s-.1-2.3 2.3-2.3h3.9s2.2.1 2.2-2.1V4.9S16.1 2 11.8 2zm-1.9 1.2c.4 0 .7.3.7.7s-.3.7-.7.7-.7-.3-.7-.7.3-.7.7-.7z"
+        fill="#3776AB"
+      />
+      <path
+        d="M12.2 22c3.9 0 3.6-1.7 3.6-1.7v-1.8h-3.8v-.6h5.7s2.3.2 2.3-4.2c0-4.4-1.9-4.2-1.9-4.2h-1.1v2s.1 2.3-2.3 2.3h-3.9s-2.2-.1-2.2 2.1v3.8S7.9 22 12.2 22zm1.9-1.2c-.4 0-.7-.3-.7-.7s.3-.7.7-.7.7.3.7.7-.3.7-.7.7z"
+        fill="#FFD43B"
+      />
+    </svg>
+  );
+}
+
 /** Clock — time left in a lab. */
 export function IconClock({
   color = 'currentColor',

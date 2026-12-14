@@ -1015,11 +1015,12 @@ export default function K8sLabWorkspace({
   );
   const [investigation, setInvestigation] = useState<Record<string, string>>(() => loadInvestigation(challengeId));
   const investigationLoaded = useRef('');
-  // Databases SQL subtrack: keep the SQL tab as the default workspace surface.
+  // Databases SQL subtrack: open on the SQL scratch pad before Start.
+  // Do not re-force SQL when notStarted flips — Start should land on the terminal.
   useEffect(() => {
     if (!challengeId || formOnly) return;
     if (sqlLab) setMainTab('editor');
-  }, [challengeId, sqlLab, formOnly, notStarted]);
+  }, [challengeId, sqlLab, formOnly]);
   useEffect(() => {
     if (!investigationLab || !challengeId) return;
     if (investigationLoaded.current !== challengeId) {
@@ -1080,6 +1081,8 @@ export default function K8sLabWorkspace({
   const sqlEditorRef = useRef<SqlAnswerEditorHandle | null>(null);
   /** SQL Submit while the box is down — start machine, then grade when ready. */
   const pendingSqlGradeRef = useRef(false);
+  /** Keep the SQL tab visible while Submit boots the machine for grading. */
+  const [sqlSubmitBoot, setSqlSubmitBoot] = useState(false);
   const capacity = useCapacity(!box && !terminalLocked);
   const capacityWaits = capacity.waiting;
   const capacityWaitedSeconds = Math.max(
@@ -1224,9 +1227,17 @@ export default function K8sLabWorkspace({
   useEffect(() => {
     if (labReady && !prevLabReady.current) {
       setTermEpoch((n) => n + 1);
+      // SQL labs: Start machine → terminal for psql. Skip if Submit started the box.
+      if (sqlLab && !formOnly && !pendingSqlGradeRef.current && !sqlSubmitBoot) {
+        setMainTab('terminal');
+      }
     }
     prevLabReady.current = labReady;
-  }, [labReady]);
+  }, [labReady, sqlLab, formOnly, sqlSubmitBoot]);
+
+  useEffect(() => {
+    if (sqlSubmitBoot) setMainTab('editor');
+  }, [sqlSubmitBoot]);
 
   useEffect(() => {
     setBriefChallenge(challenge);
@@ -1255,7 +1266,8 @@ export default function K8sLabWorkspace({
   }, [challenge?.id]);
 
   useEffect(() => {
-    if (isPractice && briefTab !== 'description') setBriefTab('description');
+    // Practice labs have no Submissions; keep Description / Schema / Guide / Solution usable.
+    if (isPractice && briefTab === 'submissions') setBriefTab('description');
   }, [isPractice, briefTab]);
 
   useEffect(() => {
@@ -1472,11 +1484,15 @@ export default function K8sLabWorkspace({
         setGradeModal('fail');
         return;
       }
+      // Grade runs on this lab's machine (same Postgres as Terminal) — not a separate runner.
       pendingSqlGradeRef.current = true;
+      setSqlSubmitBoot(true);
+      setMainTab('editor');
       try {
         await onSelectChallenge(challenge, { start: true });
       } catch (e) {
         pendingSqlGradeRef.current = false;
+        setSqlSubmitBoot(false);
         const err = e as { message?: string };
         showEvalResult({
           passed: false,
@@ -1510,6 +1526,7 @@ export default function K8sLabWorkspace({
     if (!sqlLab || formOnly) return;
     if (notStarted || !labReady || session.id.startsWith('pending-k8s-')) return;
     pendingSqlGradeRef.current = false;
+    setSqlSubmitBoot(false);
     void finishGradeAttempt(async () => {
       await sqlEditorRef.current?.flushToMachine();
       return gradeK8sSession(session.id);
@@ -1648,7 +1665,6 @@ export default function K8sLabWorkspace({
                   Guide
                 </button>
               ) : null}
-              {!isPractice && (
               <button
                 type="button"
                 role="tab"
@@ -1665,7 +1681,6 @@ export default function K8sLabWorkspace({
               >
                 Solution
               </button>
-              )}
               {!isPractice && (
               <button
                 type="button"
@@ -1969,7 +1984,9 @@ export default function K8sLabWorkspace({
                     formOnly
                       ? (busy ? 'Submitting…' : 'Submit for grading')
                       : sqlLab && !labReady
-                        ? (busy ? 'Starting machine & submitting…' : 'Submit — starts the machine if needed, then grades')
+                        ? (busy || sqlSubmitBoot
+                          ? 'Starting your machine to grade…'
+                          : 'Submit grades on your lab machine (starts it if needed)')
                         : !labReady
                           ? notReadyTitle
                           : busy

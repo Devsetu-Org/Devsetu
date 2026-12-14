@@ -1,14 +1,21 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { PlayChapter, PlayChapterLab } from '../constants/playCatalog';
 import { LABS_ADMIN_ONLY, LABS_ADMIN_ONLY_MSG } from '../constants/accessLock';
 import { MINORS_PATH } from '../constants/minors';
 import { useAppState } from '../context/AppStateContext';
-import { getCurrentUser, isAdminUser } from '../services/authApi';
+import { getCurrentUser, isAdminUser, isPilotUser } from '../services/authApi';
+import { isPilotMinor } from '../constants/pilotAccess';
 import type { ChallengePublic } from '../types/domain';
-import { earlierCodeLabSteps, unfinishedCodeLabSteps } from '../constants/codeLabCarryChains';
+import {
+  CODE_LAB_ENFORCE_SHELF_SEQUENCE,
+  earlierCodeLabSteps,
+  unfinishedCodeLabSteps,
+  type CodeLabCarryStep,
+} from '../constants/codeLabCarryChains';
 import { displayChallengeTitle } from '../utils/challengeTitle';
 import { IconCoins, IconLock } from './ChromeIcons';
+import ConfirmDialog from './ConfirmDialog';
 import LabLockButton from './LabLockButton';
 import { StatusBookIcon } from './TrackStatusIcons';
 
@@ -31,7 +38,7 @@ function isMinorLab(
 
 function labTitle(lab: PlayChapterLab, challenge: ChallengePublic | null): string {
   if (isPlaceholderLab(lab) || isMinorLab(lab)) return lab.title;
-  return displayChallengeTitle(lab.challengeId, challenge?.title);
+  return displayChallengeTitle(lab.challengeId, challenge?.title || lab.title);
 }
 
 function labTokens(challenge: ChallengePublic | null): number {
@@ -44,6 +51,11 @@ function labTokens(challenge: ChallengePublic | null): number {
 function minorHref(lab: Extract<PlayChapterLab, { minorId: string; chapterId: string }>): string {
   const base = `${MINORS_PATH}/${lab.minorId}/${lab.chapterId}?lang=go`;
   return lab.taskId ? `${base}&task=${encodeURIComponent(lab.taskId)}` : base;
+}
+
+interface SequenceGateState {
+  title: string;
+  pending: CodeLabCarryStep[];
 }
 
 interface PlayChapterShelfProps {
@@ -65,8 +77,11 @@ export default function PlayChapterShelf({
 }: PlayChapterShelfProps): JSX.Element {
   const navigate = useNavigate();
   const { currentUser } = useAppState();
-  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdminUser(currentUser) && !isAdminUser(getCurrentUser());
+  const isAdmin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
+  const isPilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
+  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdmin && !isPilot;
   const q = search.trim().toLowerCase();
+  const [sequenceGate, setSequenceGate] = useState<SequenceGateState | null>(null);
   const solvedIds = useMemo(() => {
     const ids = new Set<string>();
     for (const entry of byId.values()) {
@@ -74,6 +89,7 @@ export default function PlayChapterShelf({
     }
     return ids;
   }, [byId]);
+  const enforceShelfSequence = CODE_LAB_ENFORCE_SHELF_SEQUENCE && !isAdmin;
 
   const chapterViews = useMemo(() => {
     let index = 1;
@@ -88,6 +104,7 @@ export default function PlayChapterShelf({
             challenge: null as ChallengePublic | null,
             placeholder: false,
             minorHref: minorHref(lab),
+            minorId: lab.minorId,
           };
           index += 1;
           return row;
@@ -100,6 +117,7 @@ export default function PlayChapterShelf({
               challenge: null as ChallengePublic | null,
               placeholder: true,
               minorHref: null as string | null,
+              minorId: null as string | null,
             }
           : {
               key: lab.challengeId,
@@ -108,6 +126,7 @@ export default function PlayChapterShelf({
               challenge: byId.get(lab.challengeId) || null,
               placeholder: false,
               minorHref: null as string | null,
+              minorId: null as string | null,
             };
         index += 1;
         return row;
@@ -138,6 +157,14 @@ export default function PlayChapterShelf({
   if (visible.length === 0) {
     return <div className="play-problems-empty">No labs match these filters.</div>;
   }
+
+  const goToFirstPending = (): void => {
+    const first = sequenceGate?.pending[0];
+    setSequenceGate(null);
+    if (!first) return;
+    const challenge = byId.get(first.challengeId);
+    if (challenge) void onSelectChallenge(challenge);
+  };
 
   return (
     <section className="play-chapter-shelf" aria-label="Spark chapters">
@@ -170,36 +197,50 @@ export default function PlayChapterShelf({
                 const isMinor = Boolean(lab.minorHref);
                 /* Pack labs open the brief even when not finalized (Start stays gated). */
                 const billingLocked = Boolean(challenge?.locked);
-                const locked = labsAdminLocked || (!isMinor && (billingLocked || lab.placeholder || !challenge));
-                const openable = !locked && (
-                  isMinor || (Boolean(challenge) && !challenge?.locked && !lab.placeholder)
-                );
-                const solved = Boolean(challenge?.solved);
-                const tokens = labTokens(challenge);
                 const earlier = challenge ? earlierCodeLabSteps(challenge.id) : [];
                 const pending = challenge ? unfinishedCodeLabSteps(challenge.id, solvedIds) : [];
+                const sequenceBlocked =
+                  enforceShelfSequence && Boolean(challenge) && pending.length > 0;
+                const pilotMinorClosed = isPilot && Boolean(lab.minorId) && !isPilotMinor(lab.minorId);
+                const hardLocked =
+                  labsAdminLocked || pilotMinorClosed || (!isMinor && (billingLocked || lab.placeholder || !challenge));
+                const locked = hardLocked || sequenceBlocked;
+                const openable =
+                  !hardLocked &&
+                  !sequenceBlocked &&
+                  (isMinor || (Boolean(challenge) && !challenge?.locked && !lab.placeholder));
+                const solved = Boolean(challenge?.solved);
+                const tokens = labTokens(challenge);
 
                 return (
                   <li key={lab.key}>
                     <button
                       type="button"
-                      className={`play-chapter-lab${openable ? '' : ' is-disabled'}${locked ? ' is-locked' : ''}${solved ? ' is-solved' : ''}`}
-                      disabled={!openable}
+                      className={`play-chapter-lab${openable ? '' : ' is-disabled'}${locked ? ' is-locked' : ''}${solved ? ' is-solved' : ''}${sequenceBlocked ? ' is-sequence-locked' : ''}`}
+                      disabled={hardLocked}
                       title={
-                        labsAdminLocked
+                        pilotMinorClosed
+                          ? 'This project is not open for the pilot.'
+                          : labsAdminLocked
                           ? LABS_ADMIN_ONLY_MSG
                           : isMinor
                           ? 'Open in coding workspace'
-                          : lab.placeholder || !challenge
-                            ? 'Lab description coming soon'
+                          : sequenceBlocked
+                            ? 'Complete earlier labs first'
+                            : lab.placeholder || !challenge
+                              ? 'Lab description coming soon'
                               : challenge.locked
-                              ? 'Subscribe to unlock this lab'
-                              : !challenge.finalized
-                                ? 'Open the brief — live cluster start comes later'
-                                : undefined
+                                ? 'Subscribe to unlock this lab'
+                                : !challenge.finalized
+                                  ? 'Open the brief — live cluster start comes later'
+                                  : undefined
                       }
                       onClick={() => {
-                        if (!openable) return;
+                        if (hardLocked) return;
+                        if (sequenceBlocked && challenge) {
+                          setSequenceGate({ title: lab.title, pending });
+                          return;
+                        }
                         if (lab.minorHref) {
                           navigate(lab.minorHref);
                           return;
@@ -264,6 +305,25 @@ export default function PlayChapterShelf({
           </article>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(sequenceGate)}
+        title="Complete earlier labs first"
+        confirmLabel="Go to previous lab"
+        cancelLabel="Close"
+        onConfirm={goToFirstPending}
+        onCancel={() => setSequenceGate(null)}
+      >
+        <p>
+          <strong>{sequenceGate?.title}</strong> stays locked until you finish the earlier labs in
+          this track.
+        </p>
+        <ul className="play-sequence-gate-list">
+          {(sequenceGate?.pending || []).map((step) => (
+            <li key={step.challengeId}>{step.label}</li>
+          ))}
+        </ul>
+      </ConfirmDialog>
     </section>
   );
 }
