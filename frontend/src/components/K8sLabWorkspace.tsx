@@ -590,13 +590,15 @@ function useLabTimeLeft(sessionId: string, enabled: boolean): number | null {
   return leftMs;
 }
 
-const BOOT_PHASES = [
+/** Every lab that boots a Linux machine shows these four stages, in this order. */
+const LINUX_MACHINE_PHASES = [
   'Checking for available capacity…',
   'Creating your lab machine',
   'Waiting until your lab machine is ready',
   'Preparing the lab',
-  'Applying your saved progress',
 ];
+
+const BOOT_PHASES = LINUX_MACHINE_PHASES;
 
 /** Minimum time each stepper row stays current so a fast backend does not skip the list. */
 const BOOT_STEP_DWELL_MS = 750;
@@ -648,9 +650,74 @@ const SPARK_MANUAL_BOOT_PHASES = [
   'Preparing the lab',
 ];
 
-const WAKE_PHASE = BOOT_PHASES[0];
-const SAVE_PHASE = BOOT_PHASES[4];
+const WAKE_PHASE = LINUX_MACHINE_PHASES[0];
+const SAVE_PHASE = 'Applying your saved progress';
 const INSTALL_PHASE = 'Installing tools from your saved progress';
+
+type BootStage = { key: string; labels: string[] };
+
+/** Pull and its cache hit are one moment, so they share a row instead of adding one. */
+function sameBootStage(left: string, right: string): boolean {
+  return /^Pulling the /i.test(left) && /^Using the cached /i.test(right);
+}
+
+/**
+ * Workspace boots can report more than four moments. Fold the extras onto an
+ * existing stage so the stepper never grows past the four Linux-machine rows.
+ */
+function foldBootStages(phases: string[]): BootStage[] {
+  let groups: string[][] = phases.map((phase) => [phase]);
+  const mergeAt = (index: number): void => {
+    groups = [
+      ...groups.slice(0, index),
+      [...groups[index], ...groups[index + 1]],
+      ...groups.slice(index + 2),
+    ];
+  };
+  for (let i = 0; i < groups.length - 1;) {
+    if (sameBootStage(groups[i][0], groups[i + 1][0])) mergeAt(i);
+    else i += 1;
+  }
+  while (groups.length > LINUX_MACHINE_PHASES.length) {
+    const starting = groups.findIndex((group, index) => (
+      index < groups.length - 1
+      && /^Starting /i.test(group[0])
+      && /^Starting /i.test(groups[index + 1][0])
+    ));
+    mergeAt(starting >= 0 ? starting : Math.max(1, groups.length - 2));
+  }
+  return groups.map((labels) => ({ key: labels[0], labels }));
+}
+
+function linuxMachineStages(): BootStage[] {
+  return [
+    {
+      key: LINUX_MACHINE_PHASES[0],
+      labels: [LINUX_MACHINE_PHASES[0], 'Waking machines…', 'Restoring elastic capacity…'],
+    },
+    {
+      key: LINUX_MACHINE_PHASES[1],
+      labels: [LINUX_MACHINE_PHASES[1], 'Creating your machine'],
+    },
+    {
+      key: LINUX_MACHINE_PHASES[2],
+      labels: [LINUX_MACHINE_PHASES[2], 'Waiting for your machine to start'],
+    },
+    {
+      key: LINUX_MACHINE_PHASES[3],
+      labels: [LINUX_MACHINE_PHASES[3], SAVE_PHASE, INSTALL_PHASE],
+    },
+  ];
+}
+
+/** Latest real status for this row. Upcoming rows keep the stage's first line. */
+function bootStageLabel(stage: BootStage, seen: Set<string>, current: string | null): string {
+  if (current && stage.labels.includes(current)) return current;
+  for (let i = stage.labels.length - 1; i >= 0; i -= 1) {
+    if (seen.has(stage.labels[i])) return stage.labels[i];
+  }
+  return stage.labels[0];
+}
 
 type BootStepState = 'done' | 'current' | 'upcoming' | 'skipped' | 'failed';
 
@@ -706,7 +773,7 @@ function BootLog({
   const platform = sandboxType === 'k8s-platform';
   const k8sLab = sandboxType === 'kubernetes';
   const spark = machineLabel === 'Spark' || sandboxType === 'spark';
-  const boxLike = !platform && !k8sLab && !spark;
+  const linuxMachine = sandboxType === 'linux' || sandboxType === 'docker';
   const customPhases = Array.isArray(bootPhases) && bootPhases.length > 0 ? bootPhases : null;
   const seenManualPhase = [phase.current, ...(phase.steps || [])].some((step) => (
     step === 'Planning for a Spark cluster'
@@ -722,7 +789,7 @@ function BootLog({
   ));
   const sparkManual = !customPhases && spark && (sparkDaemonMode === 'manual' || seenManualPhase);
   const yarn = !customPhases && spark && !sparkManual && (sparkYarn || seenYarnPhase);
-  const phases = customPhases
+  const rawPhases = customPhases
     || (spark
       ? (sparkManual ? SPARK_MANUAL_BOOT_PHASES : yarn ? YARN_BOOT_PHASES : SPARK_BOOT_PHASES)
       : platform
@@ -730,6 +797,15 @@ function BootLog({
         : k8sLab
           ? K8S_BOOT_PHASES
           : BOOT_PHASES);
+  // Linux and Docker machines always use the four shared stages. Workspaces keep
+  // their own wording, folded so a longer boot never adds a fifth row.
+  const stageKey = linuxMachine ? 'linux-machine' : rawPhases.join('\u0000');
+  const stages = useMemo(
+    () => (stageKey === 'linux-machine' ? linuxMachineStages() : foldBootStages(stageKey.split('\u0000'))),
+    [stageKey],
+  );
+  const phases = stages.map((stage) => stage.key);
+  const phaseKey = phases.join('\u0000');
   // Preflight availability check only (before any backend boot phase). Mid-boot
   // failures (e.g. setup.sh timeout) must stay on the real step — never snap
   // back to "Checking for available capacity…".
@@ -737,31 +813,10 @@ function BootLog({
   const bootFailed = machineCheck === 'failed';
   // No backend phase yet → all upcoming. Never invent "Creating your lab machine".
   const rawCurrent = phase.current === 'Checking for available capacity…' ? WAKE_PHASE : phase.current;
-  const reported = boxLike && rawCurrent === INSTALL_PHASE
-    ? SAVE_PHASE
-    : (rawCurrent && phases.includes(rawCurrent) ? rawCurrent : null);
-  const backendAt = reported ? phases.indexOf(reported) : -1;
-  const seen = new Set([...(phase.steps || []), reported].filter((step): step is string => Boolean(step)));
-  const pullLabel = yarn ? 'Pulling the Spark-on-YARN image' : 'Pulling the Spark image';
-  const cacheLabel = yarn ? 'Using the cached Spark-on-YARN image' : 'Using the cached Spark image';
-  const pullSeen = seen.has(pullLabel);
-  const cacheSeen = seen.has(cacheLabel);
-  const pastImage = spark && !customPhases && !sparkManual && backendAt > phases.indexOf(cacheLabel);
-  const skipWake = !customPhases && !spark
-    && phases.includes(WAKE_PHASE)
-    && !seen.has(WAKE_PHASE)
-    && (backendAt > phases.indexOf(WAKE_PHASE) || (labReady && backendAt < 0));
-  const skipSave = !customPhases && boxLike
-    && phase.restoresSave === false
-    && reported !== SAVE_PHASE;
-
-  const isStepSkipped = (step: string): boolean => (
-    (step === WAKE_PHASE && skipWake)
-    || (step === SAVE_PHASE && skipSave)
-    || (Boolean(spark && !sparkManual && !customPhases) && (
-      (step === pullLabel && (cacheSeen || (pastImage && !pullSeen)))
-      || (step === cacheLabel && pullSeen)
-    ))
+  const stageAt = stages.findIndex((stage) => Boolean(rawCurrent) && stage.labels.includes(rawCurrent as string));
+  const backendAt = stageAt;
+  const seen = new Set(
+    [...(phase.steps || []), rawCurrent].filter((step): step is string => Boolean(step)),
   );
 
   // Pace the visible step so fast backend jumps still walk the list.
@@ -775,12 +830,7 @@ function BootLog({
     setDisplayAt((prev) => (prev < 0 ? next : Math.max(prev, next)));
   };
 
-  const lastUsefulIndex = (() => {
-    for (let i = phases.length - 1; i >= 0; i -= 1) {
-      if (!isStepSkipped(phases[i])) return i;
-    }
-    return phases.length - 1;
-  })();
+  const lastUsefulIndex = Math.max(0, phases.length - 1);
 
   // Preflight: hold on wake. Mid-boot fail: pin to the last known real step.
   const failAt = bootFailed
@@ -823,13 +873,7 @@ function BootLog({
         }
         return undefined;
       }
-      const first = (() => {
-        for (let i = 0; i <= targetAt; i += 1) {
-          if (!isStepSkipped(phases[i])) return i;
-        }
-        return targetAt;
-      })();
-      advanceDisplayAt(first);
+      advanceDisplayAt(0);
       lastAdvanceRef.current = Date.now();
     }
 
@@ -844,8 +888,7 @@ function BootLog({
         return;
       }
       if (Date.now() - lastAdvanceRef.current < BOOT_STEP_DWELL_MS) return;
-      let next = cur + 1;
-      while (next < targetAt && isStepSkipped(phases[next])) next += 1;
+      const next = cur + 1;
       lastAdvanceRef.current = Date.now();
       advanceDisplayAt(next);
       if (next >= targetAt && labReady && !revealedRef.current) {
@@ -861,17 +904,7 @@ function BootLog({
     targetAt,
     labReady,
     onRevealDone,
-    phases,
-    skipWake,
-    skipSave,
-    spark,
-    sparkManual,
-    customPhases,
-    pullLabel,
-    cacheLabel,
-    cacheSeen,
-    pastImage,
-    pullSeen,
+    phaseKey,
   ]);
 
   const currentAt = displayAt;
@@ -889,8 +922,8 @@ function BootLog({
     <div className="k8s-lab-boot">
       <strong>{heading}</strong>
       <ol className="k8s-lab-boot-log">
-        {phases.map((step, index) => {
-          const skipped = !preflightHold && !bootFailed && !customPhases && isStepSkipped(step);
+        {stages.map((stage, index) => {
+          const step = bootStageLabel(stage, seen, rawCurrent);
           const state: BootStepState = preflightHold
             ? (index === 0
               ? 'current'
@@ -901,8 +934,6 @@ function BootLog({
                 : index < failAt
                   ? 'done'
                   : 'upcoming')
-            : skipped
-            ? 'skipped'
             : currentAt < 0
               ? 'upcoming'
               : index === currentAt
@@ -911,12 +942,9 @@ function BootLog({
                   ? 'done'
                   : 'upcoming';
           return (
-            <li key={step} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+            <li key={stage.key} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
               <BootMark state={state} />
-              <span>
-                {step}
-                {skipped ? <em className="k8s-lab-boot-skip">Skipped</em> : null}
-              </span>
+              <span>{step}</span>
             </li>
           );
         })}

@@ -1995,8 +1995,12 @@ export default function App(): React.JSX.Element | null {
               : 'You will leave this lab. Unsaved changes on the machine may be lost.'}
         </p>
       </ConfirmDialog>
-      {needsUsername ? (
-        <UsernameGate onSaved={(user) => setCurrentUser(user)} onLogout={handleLogout} />
+      {needsUsername && currentUser ? (
+        <UsernameGate
+          user={currentUser}
+          onSaved={(user) => setCurrentUser(user)}
+          onLogout={handleLogout}
+        />
       ) : null}
     </AppStateProvider>
   );
