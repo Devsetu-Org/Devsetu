@@ -127,7 +127,7 @@ export async function approveAdminUser(
   const { data } = await axios.post(
     `/api/admin/users/${encodeURIComponent(userId)}/approve`,
     {
-      role: input.role || 'learner',
+      role: input.role || 'pilot',
       reviewTracks: input.reviewTracks || [],
     },
     { headers: getAuthHeader() },

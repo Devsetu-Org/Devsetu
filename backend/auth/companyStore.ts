@@ -118,7 +118,7 @@ async function createUser({
   passwordHash = null,
   status,
   name = null,
-  role = 'learner',
+  role = 'pilot',
   reviewTracks = [],
   googleSub = null,
 }: {
@@ -238,14 +238,14 @@ async function setUserRole({
 
 async function approveUser({
   userId,
-  role = 'learner',
+  role = 'pilot',
   reviewTracks = [],
 }: {
   userId: string;
   role?: UserRole;
   reviewTracks?: string[];
 }): Promise<AuthUser | null> {
-  const resolvedRole = parseUserRole(role, 'learner') as UserRole;
+  const resolvedRole = parseUserRole(role, 'pilot') as UserRole;
   const tracks = reviewTracksForRole(resolvedRole, reviewTracks);
   const isAdmin = roleImpliesAdmin(resolvedRole);
   const { rows } = await pool.query(

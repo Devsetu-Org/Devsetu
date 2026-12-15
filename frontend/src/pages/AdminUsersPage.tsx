@@ -17,7 +17,7 @@ import {
 
 type PeopleTab = 'pending' | 'active' | 'rejected';
 
-const DEFAULT_ROLE: UserRole = 'learner';
+const DEFAULT_ROLE: UserRole = 'pilot';
 
 const TABS: Array<{ id: PeopleTab; label: string; empty: string }> = [
   { id: 'pending', label: 'Pending', empty: 'No one is waiting for approval.' },
