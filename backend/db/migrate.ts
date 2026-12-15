@@ -50,6 +50,8 @@ const STATEMENTS: string[] = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending'`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'learner'`,
+  // New accounts are pilots while learner is on hold. Existing rows keep their role.
+  `ALTER TABLE users ALTER COLUMN role SET DEFAULT 'pilot'`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS review_tracks JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT`,

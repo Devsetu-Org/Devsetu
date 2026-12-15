@@ -137,7 +137,7 @@ router.post('/signup', async (req: ExpressRequest, res: ExpressResponse, next: E
       email,
       passwordHash,
       status: targetStatus,
-      role: invited ? 'pilot' : 'learner',
+      role: 'pilot',
     });
 
     if (user.status === 'active') {
@@ -260,7 +260,7 @@ router.get('/google/callback', async (req: ExpressRequest, res: ExpressResponse)
           status: targetStatus,
           name: profile.name,
           googleSub: profile.sub,
-          role: invited ? 'pilot' : 'learner',
+          role: 'pilot',
         });
       }
     }

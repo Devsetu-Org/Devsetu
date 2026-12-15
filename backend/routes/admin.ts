@@ -57,7 +57,7 @@ function parseRoleBody(body: Record<string, unknown> | null | undefined): {
   reviewTracks: string[];
 } | { ok: false; error: string } {
   const raw = body || {};
-  const roleRaw = raw.role !== undefined ? raw.role : 'learner';
+  const roleRaw = raw.role !== undefined ? raw.role : 'pilot';
   if (!isUserRole(roleRaw)) {
     return { ok: false, error: `role must be one of: ${USER_ROLES.join(', ')}` };
   }
