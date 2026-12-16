@@ -204,8 +204,8 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   const showLabList = Boolean(domainId && panel);
   const roadmapNodes = useMemo(() => {
     if (!panel) return [];
-    return buildPanelRoadmapNodes(panel, readingTrack, byId);
-  }, [panel, readingTrack, byId]);
+    return buildPanelRoadmapNodes(panel, readingTrack, byId, { openWhenLocked: guest });
+  }, [panel, readingTrack, byId, guest]);
   const hasTrackBlogs = Boolean(readingTrack && roadmapNodes.some((n) => n.kind === 'reading'));
   const hasChapterShelf = Boolean(panel?.chapters?.length);
   const showLabsBlogsToggle = Boolean(panel && (!hasChapterShelf || hasTrackBlogs));
