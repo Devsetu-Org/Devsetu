@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { UserRecord } from '../types/domain';
+import { LABS_ADMIN_ONLY } from '../constants/accessLock';
 import { readMigrating, removeMigrating, writeMigrating } from '../utils/storageMigrate';
 
 const TOKEN_KEY = 'devsetu_jwt';
@@ -118,6 +119,12 @@ export function isPilotUser(user: UserRecord | null | undefined): boolean {
 /** Closed pilot: admins can open every lab. Pilots only open the mapped tracks. */
 export function canOpenLabs(user: UserRecord | null | undefined): boolean {
   return isAdminUser(user) || isPilotUser(user);
+}
+
+/** Signed-out visitors and learners cannot start a machine or workspace during the closed pilot. */
+export function canStartLabs(user: UserRecord | null | undefined): boolean {
+  if (!LABS_ADMIN_ONLY) return true;
+  return canOpenLabs(user) || canOpenLabs(getCurrentUser());
 }
 
 export function logout(): void {

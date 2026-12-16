@@ -29,8 +29,9 @@ import {
 import { SubmitReaction, type GradeModalPhase } from './SubmitReaction';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
 import { fetchChallenge, fetchChallengeSolution } from '../services/challengeApi';
-import { isAdminUser, getCurrentUser, armDashboardCookie } from '../services/authApi';
+import { isAdminUser, getCurrentUser, canStartLabs, armDashboardCookie } from '../services/authApi';
 import { isPilotLabCategory } from '../constants/pilotAccess';
+import { LABS_ADMIN_ONLY_MSG } from '../constants/accessLock';
 import { readMigrating, writeMigrating } from '../utils/storageMigrate';
 import {
   LAB_LEASE_RECLAIMED_EVENT,
@@ -971,6 +972,7 @@ export default function K8sLabWorkspace({
 }: K8sLabWorkspaceProps): JSX.Element {
   const { currentUser, onSelectChallenge, onBackToLibrary } = useAppState();
   const isAdmin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
+  const startLocked = !canStartLabs(currentUser);
   const labReady = session.labReady !== false;
   const lockedMessage = session.lockedMessage || null;
   const idleLocked = Boolean(session.idleLocked);
@@ -1009,7 +1011,7 @@ export default function K8sLabWorkspace({
       ? 'Start the lab to use the terminal'
       : sparkLab
       ? 'Start the cluster to use the terminal'
-      : box ? 'Start the machine to use the terminal' : 'Start the lab to use the terminal')
+      : box ? 'Start the workspace to use the terminal' : 'Start the lab to use the terminal')
     : idleLocked
     ? 'This lab\'s time has run out'
     : labComingSoon
@@ -1050,9 +1052,13 @@ export default function K8sLabWorkspace({
   // Databases SQL subtrack: open on the SQL scratch pad before Start.
   // Do not re-force SQL when notStarted flips — Start should land on the terminal.
   useEffect(() => {
-    if (!challengeId || formOnly) return;
+    if (!challengeId || formOnly || startLocked) return;
     if (sqlLab) setMainTab('editor');
-  }, [challengeId, sqlLab, formOnly]);
+  }, [challengeId, sqlLab, formOnly, startLocked]);
+  useEffect(() => {
+    if (!startLocked || formOnly) return;
+    setMainTab('terminal');
+  }, [startLocked, formOnly, challengeId]);
   useEffect(() => {
     if (!investigationLab || !challengeId) return;
     if (investigationLoaded.current !== challengeId) {
@@ -1916,7 +1922,7 @@ export default function K8sLabWorkspace({
                     labComingSoon
                       ? 'Coming soon'
                       : showNotStarted
-                      ? (sparkLab ? 'Cluster has not been started' : box ? 'Machine has not been started' : 'Lab has not been started')
+                      ? (sparkLab ? 'Cluster has not been started' : box ? 'Workspace has not been started' : 'Lab has not been started')
                       : terminalLocked
                       ? (idleLocked ? 'This lab\'s time has run out' : 'Terminal is unavailable right now')
                       : labReady
@@ -1943,7 +1949,7 @@ export default function K8sLabWorkspace({
                   title={
                     labReady
                       ? `SQL (${toggleHint} to toggle)`
-                      : 'SQL scratch pad — edit anytime, even before Start machine'
+                      : 'SQL scratch pad — edit anytime, even before Start workspace'
                   }
                 >
                   SQL
@@ -2009,11 +2015,13 @@ export default function K8sLabWorkspace({
                   type="button"
                   className="spark-ide-btn spark-ide-btn--submit"
                   data-lab-tour="submit"
-                  disabled={busy || (!formOnly && !sqlLab && !labReady)}
+                  disabled={busy || startLocked || (!formOnly && !sqlLab && !labReady)}
                   aria-label={busy ? 'Submitting' : 'Submit'}
                   onClick={() => void onGrade()}
                   title={
-                    formOnly
+                    startLocked
+                      ? LABS_ADMIN_ONLY_MSG
+                      : formOnly
                       ? (busy ? 'Submitting…' : 'Submit for grading')
                       : sqlLab && !labReady
                         ? (busy || sqlSubmitBoot
@@ -2052,19 +2060,31 @@ export default function K8sLabWorkspace({
               aria-hidden={mainTab !== 'terminal'}
             >
               {showNotStarted ? (
+                startLocked ? (
+                  <div className="k8s-lab-locked k8s-lab-standby" role="status">
+                    <p className="k8s-lab-signin-note">Log in in order to start your workspace.</p>
+                    <button
+                      type="button"
+                      className="spark-ide-btn k8s-lab-locked-retry"
+                      disabled
+                    >
+                      Start workspace
+                    </button>
+                  </div>
+                ) : (
                 <div className="k8s-lab-locked k8s-lab-standby" role="status">
                   <svg className="k8s-lab-locked-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.6" />
                     <path d="M10 8.5v7l6-3.5-6-3.5z" fill="currentColor" />
                   </svg>
-                  <strong>{sparkLab ? 'Your cluster is not started' : box ? 'Your machine is not started' : 'This lab is not started'}</strong>
+                  <strong>{sparkLab ? 'Your cluster is not started' : box ? 'Your workspace is not started' : 'This lab is not started'}</strong>
                   <p>
                     {sqlLab
-                      ? 'This terminal is for trying SQL on the seeded training database. Write your answer in the SQL tab anytime — it is a local scratch pad, not a file on the machine. Start the machine when you want to run queries in psql.'
+                      ? 'This terminal is for trying SQL on the seeded training database. Write your answer in the SQL tab anytime — it is a local scratch pad, not a file on the machine. Start the workspace when you want to run queries in psql.'
                       : sparkLab
                         ? 'The description is on the left. Start the cluster when you want the terminal.'
                         : box
-                          ? 'The description is on the left. Start the machine when you want the terminal.'
+                          ? 'The description is on the left. Start the workspace when you want the terminal.'
                           : 'The description is on the left. Start the lab when you want the terminal.'}
                   </p>
                   {challenge && !isNarrow && (
@@ -2073,10 +2093,11 @@ export default function K8sLabWorkspace({
                       className="spark-ide-btn k8s-lab-locked-retry"
                       onClick={() => void onSelectChallenge(challenge, { start: true })}
                     >
-                      {sparkLab ? 'Start cluster' : box ? 'Start machine' : 'Start lab'}
+                      {sparkLab ? 'Start cluster' : box ? 'Start workspace' : 'Start lab'}
                     </button>
                   )}
                 </div>
+                )
               ) : terminalLocked ? (
                 <div className="k8s-lab-locked" role="status" aria-live="polite">
                   {labComingSoon ? (
@@ -2383,7 +2404,7 @@ export default function K8sLabWorkspace({
           </>
         )}
       </ConfirmDialog>
-      <LabFirstTour enabled={!isNarrow} onActivateStep={onLabTourStep} />
+      <LabFirstTour enabled={!isNarrow && !startLocked} onActivateStep={onLabTourStep} />
     </div>
   );
 }

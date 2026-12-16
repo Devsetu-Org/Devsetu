@@ -125,9 +125,10 @@ function labTrackId(challenge: ChallengePublic): string {
 
 function LibraryView({ challenges, challengesError, startError, onSelectChallenge }: LibraryViewProps): JSX.Element {
   const navigate = useNavigate();
-  const { currentUser } = useAppState();
+  const { currentUser, authMode } = useAppState();
   const isAdmin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
   const isPilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
+  const guest = authMode === 'unauthenticated';
   const showVisibilityMarks = isAdmin;
   const params = useParams<{ domainId?: string; panelId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -146,7 +147,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
   const isDomainHub = Boolean(domainId && domain && !panel);
   const readingTrack = readingTrackForPanel(domainId, panel?.id);
   const contentLocked = ACCESS_LOCKED && !isAdmin;
-  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdmin && !isPilot;
+  const labsAdminLocked = LABS_ADMIN_ONLY && !guest && !isAdmin && !isPilot;
 
   useEffect(() => {
     if (params.domainId && !domainId) {
@@ -693,7 +694,7 @@ function LibraryView({ challenges, challengesError, startError, onSelectChalleng
                         const { challenge, trackId } = row;
                         const playable = Boolean(challenge.finalized);
                         const solved = Boolean(challenge.solved);
-                        const locked = labsAdminLocked || Boolean(challenge.locked);
+                        const locked = labsAdminLocked || (!guest && Boolean(challenge.locked));
                         const vis = visibilityMark(challenge.visibleTo);
                         const tokens =
                           typeof challenge.tokens === 'number' && Number.isFinite(challenge.tokens)
@@ -778,7 +779,6 @@ export default function PlayPage(): JSX.Element {
     onBackToLibrary,
     onEnd,
     ending,
-    onRequestLogin,
   } = useAppState();
   const params = useParams<{ domainId?: string; panelId?: string }>();
   const [searchParams] = useSearchParams();
@@ -796,20 +796,10 @@ export default function PlayPage(): JSX.Element {
     navigate(window.location.pathname, { replace: true });
   }, [trackClosed, labId, navigate]);
 
-  // Guest deep-link (?lab=): never park on a forever "Reopening" spinner — ask to sign in.
-  useEffect(() => {
-    if (!labId || authMode !== 'unauthenticated') return;
-    const returnTo = `${window.location.pathname}${window.location.search}`;
-    onRequestLogin(returnTo, {
-      title: 'Sign in to open this lab',
-      body: 'Your problem statement will restore right after you sign in.',
-    });
-  }, [labId, authMode, onRequestLogin]);
-
   // Signed-in but the lab id is not in the catalog: drop ?lab= so we do not spin forever.
   // Unfinalized labs still restore — the shelf opens their brief.
   useEffect(() => {
-    if (!labId || authMode !== 'interviewer') return;
+    if (!labId || (authMode !== 'interviewer' && authMode !== 'unauthenticated')) return;
     if (playState !== 'library') return;
     if (challenges.length === 0 && !challengesError) return; // still fetching
     const challenge = challenges.find((c) => c.id === labId);
@@ -820,7 +810,7 @@ export default function PlayPage(): JSX.Element {
   // Safety net: if ?lab= restore never leaves the shelf (blocked open, aborted
   // attempt, etc.), drop the query after a few seconds instead of spinning forever.
   useEffect(() => {
-    if (!labId || authMode !== 'interviewer') return;
+    if (!labId || (authMode !== 'interviewer' && authMode !== 'unauthenticated')) return;
     if (playState !== 'library') return;
     if (challenges.length === 0 && !challengesError) return;
     const challenge = challenges.find((c) => c.id === labId);
@@ -837,7 +827,7 @@ export default function PlayPage(): JSX.Element {
   // startError means open was refused — show the shelf, not a forever spinner.
   const reopeningLab =
     !trackClosed
-    && authMode === 'interviewer'
+    && (authMode === 'interviewer' || authMode === 'unauthenticated')
     && Boolean(labId)
     && !startError
     && (playState === 'library' || (playState === 'active' && !activeSession))
