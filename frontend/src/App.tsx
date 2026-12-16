@@ -846,8 +846,8 @@ export default function App(): React.JSX.Element | null {
         if (attempt.stale()) return;
         setActiveChallenge(full);
 
-        // Public users can read the brief; live terminals stay admin-only for now.
-        // This is only the Coming soon preview gate — not a capacity bypass.
+        // Kubernetes, Kafka, and Spark stay on the Coming soon preview.
+        // Pilot tracks start normally. This is not a capacity bypass.
         if (isPublicLabComingSoon(full, currentUser)) {
           attempt.settle();
           lockLab(LAB_COMING_SOON_MSG);

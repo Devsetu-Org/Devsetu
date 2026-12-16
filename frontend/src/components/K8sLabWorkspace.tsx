@@ -30,6 +30,7 @@ import { SubmitReaction, type GradeModalPhase } from './SubmitReaction';
 import { useIsNarrowUi } from '../hooks/useMediaQuery';
 import { fetchChallenge, fetchChallengeSolution } from '../services/challengeApi';
 import { isAdminUser, getCurrentUser, armDashboardCookie } from '../services/authApi';
+import { isPilotLabCategory } from '../constants/pilotAccess';
 import { readMigrating, writeMigrating } from '../utils/storageMigrate';
 import {
   LAB_LEASE_RECLAIMED_EVENT,
@@ -331,10 +332,9 @@ export function boxMachineLabel(
 export const LAB_COMING_SOON_MSG = 'Coming soon';
 
 /**
- * Public (non-admin) users cannot start Linux, Docker, Kubernetes, Kafka, Spark, or platform
- * terminals yet. Git is the open pilot track (same category as backend OPEN_TRACKS).
- * Admins may open the start path for testing when the pool is up — but pool capacity
- * still applies to admins the same as everyone else.
+ * Kubernetes, Kafka, and Spark terminals stay Coming soon for non-admins.
+ * Pilot tracks (Linux, Docker, Git, Databases, HTTP) start like any other open lab.
+ * Admins may open the start path when the pool is up — pool capacity still applies.
  * This gate is only Coming soon, never a capacity bypass.
  */
 export function isPublicLabComingSoon(
@@ -342,8 +342,7 @@ export function isPublicLabComingSoon(
   user?: Parameters<typeof isAdminUser>[0],
 ): boolean {
   if (!isKubernetesChallenge(challenge)) return false;
-  // Git packs use sandboxType linux; do not treat them as Coming soon.
-  if (String(challenge?.category || '').toLowerCase() === 'git') return false;
+  if (isPilotLabCategory(challenge?.category)) return false;
   return !isAdminUser(user) && !isAdminUser(getCurrentUser());
 }
 
