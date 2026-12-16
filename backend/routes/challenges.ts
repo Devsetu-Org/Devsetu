@@ -38,7 +38,7 @@ const k8sGrade = require('../workspace/k8sGrade');
 const codeLabJobs = require('../workspace/codeLabJobs');
 
 const router = express.Router();
-const { loadPilotAccess } = require('../billing/pilotAccess');
+const { loadPilotAccess, isPilotLabCategory } = require('../billing/pilotAccess');
 
 router.use(async (_req: ExpressRequest, _res: ExpressResponse, next: ExpressNextFunction) => {
   try {
@@ -53,6 +53,15 @@ async function asViewer(req: ExpressRequest) {
   const pilot = await isPilot(req.user);
   if (pilot && req.user) return { ...req.user, role: 'pilot' as const };
   return req.user;
+}
+
+/** Signed-out preview keeps the brief and drops the written solution. */
+function previewChallenge<T extends { problemStatement?: unknown }>(challenge: T): T {
+  const ps = challenge.problemStatement;
+  if (!ps || typeof ps !== 'object' || Array.isArray(ps)) return challenge;
+  const nextPs = { ...(ps as Record<string, unknown>) };
+  delete nextPs.solution;
+  return { ...challenge, problemStatement: nextPs };
 }
 
 function tokensOf(c: { tokens?: unknown }): number {
@@ -102,12 +111,17 @@ router.get('/', optionalAuth, async (req: ExpressRequest, res: ExpressResponse, 
     const admin = isAdminUser(req.user);
     const challenges = loader
       .listPublicChallenges()
-      .filter((c: { visibleTo?: string; category?: string }) => canViewChallenge(viewer, c))
-      .map((c: { id: string; category?: string; tokens?: number; problemStatement?: unknown }) => {
+      .filter((c: { visibleTo?: string; category?: string }) => {
+        if (canViewChallenge(viewer, c)) return true;
+        // Signed-out visitors can open a pilot-track brief. Start stays locked.
+        return !req.user && isPilotLabCategory(c.category);
+      })
+      .map((c: { id: string; category?: string; tokens?: number; problemStatement?: unknown; visibleTo?: string }) => {
+        const row = canViewChallenge(viewer, c) ? c : previewChallenge(c);
         const solvedAt = solveTimes.get(c.id) ?? null;
         const viewedAt = solutionViews.get(c.id) ?? null;
         return {
-          ...c,
+          ...row,
           locked: isLabLocked(c, unlocked, { admin, pilot }),
           paidTrack: paidTrackOf(c),
           solved: solvedAt != null,

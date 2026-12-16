@@ -76,10 +76,11 @@ export default function PlayChapterShelf({
   readingFor,
 }: PlayChapterShelfProps): JSX.Element {
   const navigate = useNavigate();
-  const { currentUser } = useAppState();
+  const { currentUser, authMode } = useAppState();
   const isAdmin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
   const isPilot = isPilotUser(currentUser) || isPilotUser(getCurrentUser());
-  const labsAdminLocked = LABS_ADMIN_ONLY && !isAdmin && !isPilot;
+  const guest = authMode === 'unauthenticated';
+  const labsAdminLocked = LABS_ADMIN_ONLY && !guest && !isAdmin && !isPilot;
   const q = search.trim().toLowerCase();
   const [sequenceGate, setSequenceGate] = useState<SequenceGateState | null>(null);
   const solvedIds = useMemo(() => {
@@ -196,14 +197,16 @@ export default function PlayChapterShelf({
                 const challenge = lab.challenge;
                 const isMinor = Boolean(lab.minorHref);
                 /* Pack labs open the brief even when not finalized (Start stays gated). */
-                const billingLocked = Boolean(challenge?.locked);
+                const billingLocked = !guest && Boolean(challenge?.locked);
                 const earlier = challenge ? earlierCodeLabSteps(challenge.id) : [];
                 const pending = challenge ? unfinishedCodeLabSteps(challenge.id, solvedIds) : [];
                 const sequenceBlocked =
                   enforceShelfSequence && Boolean(challenge) && pending.length > 0;
                 const pilotMinorClosed = isPilot && Boolean(lab.minorId) && !isPilotMinor(lab.minorId);
+                const guestUnlisted = guest && byId.size > 0 && !isMinor && !lab.placeholder && !challenge;
+                const showShelfLock = labsAdminLocked || guestUnlisted;
                 const hardLocked =
-                  labsAdminLocked || pilotMinorClosed || (!isMinor && (billingLocked || lab.placeholder || !challenge));
+                  showShelfLock || pilotMinorClosed || (!isMinor && (billingLocked || lab.placeholder || !challenge));
                 const locked = hardLocked || sequenceBlocked;
                 const openable =
                   !hardLocked &&
@@ -221,7 +224,7 @@ export default function PlayChapterShelf({
                       title={
                         pilotMinorClosed
                           ? 'This project is not open for the pilot.'
-                          : labsAdminLocked
+                          : showShelfLock
                           ? LABS_ADMIN_ONLY_MSG
                           : isMinor
                           ? 'Open in coding workspace'
@@ -256,7 +259,7 @@ export default function PlayChapterShelf({
                           <span className="play-chapter-lab-title-text" title={lab.title}>
                             {lab.title}
                           </span>
-                          {locked && !labsAdminLocked ? (
+                          {locked && !showShelfLock ? (
                             <span className="play-chapter-lab-lock" aria-label="Locked">
                               <IconLock size={13} />
                             </span>
@@ -281,7 +284,7 @@ export default function PlayChapterShelf({
                               </svg>
                             </span>
                           ) : null}
-                          {labsAdminLocked ? (
+                          {showShelfLock ? (
                             <LabLockButton />
                           ) : challenge ? (
                             <span className="play-problem-tokens" title={`${tokens} tokens`}>

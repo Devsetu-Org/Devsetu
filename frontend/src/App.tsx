@@ -503,19 +503,56 @@ export default function App(): React.JSX.Element | null {
       clearLabDeepLink();
       return;
     }
+    if (authMode !== 'interviewer') {
+      if (opts.start) {
+        requestLogin(
+          `${window.location.pathname}${window.location.search}`,
+          {
+            title: 'Sign in to start this lab',
+            body: LABS_ADMIN_ONLY_MSG,
+          },
+        );
+        return;
+      }
+      if (!isCodeLabChallenge(challenge) && !isKubernetesChallenge(challenge)) {
+        requestLogin(
+          `${window.location.pathname}${window.location.search}`,
+          {
+            title: 'Sign in to open this lab',
+            body: 'Your problem statement will restore right after you sign in.',
+          },
+        );
+        return;
+      }
+      const codeLab = isCodeLabChallenge(challenge);
+      const pendingId = codeLab ? `code-lab-${challenge.id}` : `pending-k8s-${challenge.id}`;
+      setStartError(null);
+      setActiveChallenge(challenge);
+      setActiveTab(codeLab ? 'editor' : 'problem');
+      setActiveSession({
+        id: pendingId,
+        startTime: Date.now(),
+        recovered: false,
+        terminalWsUrl: null,
+        metricsWsUrl: null,
+        portMap: null,
+        services: [],
+        terminalService: null,
+        runtime: codeLab ? 'code-lab' : 'kubernetes',
+        labReady: false,
+        notStarted: true,
+      });
+      setPlayState('active');
+      openingSessionRef.current = pendingId;
+      pendingStartChallengeRef.current = challenge.id;
+      const labShelfUrl = catalogLabPath(challenge.id, challenge.sandboxType, challenge.tags);
+      pendingStartPathRef.current = labShelfUrl.split('?')[0];
+      navigate(labShelfUrl, { replace: true });
+      return;
+    }
     if (LABS_ADMIN_ONLY && !admin && !pilot) {
       setStartError(LABS_ADMIN_ONLY_MSG);
       clearLabDeepLink();
-      return;
-    }
-    if (authMode !== 'interviewer') {
-      requestLogin(
-        `${window.location.pathname}${window.location.search}`,
-        {
-          title: 'Sign in to open this lab',
-          body: 'Your problem statement will restore right after you sign in.',
-        },
-      );
       return;
     }
     if (ACCESS_LOCKED && !isAdminUser(currentUser)) {
@@ -1009,7 +1046,7 @@ export default function App(): React.JSX.Element | null {
 
   /** Reload on /track/…?lab=<id> should reopen the problem statement, not flash a blank page. */
   useEffect(() => {
-    if (authMode !== 'interviewer') return;
+    if (authMode !== 'interviewer' && authMode !== 'unauthenticated') return;
     if (playState !== 'library') {
       if (playState === 'active') labRestoreKeyRef.current = null;
       return;

@@ -30983,6 +30983,13 @@ kbd {
   color: var(--text-dim, #9a9a9a);
 }
 
+.k8s-lab-locked p.k8s-lab-signin-note {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text, #e8e8e8);
+}
+
 .k8s-lab-locked .k8s-lab-locked-hint {
   font-size: 12px;
 }

@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveSession, ChallengeFull, ChallengePublic } from '../types/domain';
 import { useAppState } from '../context/AppStateContext';
+import { canStartLabs } from '../services/authApi';
 import { fetchChallenge, fetchChallengeSolution } from '../services/challengeApi';
 import {
   fetchCodeLabStarter,
@@ -299,7 +300,8 @@ export default function CodeLabWorkspace({
   challenge,
   session,
 }: CodeLabWorkspaceProps): JSX.Element {
-  const { challenges, onBackToLibrary, onSelectChallenge, refreshChallenges } = useAppState();
+  const { challenges, currentUser, onBackToLibrary, onSelectChallenge, refreshChallenges } = useAppState();
+  const startLocked = !canStartLabs(currentUser);
   const challengeId = challenge?.id || '';
   const notStarted = Boolean(session.notStarted);
   const bootSeq = session.bootSeq || 0;
@@ -494,11 +496,11 @@ export default function CodeLabWorkspace({
   // Prefetch starter so API Spec is on the brief before Start workspace.
   const prefetchKeyRef = useRef('');
   useEffect(() => {
-    if (!challengeId) return;
+    if (!challengeId || startLocked) return;
     if (prefetchKeyRef.current === challengeId) return;
     prefetchKeyRef.current = challengeId;
     void loadStarter();
-  }, [challengeId, loadStarter]);
+  }, [challengeId, loadStarter, startLocked]);
 
   const handleResetToStarter = useCallback((): void => {
     // Allowed before Start workspace once starter files are prefetched (clears
@@ -1296,6 +1298,18 @@ export default function CodeLabWorkspace({
                 </div>
               </div>
             ) : notStarted ? (
+              startLocked ? (
+                <div className="k8s-lab-locked k8s-lab-standby" role="status">
+                  <p className="k8s-lab-signin-note">Log in in order to start your workspace.</p>
+                  <button
+                    type="button"
+                    className="spark-ide-btn k8s-lab-locked-retry"
+                    disabled
+                  >
+                    Start workspace
+                  </button>
+                </div>
+              ) : (
               <div className="k8s-lab-locked k8s-lab-standby" role="status">
                 <svg className="k8s-lab-locked-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -1320,6 +1334,7 @@ export default function CodeLabWorkspace({
                   </button>
                 ) : null}
               </div>
+              )
             ) : !workspaceReady ? (
               <div className="k8s-lab-terminal-warming is-boot" role="status" aria-live="polite">
                 <div>
@@ -1593,7 +1608,7 @@ export default function CodeLabWorkspace({
           Finished earlier labs stay as they are — this lab does not pull their files in.
         </p>
       </ConfirmDialog>
-      <LabFirstTour enabled={!isNarrow} onActivateStep={onLabTourStep} />
+      <LabFirstTour enabled={!isNarrow && !startLocked} onActivateStep={onLabTourStep} />
     </div>
   );
 }
