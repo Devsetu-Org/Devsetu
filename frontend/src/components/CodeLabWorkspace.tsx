@@ -300,7 +300,7 @@ export default function CodeLabWorkspace({
   challenge,
   session,
 }: CodeLabWorkspaceProps): JSX.Element {
-  const { challenges, currentUser, onBackToLibrary, onSelectChallenge, refreshChallenges } = useAppState();
+  const { challenges, currentUser, onBackToLibrary, onSelectChallenge, onRequestLogin, refreshChallenges } = useAppState();
   const startLocked = !canStartLabs(currentUser);
   const challengeId = challenge?.id || '';
   const notStarted = Boolean(session.notStarted);
@@ -1304,9 +1304,14 @@ export default function CodeLabWorkspace({
                   <button
                     type="button"
                     className="spark-ide-btn k8s-lab-locked-retry"
-                    disabled
+                    onClick={() =>
+                      onRequestLogin(`${window.location.pathname}${window.location.search}`, {
+                        title: 'Sign in to start your workspace',
+                        body: 'Log in in order to start your workspace.',
+                      })
+                    }
                   >
-                    Start workspace
+                    Sign in
                   </button>
                 </div>
               ) : (
