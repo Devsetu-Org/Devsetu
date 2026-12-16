@@ -970,7 +970,7 @@ export default function K8sLabWorkspace({
   session,
   onClose: _onClose,
 }: K8sLabWorkspaceProps): JSX.Element {
-  const { currentUser, onSelectChallenge, onBackToLibrary } = useAppState();
+  const { currentUser, onSelectChallenge, onBackToLibrary, onRequestLogin } = useAppState();
   const isAdmin = isAdminUser(currentUser) || isAdminUser(getCurrentUser());
   const startLocked = !canStartLabs(currentUser);
   const labReady = session.labReady !== false;
@@ -2066,9 +2066,14 @@ export default function K8sLabWorkspace({
                     <button
                       type="button"
                       className="spark-ide-btn k8s-lab-locked-retry"
-                      disabled
+                      onClick={() =>
+                        onRequestLogin(`${window.location.pathname}${window.location.search}`, {
+                          title: 'Sign in to start your workspace',
+                          body: 'Log in in order to start your workspace.',
+                        })
+                      }
                     >
-                      Start workspace
+                      Sign in
                     </button>
                   </div>
                 ) : (
